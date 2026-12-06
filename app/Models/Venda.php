@@ -93,7 +93,12 @@ final class Venda
 
         $sql = "SELECT
                     v.*,
-                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(
+                        NULLIF(c.nome, ''),
+                        CASE WHEN NULLIF(TRIM(COALESCE(v.mesa, '')), '') IS NOT NULL AND TRIM(v.mesa) <> '0' THEN 'Mesa: ' || TRIM(v.mesa) ELSE NULL END,
+                        NULLIF(TRIM(COALESCE(v.nome_cliente, '')), ''),
+                        'Nenhum!'
+                    ) AS nome_cliente,
                     COALESCE(c.telefone, '') AS telefone_cliente,
                     COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
                 FROM vendas v
@@ -332,7 +337,12 @@ final class Venda
         $stmt = $pdo->prepare(
             "SELECT
                 v.*,
-                COALESCE(c.nome, '') AS nome_cliente,
+                COALESCE(
+                    NULLIF(c.nome, ''),
+                    CASE WHEN NULLIF(TRIM(COALESCE(v.mesa, '')), '') IS NOT NULL AND TRIM(v.mesa) <> '0' THEN 'Mesa: ' || TRIM(v.mesa) ELSE NULL END,
+                    NULLIF(TRIM(COALESCE(v.nome_cliente, '')), ''),
+                    'Nenhum!'
+                ) AS nome_cliente,
                 COALESCE(c.telefone, '') AS telefone_cliente,
                 COALESCE(c.rua, '') AS rua_cliente,
                 COALESCE(c.numero, '') AS numero_cliente,
@@ -358,7 +368,9 @@ final class Venda
      *     obs: string,
      *     taxa_entrega: float,
      *     tipo_pgto: string,
-     *     entrega: string
+     *     entrega: string,
+     *     mesa?: string,
+     *     nome_cliente?: string
      * } $dados
      */
     public function criarPedido(array $dados): int
@@ -378,7 +390,9 @@ final class Venda
                 taxa_entrega,
                 tipo_pgto,
                 usuario_baixa,
-                entrega
+                entrega,
+                mesa,
+                nome_cliente
              ) VALUES (
                 :cliente,
                 :valor,
@@ -392,7 +406,9 @@ final class Venda
                 :taxa_entrega,
                 :tipo_pgto,
                 0,
-                :entrega
+                :entrega,
+                :mesa,
+                :nome_cliente
              )
              RETURNING id"
         );
@@ -405,6 +421,8 @@ final class Venda
             ':taxa_entrega' => round($dados['taxa_entrega'], 2),
             ':tipo_pgto' => trim($dados['tipo_pgto']),
             ':entrega' => trim($dados['entrega']),
+            ':mesa' => mb_substr(trim((string) ($dados['mesa'] ?? '')), 0, 15),
+            ':nome_cliente' => mb_substr(trim((string) ($dados['nome_cliente'] ?? '')), 0, 50),
         ]);
 
         return (int) $stmt->fetchColumn();

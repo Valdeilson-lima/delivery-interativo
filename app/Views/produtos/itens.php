@@ -62,12 +62,15 @@
 		<?php foreach ($produtos as $produto): ?>
 			<?php
 			$slug = (string) ($produto['url'] ?? '');
-			$mostrar = (string) ($produto['mostrar'] ?? '');
+			$esgotado = ((string) ($produto['mostrar'] ?? '')) === 'ocultar';
 			$querySabor = $modoDois && $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
+			$hrefProduto = $esgotado ? '#' : $url('produto-' . rawurlencode($slug) . $querySabor);
+			$classeSeloEsgotado = $esgotado ? '' : 'ocultar';
 			?>
-			<a href="<?= $e($url('produto-' . rawurlencode($slug) . $querySabor)) ?>" class="link-neutro <?= $e($mostrar) ?>">
+			<a href="<?= $e($hrefProduto) ?>" class="link-neutro">
 				<li class="list-group-item d-flex justify-content-between align-items-start ">
 					<div class="me-auto">
+						<img class="<?= $e($classeSeloEsgotado) ?>" src="<?= $e($asset('img/esgotado.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px" alt="Esgotado">
 						<div class="fw-bold titulo-item"><?= $e((string) ($produto['nome'] ?? '')) ?></div>
 						<span class="valor-item"><?= $e((string) ($produto['resumo_valores'] ?? '')) ?></span>
 					</div>

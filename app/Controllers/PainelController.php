@@ -30,6 +30,7 @@ final class PainelController extends BasePainelController
     private const PAGINAS_PERMITIDAS = [
         'home',
         'pedidos',
+        'novo_pedido',
         'usuarios',
         'funcionarios',
         'clientes',
@@ -39,6 +40,8 @@ final class PainelController extends BasePainelController
         'dias',
         'grupos',
         'acessos',
+        'banner_rotativo',
+        'mesas',
         'produtos',
         'categorias',
         'estoque',
@@ -145,6 +148,10 @@ final class PainelController extends BasePainelController
             $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
         } elseif ($pagina === 'acessos') {
             $dadosPagina['gruposAcessos'] = (new GrupoAcesso())->listarOrdenadoPorId();
+        } elseif ($pagina === 'banner_rotativo') {
+            $dadosPagina['categorias'] = (new Categoria())->listarOrdenadoPorId();
+        } elseif ($pagina === 'novo_pedido') {
+            $dadosPagina['categoriasVitrine'] = (new Categoria())->listarVitrine();
         }
 
         $this->render('sistema/painel/index', $dadosPagina);
@@ -283,6 +290,7 @@ final class PainelController extends BasePainelController
             'dias_apagar' => (int) $this->request->postString('dias_apagar', '30'),
             'impressao_automatica' => trim($this->request->postString('impressao_automatica', 'Não')),
             'fonte_comprovante' => (int) $this->request->postString('fonte_comprovante', '11'),
+            'banner_rotativo' => trim($this->request->postString('banner_rotativo', 'Sim')),
         ]);
 
         $this->text('Editado com Sucesso');

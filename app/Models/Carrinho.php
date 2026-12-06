@@ -133,6 +133,29 @@ final class Carrinho
         return (new Cliente())->buscarPorId($clienteId);
     }
 
+    /**
+     * @return array{mesa: string, nome_cliente: string}
+     */
+    public function buscarDadosMesaENomeDaSessao(?string $sessao = null): array
+    {
+        $sessaoAtiva = $sessao ?? $this->obterSessao();
+        if ($sessaoAtiva === '') {
+            return ['mesa' => '', 'nome_cliente' => ''];
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT mesa, nome_cliente FROM carrinho WHERE sessao = :sessao AND pedido = 0 ORDER BY id DESC LIMIT 1'
+        );
+        $stmt->execute([':sessao' => $sessaoAtiva]);
+        $row = $stmt->fetch();
+
+        return [
+            'mesa' => is_array($row) ? trim((string) ($row['mesa'] ?? '')) : '',
+            'nome_cliente' => is_array($row) ? trim((string) ($row['nome_cliente'] ?? '')) : '',
+        ];
+    }
+
     public function adicionar(
         string $sessao,
         int $clienteId,
@@ -143,7 +166,9 @@ final class Carrinho
         int $sabores = 0,
         int $variacaoId = 0,
         int $categoriaId = 0,
-        float $valorProdutoAtual = 0.0
+        float $valorProdutoAtual = 0.0,
+        string $mesa = '',
+        string $nomeCliente = ''
     ): int {
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -179,10 +204,10 @@ final class Carrinho
             $stmt = $pdo->prepare(
                 'INSERT INTO carrinho (
                     sessao, cliente, produto, quantidade, total_item, obs, pedido,
-                    data, id_sabor, categoria, item, variacao
+                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente
                  ) VALUES (
                     :sessao, :cliente, :produto, :quantidade, :total_item, :obs, 0,
-                    CURRENT_DATE, :id_sabor, 0, 0, :variacao
+                    CURRENT_DATE, :id_sabor, 0, 0, :variacao, :mesa, :nome_cliente
                  )
                  RETURNING id'
             );
@@ -195,6 +220,8 @@ final class Carrinho
                 ':obs' => mb_substr(trim($obs), 0, 255),
                 ':id_sabor' => $idSabor,
                 ':variacao' => $variacaoId,
+                ':mesa' => mb_substr(trim($mesa), 0, 25),
+                ':nome_cliente' => mb_substr(trim($nomeCliente), 0, 50),
             ]);
 
             $carrinhoId = (int) $stmt->fetchColumn();
@@ -222,10 +249,10 @@ final class Carrinho
                 $stmtComb = $pdo->prepare(
                     'INSERT INTO carrinho (
                         sessao, cliente, produto, quantidade, total_item, obs, pedido,
-                        data, id_sabor, categoria, item, variacao
+                        data, id_sabor, categoria, item, variacao, mesa, nome_cliente
                      ) VALUES (
                         :sessao, :cliente, 0, 1, :total_item, \'\', 0,
-                        CURRENT_DATE, 0, :categoria, :item, :variacao
+                        CURRENT_DATE, 0, :categoria, :item, :variacao, :mesa, :nome_cliente
                      )'
                 );
                 $stmtComb->execute([
@@ -235,6 +262,8 @@ final class Carrinho
                     ':categoria' => $categoriaId,
                     ':item' => $idSabor,
                     ':variacao' => $variacaoId,
+                    ':mesa' => mb_substr(trim($mesa), 0, 25),
+                    ':nome_cliente' => mb_substr(trim($nomeCliente), 0, 50),
                 ]);
             }
 

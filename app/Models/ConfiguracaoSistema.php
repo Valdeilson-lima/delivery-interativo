@@ -50,7 +50,8 @@ final class ConfiguracaoSistema
                     cnpj,
                     dias_apagar,
                     impressao_automatica,
-                    fonte_comprovante
+                    fonte_comprovante,
+                    banner_rotativo
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -76,7 +77,8 @@ final class ConfiguracaoSistema
                     :cnpj,
                     :dias_apagar,
                     :impressao_automatica,
-                    :fonte_comprovante
+                    :fonte_comprovante,
+                    :banner_rotativo
                 )'
             );
 
@@ -106,6 +108,7 @@ final class ConfiguracaoSistema
                 ':dias_apagar' => 30,
                 ':impressao_automatica' => 'Não',
                 ':fonte_comprovante' => 11,
+                ':banner_rotativo' => 'Sim',
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -154,7 +157,8 @@ final class ConfiguracaoSistema
                 cnpj = :cnpj,
                 dias_apagar = :dias_apagar,
                 impressao_automatica = :impressao_automatica,
-                fonte_comprovante = :fonte_comprovante
+                fonte_comprovante = :fonte_comprovante,
+                banner_rotativo = :banner_rotativo
             WHERE id = :id'
         );
 
@@ -162,6 +166,7 @@ final class ConfiguracaoSistema
         $diasApagar = max(1, (int) ($dados['dias_apagar'] ?? $atual['dias_apagar']));
         $fonteComprovante = max(8, (int) ($dados['fonte_comprovante'] ?? $atual['fonte_comprovante']));
         $impressaoAuto = (($dados['impressao_automatica'] ?? $atual['impressao_automatica']) === 'Sim') ? 'Sim' : 'Não';
+        $bannerRotativo = (($dados['banner_rotativo'] ?? $atual['banner_rotativo']) === 'Não') ? 'Não' : 'Sim';
         $cnpjValor = trim((string) ($dados['cnpj'] ?? $dados['cnpj_sistema'] ?? $atual['cnpj_sistema']));
 
         $stmt->execute([
@@ -192,6 +197,7 @@ final class ConfiguracaoSistema
             ':dias_apagar' => $diasApagar,
             ':impressao_automatica' => $impressaoAuto,
             ':fonte_comprovante' => $fonteComprovante,
+            ':banner_rotativo' => $bannerRotativo,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -233,6 +239,7 @@ final class ConfiguracaoSistema
             'dias_apagar' => max(1, (int) ($row['dias_apagar'] ?? 30)),
             'impressao_automatica' => (string) ($row['impressao_automatica'] ?? 'Não'),
             'fonte_comprovante' => max(8, (int) ($row['fonte_comprovante'] ?? 11)),
+            'banner_rotativo' => (string) ($row['banner_rotativo'] ?? 'Sim'),
         ];
     }
 }

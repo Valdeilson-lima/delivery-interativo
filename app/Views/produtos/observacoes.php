@@ -5,6 +5,8 @@ $saboresAtual = (int) ($sabores ?? 0);
 $textoSaborAtual = (string) ($textoSabor ?? '');
 $querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 $variacaoIdAtual = (int) ($variacaoId ?? 0);
+$ehModoBalcao = !empty($modoBalcao);
+$mesaAtual = (string) ($mesaCarrinho ?? '');
 ?>
 
 <style type="text/css">
@@ -83,12 +85,25 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 					<form action="<?= $e($url('carrinho')) ?>" method="post" onsubmit="return false;">
 						<div class="row">
 							<div class="col-6">
-								<div class="group">
-									<input onkeyup="buscarNome()" type="text" class="input" name="telefone" id="telefone" required value="<?= $e($telefoneCliente) ?>">
-									<span class="highlight"></span>
-									<span class="bar"></span>
-									<label class="label">Telefone</label>
-								</div>
+								<?php if (!$ehModoBalcao): ?>
+									<div class="group">
+										<input onkeyup="buscarNome()" type="text" class="input" name="telefone" id="telefone" required value="<?= $e($telefoneCliente) ?>">
+										<span class="highlight"></span>
+										<span class="bar"></span>
+										<label class="label">Telefone</label>
+									</div>
+								<?php else: ?>
+									<div class="group">
+										<select class="form-control" id="mesa" name="mesa" style="width:100%;">
+											<option value="0">Selecione uma Mesa</option>
+											<?php foreach ($mesas ?? [] as $m): ?>
+												<?php $nomeMesa = (string) ($m['nome'] ?? ''); ?>
+												<option value="<?= $e($nomeMesa) ?>" <?= $mesaAtual === $nomeMesa ? 'selected' : '' ?>><?= $e($nomeMesa) ?></option>
+											<?php endforeach; ?>
+										</select>
+									</div>
+									<input type="hidden" id="telefone" value="">
+								<?php endif; ?>
 							</div>
 
 
@@ -142,6 +157,7 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 	var produtoId = <?= $json($produtoId) ?>;
 	var itemVariacao = <?= $json($variacaoIdAtual > 0 ? (string) $variacaoIdAtual : $itemVariacao) ?>;
 	var sabores = <?= $json($saboresAtual) ?>;
+	var modoBalcao = <?= $json($ehModoBalcao) ?>;
 	var urlBuscarNome = <?= $json($url('loja/clientes/buscar-nome')) ?>;
 	var urlAddCarrinho = <?= $json($url('loja/carrinho/adicionar')) ?>;
 	var urlHome = <?= $json($url('')) ?>;
@@ -202,15 +218,28 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 		});
 	}
 
-	function comprarMais() {
-		var telefone = $('#telefone').val().trim();
-		var nome = $('#nome').val().trim();
-		if (telefone === '') {
+	function validarIdentificacao() {
+		var telefone = ($('#telefone').val() || '').trim();
+		var nome = ($('#nome').val() || '').trim();
+		var mesa = ($('#mesa').val() || '').trim();
+
+		if (!modoBalcao && telefone === '') {
 			alert('Preencha o Telefone!');
 			return false;
 		}
-		if (nome === '') {
+		if (!modoBalcao && nome === '') {
 			alert('Preencha o Nome!');
+			return false;
+		}
+		if (modoBalcao && (mesa === '' || mesa === '0') && nome === '') {
+			alert('Selecione uma Mesa ou informe o Nome!');
+			return false;
+		}
+		return true;
+	}
+
+	function comprarMais() {
+		if (!validarIdentificacao()) {
 			return false;
 		}
 		addCarrinho(function() {
@@ -220,14 +249,7 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 	}
 
 	function finalizarPedido() {
-		var telefone = $('#telefone').val().trim();
-		var nome = $('#nome').val().trim();
-		if (telefone === '') {
-			alert('Preencha o Telefone!');
-			return false;
-		}
-		if (nome === '') {
-			alert('Preencha o Nome!');
+		if (!validarIdentificacao()) {
 			return false;
 		}
 		addCarrinho(function() {
@@ -237,14 +259,7 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 	}
 
 	function selecionarSegundo() {
-		var telefone = $('#telefone').val().trim();
-		var nome = $('#nome').val().trim();
-		if (telefone === '') {
-			alert('Preencha o Telefone!');
-			return false;
-		}
-		if (nome === '') {
-			alert('Preencha o Nome!');
+		if (!validarIdentificacao()) {
 			return false;
 		}
 		addCarrinho(function() {
@@ -254,8 +269,9 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 	}
 
 	function addCarrinho(onSuccess) {
-		var telefone = $('#telefone').val().trim();
-		var nome = $('#nome').val().trim();
+		var telefone = ($('#telefone').val() || '').trim();
+		var nome = ($('#nome').val() || '').trim();
+		var mesa = ($('#mesa').val() || '').trim();
 		var quantidade = $('#quantidade').val();
 		var total_item = $('#total_item_input').val();
 		var obs = $('#obs').val();
@@ -268,6 +284,7 @@ $variacaoIdAtual = (int) ($variacaoId ?? 0);
 			data: {
 				telefone: telefone,
 				nome: nome,
+				mesa: mesa,
 				quantidade: quantidade,
 				total_item: total_item,
 				produto: produtoId,

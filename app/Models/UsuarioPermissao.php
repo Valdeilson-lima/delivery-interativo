@@ -16,6 +16,8 @@ final class UsuarioPermissao
     public const CHAVES = [
         'home',
         'pedidos',
+        'novo_pedido',
+        'configuracoes',
         'usuarios',
         'funcionarios',
         'clientes',
@@ -25,6 +27,8 @@ final class UsuarioPermissao
         'dias',
         'grupos',
         'acessos',
+        'banner_rotativo',
+        'mesas',
         'produtos',
         'categorias',
         'estoque',
@@ -192,7 +196,7 @@ final class UsuarioPermissao
             'classes' => $classes,
             'menus' => [
                 'menu_pessoas' => $oculto(['usuarios', 'funcionarios', 'clientes', 'fornecedores']),
-                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos']),
+                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos', 'banner_rotativo', 'mesas']),
                 'menu_produtos' => $oculto(['produtos', 'categorias', 'estoque', 'saidas', 'entradas']),
                 'menu_financeiro' => $oculto(['compras', 'vendas', 'pagar', 'receber']),
                 'menu_relatorio' => $oculto(['rel_produtos', 'rel_lucro', 'rel_contas', 'rel_vendas']),

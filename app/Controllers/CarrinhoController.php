@@ -45,18 +45,21 @@ final class CarrinhoController extends Controller
         $produtoId = (int) $this->request->postString('produto', '0');
         $telefone = trim($this->request->postString('telefone'));
         $nome = trim($this->request->postString('nome'));
+        $mesa = trim($this->request->postString('mesa'));
         $quantidade = max(1, (int) $this->request->postString('quantidade', '1'));
         $obs = trim($this->request->postString('obs'));
         $sabores = (int) $this->request->postString('sabores', '0');
         $variacaoParam = trim($this->request->postString('variacao'));
         $totalInformado = (float) str_replace(',', '.', $this->request->postString('total_item', '0'));
 
-        if ($telefone === '') {
+        $ehMesaOuBalcao = ($telefone === '' && ($mesa !== '' || $nome !== ''));
+
+        if (!$ehMesaOuBalcao && $telefone === '') {
             $this->text('Preencha o Telefone!');
             return;
         }
 
-        if ($nome === '') {
+        if (!$ehMesaOuBalcao && $nome === '') {
             $this->text('Preencha o Nome!');
             return;
         }
@@ -92,7 +95,9 @@ final class CarrinhoController extends Controller
             : $valorBase;
         $totalItem = round($valorUnitario * $quantidade, 2);
 
-        $clienteId = (new Cliente())->obterOuCriarPorTelefone($telefone, $nome);
+        $clienteId = $telefone !== ''
+            ? (new Cliente())->obterOuCriarPorTelefone($telefone, $nome)
+            : 0;
         $categoriaId = (int) ($produto['categoria'] ?? 0);
         $carrinhoModel->adicionar(
             $sessao,
@@ -104,7 +109,9 @@ final class CarrinhoController extends Controller
             $sabores,
             $variacaoId,
             $categoriaId,
-            $valorBase
+            $valorBase,
+            $mesa,
+            $nome
         );
 
         $this->text('Inserido com Sucesso');
@@ -232,7 +239,29 @@ final class CarrinhoController extends Controller
         }
 
         $clienteId = (int) ($itens[0]['cliente'] ?? 0);
+        $mesaPedido = trim((string) ($itens[0]['mesa'] ?? ''));
+        $nomeClientePedido = trim((string) ($itens[0]['nome_cliente'] ?? ''));
         $cliente = $clienteId > 0 ? (new Cliente())->buscarPorId($clienteId) : null;
+        $esconderDelivery = false;
+
+        if ($cliente === null) {
+            $esconderDelivery = true;
+            $nomeExibicao = ($mesaPedido !== '' && $mesaPedido !== '0')
+                ? 'Mesa: ' . $mesaPedido
+                : $nomeClientePedido;
+            $telExibicao = ($mesaPedido !== '' && $mesaPedido !== '0')
+                ? 'Mesa: ' . $mesaPedido
+                : '';
+            $cliente = [
+                'nome' => $nomeExibicao,
+                'telefone' => $telExibicao,
+                'rua' => '',
+                'numero' => '',
+                'bairro' => '',
+                'complemento' => '',
+            ];
+        }
+
         $bairroCliente = (string) ($cliente['bairro'] ?? '');
 
         $bairroModel = new Bairro();
@@ -244,15 +273,9 @@ final class CarrinhoController extends Controller
             'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
             'taxaEntrega' => $taxaEntrega,
             'taxaEntregaFormatada' => Variacao::formatarValor($taxaEntrega),
-            'cliente' => $cliente ?? [
-                'nome' => '',
-                'telefone' => '',
-                'rua' => '',
-                'numero' => '',
-                'bairro' => '',
-                'complemento' => '',
-            ],
+            'cliente' => $cliente,
             'bairros' => $bairros,
+            'esconderDelivery' => $esconderDelivery,
         ]);
     }
 
@@ -303,6 +326,8 @@ final class CarrinhoController extends Controller
         }
 
         $clienteId = (int) ($itens[0]['cliente'] ?? 0);
+        $mesaPedido = trim((string) ($itens[0]['mesa'] ?? ''));
+        $nomeClientePedido = trim((string) ($itens[0]['nome_cliente'] ?? ''));
         $totalComFrete = round($totalCarrinho + $taxaEntrega, 2);
         $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
         $troco = max(0.0, round($totalPago - $totalComFrete, 2));
@@ -320,6 +345,8 @@ final class CarrinhoController extends Controller
             'taxa_entrega' => $taxaEntrega,
             'tipo_pgto' => $pagamento,
             'entrega' => $entrega,
+            'mesa' => $mesaPedido,
+            'nome_cliente' => $nomeClientePedido,
         ]);
 
         $carrinhoModel->vincularAoPedido($sessao, $pedidoId);

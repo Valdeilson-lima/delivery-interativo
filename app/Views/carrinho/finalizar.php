@@ -66,7 +66,7 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 							Consumir no Local
 							<input onchange="local()" class="form-check-input" type="radio" name="radio_local" id="radio_local">
 						</li>
-						<li onclick="entrega()" class="list-group-item d-flex justify-content-between align-items-center">
+						<li onclick="entrega()" class="list-group-item d-flex justify-content-between align-items-center <?= !empty($esconderDelivery) ? 'ocultar' : '' ?>">
 							Entrega Delivery
 							<input onchange="entrega()" class="form-check-input" type="radio" name="radio_entrega" id="radio_entrega">
 						</li>

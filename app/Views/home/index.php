@@ -1,7 +1,9 @@
 <?php $partial('layouts/cabecalho'); ?>
 <?php
 $tipoMiniatura = (string) ($configSistema['tipo_miniatura'] ?? 'Cores');
+$bannerRotativoAtivo = ((string) ($configSistema['banner_rotativo'] ?? 'Sim')) === 'Sim';
 $imagemStatus = (string) ($situacaoFuncionamento['imagem'] ?? 'aberto.png');
+$bannersLista = is_array($banners ?? null) ? $banners : [];
 ?>
 
 <style type="text/css">
@@ -41,6 +43,32 @@ $imagemStatus = (string) ($situacaoFuncionamento['imagem'] ?? 'aberto.png');
 		</div>
 	</nav>
 
+	<?php if ($bannerRotativoAtivo && !empty($bannersLista)): ?>
+		<div id="carouselExampleControls" class="carousel slide ocultar-banner-web" data-bs-ride="carousel" data-bs-interval="4000" style="margin-top: 50px; background: #fcd142">
+			<div class="carousel-inner">
+				<?php foreach ($bannersLista as $idxBanner => $banner): ?>
+					<?php
+					$fotoBanner = (string) ($banner['foto'] ?? 'sem-foto.jpg');
+					$urlCatBanner = trim((string) ($banner['url_categoria'] ?? ''));
+					$hrefBanner = $urlCatBanner !== '' ? $url('categoria-' . rawurlencode($urlCatBanner)) : '#';
+					?>
+					<div class="carousel-item <?= $idxBanner === 0 ? 'active' : '' ?>">
+						<a href="<?= $e($hrefBanner) ?>">
+							<img class="d-block w-100" src="<?= $e($asset('painel/images/banner_rotativo/' . $fotoBanner)) ?>" alt="Banner" width="100%">
+						</a>
+					</div>
+				<?php endforeach; ?>
+			</div>
+			<button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="prev">
+				<span class="carousel-control-prev-icon" aria-hidden="true"></span>
+				<span class="visually-hidden">Anterior</span>
+			</button>
+			<button class="carousel-control-next" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="next">
+				<span class="carousel-control-next-icon" aria-hidden="true"></span>
+				<span class="visually-hidden">Próximo</span>
+			</button>
+		</div>
+	<?php endif; ?>
 
 	<div class="row cards" style="margin-bottom: 60px">
 		<?php foreach ($categorias as $categoria): ?>

@@ -7,6 +7,7 @@ use App\Controllers\CarrinhoController;
 use App\Controllers\HomeController;
 use App\Controllers\Painel\AcessoController;
 use App\Controllers\Painel\BairroController;
+use App\Controllers\Painel\BannerRotativoController;
 use App\Controllers\Painel\CargoController;
 use App\Controllers\Painel\CategoriaController;
 use App\Controllers\Painel\ClienteController;
@@ -15,6 +16,7 @@ use App\Controllers\Painel\DiaController;
 use App\Controllers\Painel\EstoqueController;
 use App\Controllers\Painel\FornecedorController;
 use App\Controllers\Painel\GrupoController;
+use App\Controllers\Painel\MesaController;
 use App\Controllers\Painel\PagarController;
 use App\Controllers\Painel\PedidoController;
 use App\Controllers\Painel\ProdutoController as PainelProdutoController;
@@ -158,6 +160,15 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/acessos/listar', [AcessoController::class, 'listar']);
     $router->post('/sistema/painel/acessos/salvar', [AcessoController::class, 'salvar']);
     $router->post('/sistema/painel/acessos/excluir', [AcessoController::class, 'excluir']);
+
+    // CRUD Banner Rotativo e Mesas (Módulo 8)
+    $router->post('/sistema/painel/banner_rotativo/listar', [BannerRotativoController::class, 'listar']);
+    $router->post('/sistema/painel/banner_rotativo/salvar', [BannerRotativoController::class, 'salvar']);
+    $router->post('/sistema/painel/banner_rotativo/excluir', [BannerRotativoController::class, 'excluir']);
+
+    $router->post('/sistema/painel/mesas/listar', [MesaController::class, 'listar']);
+    $router->post('/sistema/painel/mesas/salvar', [MesaController::class, 'salvar']);
+    $router->post('/sistema/painel/mesas/excluir', [MesaController::class, 'excluir']);
 
     // CRUD Categorias
     $router->post('/sistema/painel/categorias/listar', [CategoriaController::class, 'listar']);

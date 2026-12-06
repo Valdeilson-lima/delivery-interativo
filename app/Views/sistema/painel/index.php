@@ -24,6 +24,7 @@ $cnpjSistema = (string) ($configSistema['cnpj_sistema'] ?? $configSistema['cnpj'
 $diasApagar = (int) ($configSistema['dias_apagar'] ?? 30);
 $impressaoAutomatica = (string) ($configSistema['impressao_automatica'] ?? 'Não');
 $fonteComprovante = (int) ($configSistema['fonte_comprovante'] ?? 11);
+$bannerRotativo = (string) ($configSistema['banner_rotativo'] ?? 'Sim');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -224,6 +225,8 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('dias')) ?>"><a href="<?= $e($url('sistema/painel?pagina=dias')) ?>"><i class="fa fa-angle-right"></i> Dias Fechados</a></li>
 									<li class="<?= $e($pCls('grupos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=grupos')) ?>"><i class="fa fa-angle-right"></i> Grupo Acessos</a></li>
 									<li class="<?= $e($pCls('acessos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=acessos')) ?>"><i class="fa fa-angle-right"></i> Acessos</a></li>
+									<li class="<?= $e($pCls('banner_rotativo')) ?>"><a href="<?= $e($url('sistema/painel?pagina=banner_rotativo')) ?>"><i class="fa fa-angle-right"></i> Banner Rotativo</a></li>
+									<li class="<?= $e($pCls('mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=mesas')) ?>"><i class="fa fa-angle-right"></i> Mesas</a></li>
 								</ul>
 							</li>
 
@@ -268,6 +271,12 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('rel_lucro')) ?>"><a href="" data-toggle="modal" data-target="#RelLucro"><i class="fa fa-angle-right"></i> Demonstrativo de Lucro</a></li>
 									<li class="<?= $e($pCls('rel_vendas')) ?>"><a href="" data-toggle="modal" data-target="#RelVen"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
 								</ul>
+							</li>
+
+							<li class="treeview <?= $e($pCls('novo_pedido')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=novo_pedido')) ?>">
+									<i class="fa fa-columns"></i> <span>Novo Pedido</span>
+								</a>
 							</li>
 
 						</ul>
@@ -339,7 +348,7 @@ if ($totalPedidosIniciados > 1) {
 								</div>
 							</a>
 							<ul class="dropdown-menu drp-mnu">
-								<li> <a href="" data-toggle="modal" data-target="#modalConfig"><i class="fa fa-cog"></i> Configurações</a> </li>
+								<li class="<?= $e($pCls('configuracoes')) ?>"> <a href="" data-toggle="modal" data-target="#modalConfig"><i class="fa fa-cog"></i> Configurações</a> </li>
 								<li> <a href="" data-toggle="modal" data-target="#modalPerfil"><i class="fa fa-user"></i> Perfil</a> </li>
 								<li> <a href="<?= $e($url('sistema/painel/logout')) ?>"><i class="fa fa-sign-out"></i> Sair</a> </li>
 							</ul>
@@ -621,12 +630,12 @@ if ($totalPedidosIniciados > 1) {
 					</div>
 
 					<div class="row">
-						<div class="col-md-4">
+						<div class="col-md-3">
 								<label>Dias Limpar Banco</label>
 								<input type="number" name="dias_apagar" id="dias_apagar" class="form-control" value="<?= $diasApagar ?>" placeholder="Limpar Banco de Dados" min="1">
 						</div>
 
-						<div class="col-md-4">
+						<div class="col-md-3">
 								<label>Impressão Automática</label>
 								<select class="form-control" name="impressao_automatica">
 									<option value="Sim" <?= $impressaoAutomatica === 'Sim' ? 'selected' : '' ?>>Sim</option>
@@ -634,9 +643,17 @@ if ($totalPedidosIniciados > 1) {
 								</select>
 						</div>
 
-						<div class="col-md-4">
+						<div class="col-md-3">
 								<label>Fonte Comprovante</label>
 								<input type="number" name="fonte_comprovante" id="fonte_comprovante" class="form-control" value="<?= $fonteComprovante ?>" placeholder="Tamanho Letra" min="8">
+						</div>
+
+						<div class="col-md-3">
+								<label>Banner Rotativo</label>
+								<select class="form-control" name="banner_rotativo">
+									<option value="Sim" <?= $bannerRotativo === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $bannerRotativo === 'Não' ? 'selected' : '' ?>>Não</option>
+								</select>
 						</div>
 					</div>
 

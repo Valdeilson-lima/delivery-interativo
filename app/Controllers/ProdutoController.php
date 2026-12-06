@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Session;
 use App\Models\Adicional;
 use App\Models\Carrinho;
 use App\Models\Categoria;
 use App\Models\Funcionamento;
 use App\Models\Ingrediente;
 use App\Models\ItemTemporario;
+use App\Models\Mesa;
 use App\Models\Produto;
 use App\Models\Variacao;
 
@@ -238,10 +240,15 @@ final class ProdutoController extends Controller
             || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0;
 
         $clienteSessao = $carrinhoModel->buscarClienteDaSessao($sessao);
+        $dadosSessaoCarrinho = $carrinhoModel->buscarDadosMesaENomeDaSessao($sessao);
+        $usuarioPainelId = (int) Session::get('id', 0);
+        $mesas = $usuarioPainelId > 0 ? (new Mesa())->listarOrdenadoPorId() : [];
         $urlCategoria = (string) ($produto['url_categoria'] ?? '');
         $urlSegundoSabor = $urlCategoria !== ''
             ? $this->request->url('2sabores-' . rawurlencode($urlCategoria) . '?sabores=2')
             : $this->request->url('');
+
+        $nomeClienteResolvido = (string) ($clienteSessao['nome'] ?? $dadosSessaoCarrinho['nome_cliente'] ?? '');
 
         $this->render('produtos/observacoes', [
             'produto' => $produto,
@@ -251,8 +258,11 @@ final class ProdutoController extends Controller
             'urlCompletaLink' => $urlCompletaLink,
             'valorItem' => $valorItem,
             'valorItemFormatado' => Variacao::formatarValor($valorItem),
-            'nomeCliente' => (string) ($clienteSessao['nome'] ?? ''),
+            'nomeCliente' => $nomeClienteResolvido,
             'telefoneCliente' => (string) ($clienteSessao['telefone'] ?? ''),
+            'modoBalcao' => $usuarioPainelId > 0,
+            'mesas' => $mesas,
+            'mesaCarrinho' => (string) ($dadosSessaoCarrinho['mesa'] ?? ''),
             'temAdicionaisOuIngredientes' => $temAdicionaisOuIngredientes,
             'sabores' => $sabores,
             'textoSabor' => $this->textoSabor($sabores),
