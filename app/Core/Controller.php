@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Models\Carrinho;
+use App\Models\ConfiguracaoSistema;
+
+abstract class Controller
+{
+    protected Request $request;
+    protected View $view;
+
+    public function __construct(Request $request)
+    {
+        $this->request = $request;
+        $this->view = new View($request);
+    }
+
+    /**
+     * Renderiza uma view injetando configurações globais do PostgreSQL e resumo do carrinho.
+     *
+     * @param array<string, mixed> $dados
+     */
+    protected function render(string $template, array $dados = []): void
+    {
+        $carrinhoModel = new Carrinho();
+        $configModel = new ConfiguracaoSistema();
+
+        $dadosGlobais = [
+            'app' => Config::all(),
+            'configSistema' => $configModel->obter(),
+            'carrinhoResumo' => $carrinhoModel->resumoPopup(),
+        ];
+
+        $this->view->render($template, array_merge($dadosGlobais, $dados));
+    }
+
+    protected function redirect(string $path): void
+    {
+        $target = $this->request->url($path);
+
+        if (!headers_sent()) {
+            header('Location: ' . $target);
+            return;
+        }
+
+        $safeTarget = htmlspecialchars($target, ENT_QUOTES, 'UTF-8');
+        echo "<script>window.location='{$safeTarget}'</script>";
+    }
+
+    protected function alertRedirect(string $message, string $path): void
+    {
+        $encodedMessage = json_encode($message, JSON_UNESCAPED_UNICODE);
+        $encodedTarget = json_encode($this->request->url($path), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        echo "<script>window.alert({$encodedMessage}); window.location={$encodedTarget};</script>";
+    }
+
+    protected function text(string $content, int $status = 200): void
+    {
+        if (!headers_sent()) {
+            http_response_code($status);
+            header('Content-Type: text/plain; charset=utf-8');
+        }
+
+        echo $content;
+    }
+}

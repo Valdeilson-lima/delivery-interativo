@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class ConfiguracaoSistema
+{
+    public const TIPOS_CHAVE_PIX = ['CNPJ', 'CPF', 'Código', 'Telefone', 'Email'];
+
+    /**
+     * Retorna as configurações do sistema armazenadas no PostgreSQL,
+     * criando o registro padrão caso a tabela esteja vazia.
+     *
+     * @return array<string, mixed>
+     */
+    public function obter(): array
+    {
+        $pdo = Database::connection();
+
+        $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
+        $row = $stmt->fetch();
+
+        if (!is_array($row)) {
+            $insert = $pdo->prepare(
+                'INSERT INTO config (
+                    nome_sistema,
+                    email_sistema,
+                    telefone_sistema,
+                    telefone_fixo,
+                    endereco_sistema,
+                    instagram_sistema,
+                    tipo_rel,
+                    tipo_miniatura,
+                    status_whatsapp,
+                    previsao_entrega,
+                    horario_abertura,
+                    horario_fechamento,
+                    texto_fechamento_horario,
+                    status_estabelecimento,
+                    texto_fechamento,
+                    logo_sistema,
+                    favicon_sistema,
+                    logo_rel,
+                    tempo_atualizar,
+                    tipo_chave,
+                    chave_pix,
+                    cnpj
+                ) VALUES (
+                    :nome_sistema,
+                    :email_sistema,
+                    :telefone_sistema,
+                    :telefone_fixo,
+                    :endereco_sistema,
+                    :instagram_sistema,
+                    :tipo_rel,
+                    :tipo_miniatura,
+                    :status_whatsapp,
+                    :previsao_entrega,
+                    :horario_abertura,
+                    :horario_fechamento,
+                    :texto_fechamento_horario,
+                    :status_estabelecimento,
+                    :texto_fechamento,
+                    :logo_sistema,
+                    :favicon_sistema,
+                    :logo_rel,
+                    :tempo_atualizar,
+                    :tipo_chave,
+                    :chave_pix,
+                    :cnpj
+                )'
+            );
+
+            $insert->execute([
+                ':nome_sistema' => 'Delivery Interativo',
+                ':email_sistema' => 'contato@hugocursos.com.br',
+                ':telefone_sistema' => '(31) 97527-5084',
+                ':telefone_fixo' => '',
+                ':endereco_sistema' => '',
+                ':instagram_sistema' => '',
+                ':tipo_rel' => 'PDF',
+                ':tipo_miniatura' => 'Cores',
+                ':status_whatsapp' => 'Sim',
+                ':previsao_entrega' => 60,
+                ':horario_abertura' => '18:00:00',
+                ':horario_fechamento' => '00:00:00',
+                ':texto_fechamento_horario' => '',
+                ':status_estabelecimento' => 'Aberto',
+                ':texto_fechamento' => '',
+                ':logo_sistema' => 'logo.png',
+                ':favicon_sistema' => 'favicon.png',
+                ':logo_rel' => 'logo_rel.jpg',
+                ':tempo_atualizar' => 30,
+                ':tipo_chave' => 'CNPJ',
+                ':chave_pix' => '',
+                ':cnpj' => '',
+            ]);
+
+            $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
+            $row = $stmt->fetch() ?: [];
+        }
+
+        return $this->normalizar($row);
+    }
+
+    /**
+     * Atualiza as configurações do sistema no PostgreSQL.
+     *
+     * @param array<string, mixed> $dados
+     */
+    public function atualizar(array $dados): void
+    {
+        $atual = $this->obter();
+        $pdo = Database::connection();
+
+        $abertura = trim((string) ($dados['horario_abertura'] ?? ''));
+        $fechamento = trim((string) ($dados['horario_fechamento'] ?? ''));
+
+        $stmt = $pdo->prepare(
+            'UPDATE config SET
+                nome_sistema = :nome_sistema,
+                email_sistema = :email_sistema,
+                telefone_sistema = :telefone_sistema,
+                telefone_fixo = :telefone_fixo,
+                endereco_sistema = :endereco_sistema,
+                instagram_sistema = :instagram_sistema,
+                tipo_rel = :tipo_rel,
+                tipo_miniatura = :tipo_miniatura,
+                status_whatsapp = :status_whatsapp,
+                previsao_entrega = :previsao_entrega,
+                horario_abertura = :horario_abertura,
+                horario_fechamento = :horario_fechamento,
+                texto_fechamento_horario = :texto_fechamento_horario,
+                status_estabelecimento = :status_estabelecimento,
+                texto_fechamento = :texto_fechamento,
+                logo_sistema = :logo_sistema,
+                favicon_sistema = :favicon_sistema,
+                logo_rel = :logo_rel,
+                tempo_atualizar = :tempo_atualizar,
+                tipo_chave = :tipo_chave,
+                chave_pix = :chave_pix,
+                cnpj = :cnpj
+            WHERE id = :id'
+        );
+
+        $tempoAtualizar = max(5, (int) ($dados['tempo_atualizar'] ?? $atual['tempo_atualizar']));
+
+        $stmt->execute([
+            ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
+            ':email_sistema' => (string) ($dados['email_sistema'] ?? $atual['email_sistema']),
+            ':telefone_sistema' => (string) ($dados['telefone_sistema'] ?? $atual['telefone_sistema']),
+            ':telefone_fixo' => (string) ($dados['telefone_fixo'] ?? ''),
+            ':endereco_sistema' => (string) ($dados['endereco_sistema'] ?? ''),
+            ':instagram_sistema' => (string) ($dados['instagram_sistema'] ?? ''),
+            ':tipo_rel' => (string) ($dados['tipo_rel'] ?? $atual['tipo_rel']),
+            ':tipo_miniatura' => (string) ($dados['tipo_miniatura'] ?? $atual['tipo_miniatura']),
+            ':status_whatsapp' => (string) ($dados['status_whatsapp'] ?? $atual['status_whatsapp']),
+            ':previsao_entrega' => (int) ($dados['previsao_entrega'] ?? $atual['previsao_entrega']),
+            ':horario_abertura' => $abertura !== '' ? $abertura : (string) $atual['horario_abertura'],
+            ':horario_fechamento' => $fechamento !== '' ? $fechamento : (string) $atual['horario_fechamento'],
+            ':texto_fechamento_horario' => (string) ($dados['texto_fechamento_horario'] ?? ''),
+            ':status_estabelecimento' => (string) ($dados['status_estabelecimento'] ?? $atual['status_estabelecimento']),
+            ':texto_fechamento' => (string) ($dados['texto_fechamento'] ?? ''),
+            ':logo_sistema' => (string) ($dados['logo_sistema'] ?? $atual['logo_sistema']),
+            ':favicon_sistema' => (string) ($dados['favicon_sistema'] ?? $atual['favicon_sistema']),
+            ':logo_rel' => (string) ($dados['logo_rel'] ?? $atual['logo_rel']),
+            ':tempo_atualizar' => $tempoAtualizar,
+            ':tipo_chave' => in_array((string) ($dados['tipo_chave'] ?? ''), self::TIPOS_CHAVE_PIX, true)
+                ? (string) $dados['tipo_chave']
+                : (string) $atual['tipo_chave'],
+            ':chave_pix' => trim((string) ($dados['chave_pix'] ?? $atual['chave_pix'])),
+            ':cnpj' => trim((string) ($dados['cnpj_sistema'] ?? $atual['cnpj_sistema'])),
+            ':id' => (int) $atual['id'],
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function normalizar(array $row): array
+    {
+        $telefone = (string) ($row['telefone_sistema'] ?? '(31) 97527-5084');
+        $whatsappDigits = preg_replace('/[ ()-]+/', '', $telefone) ?? '';
+
+        return [
+            'id' => (int) ($row['id'] ?? 1),
+            'nome_sistema' => (string) ($row['nome_sistema'] ?? 'Delivery Interativo'),
+            'email_sistema' => (string) ($row['email_sistema'] ?? 'contato@hugocursos.com.br'),
+            'telefone_sistema' => $telefone,
+            'whatsapp_sistema' => '55' . $whatsappDigits,
+            'telefone_fixo' => (string) ($row['telefone_fixo'] ?? ''),
+            'endereco_sistema' => (string) ($row['endereco_sistema'] ?? ''),
+            'instagram_sistema' => (string) ($row['instagram_sistema'] ?? ''),
+            'tipo_rel' => (string) ($row['tipo_rel'] ?? 'PDF'),
+            'tipo_miniatura' => (string) ($row['tipo_miniatura'] ?? 'Cores'),
+            'status_whatsapp' => (string) ($row['status_whatsapp'] ?? 'Sim'),
+            'previsao_entrega' => (int) ($row['previsao_entrega'] ?? 60),
+            'horario_abertura' => (string) ($row['horario_abertura'] ?? '18:00:00'),
+            'horario_fechamento' => (string) ($row['horario_fechamento'] ?? '00:00:00'),
+            'texto_fechamento_horario' => (string) ($row['texto_fechamento_horario'] ?? ''),
+            'status_estabelecimento' => (string) ($row['status_estabelecimento'] ?? 'Aberto'),
+            'texto_fechamento' => (string) ($row['texto_fechamento'] ?? ''),
+            'logo_sistema' => (string) ($row['logo_sistema'] ?? 'logo.png'),
+            'favicon_sistema' => (string) ($row['favicon_sistema'] ?? 'favicon.png'),
+            'logo_rel' => (string) ($row['logo_rel'] ?? 'logo_rel.jpg'),
+            'tempo_atualizar' => max(5, (int) ($row['tempo_atualizar'] ?? 30)),
+            'tipo_chave' => (string) ($row['tipo_chave'] ?? 'CNPJ'),
+            'chave_pix' => (string) ($row['chave_pix'] ?? ''),
+            'cnpj_sistema' => (string) ($row['cnpj'] ?? ''),
+        ];
+    }
+}

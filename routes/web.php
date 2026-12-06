@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Controllers\AuthController;
+use App\Controllers\CarrinhoController;
+use App\Controllers\HomeController;
+use App\Controllers\Painel\BairroController;
+use App\Controllers\Painel\CargoController;
+use App\Controllers\Painel\CategoriaController;
+use App\Controllers\Painel\ClienteController;
+use App\Controllers\Painel\CompraController;
+use App\Controllers\Painel\DiaController;
+use App\Controllers\Painel\EstoqueController;
+use App\Controllers\Painel\FornecedorController;
+use App\Controllers\Painel\PagarController;
+use App\Controllers\Painel\PedidoController;
+use App\Controllers\Painel\ProdutoController as PainelProdutoController;
+use App\Controllers\Painel\ReceberController;
+use App\Controllers\Painel\RelatorioController;
+use App\Controllers\Painel\UsuarioController;
+use App\Controllers\Painel\VendaController;
+use App\Controllers\PainelController;
+use App\Controllers\ProdutoController;
+use App\Core\Router;
+
+return static function (Router $router): void {
+    // Rotas principais da loja (MVC + URLs amigáveis do Módulo 5)
+    $router->get('/', [HomeController::class, 'index']);
+    $router->get('/index', [HomeController::class, 'index']);
+    $router->get('/categoria-{url}', [ProdutoController::class, 'itens']);
+    $router->get('/produto-{url}', [ProdutoController::class, 'variacoes']);
+    $router->get('/adicionais-{url}', [ProdutoController::class, 'adicionais']);
+    $router->get('/observacoes-{url}', [ProdutoController::class, 'observacoes']);
+    $router->get('/itens', [ProdutoController::class, 'itens']);
+    $router->get('/variacoes', [ProdutoController::class, 'variacoes']);
+    $router->get('/adicionais', [ProdutoController::class, 'adicionais']);
+    $router->get('/observacoes', [ProdutoController::class, 'observacoes']);
+    $router->match(['GET', 'POST'], '/carrinho', [CarrinhoController::class, 'index']);
+    $router->get('/finalizar', [CarrinhoController::class, 'finalizar']);
+
+    // Endpoints AJAX da loja (MVC + aliases de compatibilidade /js/ajax/*.php)
+    $router->post('/loja/adicionais/listar', [ProdutoController::class, 'listarAdicionaisAjax']);
+    $router->post('/js/ajax/listar-adicionais.php', [ProdutoController::class, 'listarAdicionaisAjax']);
+    $router->post('/loja/adicionais/alternar', [ProdutoController::class, 'alternarAdicionalAjax']);
+    $router->post('/js/ajax/adicionais.php', [ProdutoController::class, 'alternarAdicionalAjax']);
+
+    $router->post('/loja/ingredientes/listar', [ProdutoController::class, 'listarIngredientesAjax']);
+    $router->post('/js/ajax/listar-ing.php', [ProdutoController::class, 'listarIngredientesAjax']);
+    $router->post('/loja/ingredientes/alternar', [ProdutoController::class, 'alternarIngredienteAjax']);
+    $router->post('/js/ajax/adicionar-ing.php', [ProdutoController::class, 'alternarIngredienteAjax']);
+
+    $router->post('/loja/clientes/buscar-nome', [CarrinhoController::class, 'buscarNomeClienteAjax']);
+    $router->post('/js/ajax/listar-nome.php', [CarrinhoController::class, 'buscarNomeClienteAjax']);
+
+    $router->post('/loja/carrinho/adicionar', [CarrinhoController::class, 'adicionarAjax']);
+    $router->post('/js/ajax/add-carrinho.php', [CarrinhoController::class, 'adicionarAjax']);
+    $router->post('/loja/carrinho/listar', [CarrinhoController::class, 'listarAjax']);
+    $router->post('/js/ajax/listar-itens-carrinho.php', [CarrinhoController::class, 'listarAjax']);
+    $router->post('/loja/carrinho/quantidade', [CarrinhoController::class, 'mudarQuantidadeAjax']);
+    $router->post('/js/ajax/mudar-quant-carrinho.php', [CarrinhoController::class, 'mudarQuantidadeAjax']);
+    $router->post('/loja/carrinho/excluir', [CarrinhoController::class, 'excluirAjax']);
+    $router->post('/js/ajax/excluir-carrinho.php', [CarrinhoController::class, 'excluirAjax']);
+    $router->post('/loja/carrinho/listar-icone', [CarrinhoController::class, 'listarIconeAjax']);
+    $router->post('/js/ajax/listar-itens-carrinho-icone.php', [CarrinhoController::class, 'listarIconeAjax']);
+    $router->post('/loja/carrinho/observacao', [CarrinhoController::class, 'editarObsAjax']);
+    $router->post('/js/ajax/editar-obs-carrinho.php', [CarrinhoController::class, 'editarObsAjax']);
+    $router->post('/loja/carrinho/adicionais', [CarrinhoController::class, 'listarAdicionaisCarrinhoAjax']);
+    $router->post('/js/ajax/listar-adc-carrinho.php', [CarrinhoController::class, 'listarAdicionaisCarrinhoAjax']);
+    $router->post('/loja/carrinho/adicionais/excluir', [CarrinhoController::class, 'excluirAdicionalAjax']);
+    $router->post('/js/ajax/excluir-adicionais.php', [CarrinhoController::class, 'excluirAdicionalAjax']);
+
+    $router->post('/loja/frete/calcular', [CarrinhoController::class, 'calcularFreteAjax']);
+    $router->post('/js/ajax/calcular-frete.php', [CarrinhoController::class, 'calcularFreteAjax']);
+    $router->post('/loja/pedido/inserir', [CarrinhoController::class, 'inserirPedidoAjax']);
+    $router->post('/js/ajax/inserir-pedido.php', [CarrinhoController::class, 'inserirPedidoAjax']);
+
+    // Compatibilidade com URLs legadas da loja (.php)
+    $router->get('/index.php', [HomeController::class, 'index']);
+    $router->get('/itens.php', [ProdutoController::class, 'itens']);
+    $router->get('/variacoes.php', [ProdutoController::class, 'variacoes']);
+    $router->get('/adicionais.php', [ProdutoController::class, 'adicionais']);
+    $router->get('/observacoes.php', [ProdutoController::class, 'observacoes']);
+    $router->match(['GET', 'POST'], '/carrinho.php', [CarrinhoController::class, 'index']);
+    $router->get('/finalizar.php', [CarrinhoController::class, 'finalizar']);
+
+    // Autenticação e recuperação segura de senha
+    $router->get('/sistema', [AuthController::class, 'loginForm']);
+    $router->get('/sistema/index.php', [AuthController::class, 'loginForm']);
+    $router->post('/sistema/autenticar', [AuthController::class, 'autenticar']);
+    $router->post('/sistema/autenticar.php', [AuthController::class, 'autenticar']);
+    $router->post('/sistema/recuperar-senha', [AuthController::class, 'recuperarSenha']);
+    $router->post('/sistema/recuperar-senha.php', [AuthController::class, 'recuperarSenha']);
+    $router->get('/sistema/redefinir-senha', [AuthController::class, 'redefinirSenhaForm']);
+    $router->post('/sistema/redefinir-senha', [AuthController::class, 'redefinirSenha']);
+    $router->get('/sistema/logout', [AuthController::class, 'logout']);
+    $router->get('/sistema/painel/logout', [AuthController::class, 'logout']);
+    $router->get('/sistema/painel/logout.php', [AuthController::class, 'logout']);
+
+    // Painel Administrativo (layout principal, perfil e configurações)
+    $router->get('/sistema/painel', [PainelController::class, 'index']);
+    $router->get('/sistema/painel/index.php', [PainelController::class, 'index']);
+    $router->post('/sistema/painel/editar-perfil', [PainelController::class, 'editarPerfil']);
+    $router->post('/sistema/painel/editar-perfil.php', [PainelController::class, 'editarPerfil']);
+    $router->post('/sistema/painel/editar-config', [PainelController::class, 'editarConfig']);
+    $router->post('/sistema/painel/editar-config.php', [PainelController::class, 'editarConfig']);
+
+    // CRUD Usuários
+    $router->post('/sistema/painel/usuarios/listar', [UsuarioController::class, 'listarUsuarios']);
+    $router->post('/sistema/painel/usuarios/salvar', [UsuarioController::class, 'salvar']);
+    $router->post('/sistema/painel/usuarios/excluir', [UsuarioController::class, 'excluir']);
+    $router->post('/sistema/painel/usuarios/mudar-status', [UsuarioController::class, 'mudarStatus']);
+
+    // CRUD Funcionários
+    $router->post('/sistema/painel/funcionarios/listar', [UsuarioController::class, 'listarFuncionarios']);
+    $router->post('/sistema/painel/funcionarios/salvar', [UsuarioController::class, 'salvar']);
+    $router->post('/sistema/painel/funcionarios/excluir', [UsuarioController::class, 'excluir']);
+    $router->post('/sistema/painel/funcionarios/mudar-status', [UsuarioController::class, 'mudarStatus']);
+
+    // CRUD Clientes
+    $router->post('/sistema/painel/clientes/listar', [ClienteController::class, 'listar']);
+    $router->post('/sistema/painel/clientes/salvar', [ClienteController::class, 'salvar']);
+    $router->post('/sistema/painel/clientes/excluir', [ClienteController::class, 'excluir']);
+
+    // CRUD Fornecedores
+    $router->post('/sistema/painel/fornecedores/listar', [FornecedorController::class, 'listar']);
+    $router->post('/sistema/painel/fornecedores/salvar', [FornecedorController::class, 'salvar']);
+    $router->post('/sistema/painel/fornecedores/excluir', [FornecedorController::class, 'excluir']);
+
+    // CRUD Bairros / Localidades
+    $router->post('/sistema/painel/bairros/listar', [BairroController::class, 'listar']);
+    $router->post('/sistema/painel/bairros/salvar', [BairroController::class, 'salvar']);
+    $router->post('/sistema/painel/bairros/excluir', [BairroController::class, 'excluir']);
+
+    // CRUD Cargos
+    $router->post('/sistema/painel/cargos/listar', [CargoController::class, 'listar']);
+    $router->post('/sistema/painel/cargos/salvar', [CargoController::class, 'salvar']);
+    $router->post('/sistema/painel/cargos/excluir', [CargoController::class, 'excluir']);
+
+    // CRUD Dias Fechados (Módulo 6)
+    $router->post('/sistema/painel/dias/listar', [DiaController::class, 'listar']);
+    $router->post('/sistema/painel/dias/salvar', [DiaController::class, 'salvar']);
+    $router->post('/sistema/painel/dias/excluir', [DiaController::class, 'excluir']);
+
+    // CRUD Categorias
+    $router->post('/sistema/painel/categorias/listar', [CategoriaController::class, 'listar']);
+    $router->post('/sistema/painel/categorias/salvar', [CategoriaController::class, 'salvar']);
+    $router->post('/sistema/painel/categorias/excluir', [CategoriaController::class, 'excluir']);
+    $router->post('/sistema/painel/categorias/mudar-status', [CategoriaController::class, 'mudarStatus']);
+
+    // CRUD Produtos, Estoque (Entrada/Saída), Variações, Ingredientes e Adicionais
+    $router->post('/sistema/painel/produtos/listar', [PainelProdutoController::class, 'listar']);
+    $router->post('/sistema/painel/produtos/salvar', [PainelProdutoController::class, 'salvar']);
+    $router->post('/sistema/painel/produtos/excluir', [PainelProdutoController::class, 'excluir']);
+    $router->post('/sistema/painel/produtos/mudar-status', [PainelProdutoController::class, 'mudarStatus']);
+    $router->post('/sistema/painel/produtos/entrada', [PainelProdutoController::class, 'entrada']);
+    $router->post('/sistema/painel/produtos/saida', [PainelProdutoController::class, 'saida']);
+
+    $router->post('/sistema/painel/produtos/listar-variacoes', [PainelProdutoController::class, 'listarVariacoes']);
+    $router->post('/sistema/painel/produtos/inserir-variacoes', [PainelProdutoController::class, 'inserirVariacoes']);
+    $router->post('/sistema/painel/produtos/excluir-variacoes', [PainelProdutoController::class, 'excluirVariacoes']);
+    $router->post('/sistema/painel/produtos/mudar-status-var', [PainelProdutoController::class, 'mudarStatusVariacoes']);
+
+    $router->post('/sistema/painel/produtos/listar-ingredientes', [PainelProdutoController::class, 'listarIngredientes']);
+    $router->post('/sistema/painel/produtos/inserir-ingredientes', [PainelProdutoController::class, 'inserirIngredientes']);
+    $router->post('/sistema/painel/produtos/excluir-ingredientes', [PainelProdutoController::class, 'excluirIngredientes']);
+    $router->post('/sistema/painel/produtos/mudar-status-ing', [PainelProdutoController::class, 'mudarStatusIngredientes']);
+
+    $router->post('/sistema/painel/produtos/listar-adicionais', [PainelProdutoController::class, 'listarAdicionais']);
+    $router->post('/sistema/painel/produtos/inserir-adicionais', [PainelProdutoController::class, 'inserirAdicionais']);
+    $router->post('/sistema/painel/produtos/excluir-adicionais', [PainelProdutoController::class, 'excluirAdicionais']);
+    $router->post('/sistema/painel/produtos/mudar-status-adc', [PainelProdutoController::class, 'mudarStatusAdicionais']);
+
+    // Estoque, Entradas e Saídas
+    $router->post('/sistema/painel/estoque/listar', [EstoqueController::class, 'listarEstoque']);
+    $router->post('/sistema/painel/entradas/listar', [EstoqueController::class, 'listarEntradas']);
+    $router->post('/sistema/painel/saidas/listar', [EstoqueController::class, 'listarSaidas']);
+
+    // Financeiro: Contas a Pagar, Contas a Receber, Compras, Vendas e Pedidos (Módulo 4)
+    $router->post('/sistema/painel/pagar/listar', [PagarController::class, 'listar']);
+    $router->post('/sistema/painel/pagar/salvar', [PagarController::class, 'salvar']);
+    $router->post('/sistema/painel/pagar/excluir', [PagarController::class, 'excluir']);
+    $router->post('/sistema/painel/pagar/baixar', [PagarController::class, 'baixar']);
+
+    $router->post('/sistema/painel/receber/listar', [ReceberController::class, 'listar']);
+    $router->post('/sistema/painel/receber/salvar', [ReceberController::class, 'salvar']);
+    $router->post('/sistema/painel/receber/excluir', [ReceberController::class, 'excluir']);
+    $router->post('/sistema/painel/receber/baixar', [ReceberController::class, 'baixar']);
+
+    $router->post('/sistema/painel/compras/listar', [CompraController::class, 'listar']);
+    $router->post('/sistema/painel/compras/salvar', [CompraController::class, 'salvar']);
+    $router->post('/sistema/painel/compras/excluir', [CompraController::class, 'excluir']);
+    $router->post('/sistema/painel/compras/baixar', [CompraController::class, 'baixar']);
+
+    $router->post('/sistema/painel/vendas/listar', [VendaController::class, 'listar']);
+    $router->post('/sistema/painel/vendas/baixar', [VendaController::class, 'baixar']);
+    $router->post('/sistema/painel/vendas/excluir', [VendaController::class, 'excluir']);
+
+    $router->post('/sistema/painel/pedidos/listar', [PedidoController::class, 'listar']);
+    $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
+    $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);
+    $router->post('/sistema/painel/pedidos/mudar-status', [PedidoController::class, 'mudarStatus']);
+
+    // Relatórios (PDF / HTML)
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/produtos', [RelatorioController::class, 'produtos']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/produtos_class.php', [RelatorioController::class, 'produtos']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/contas', [RelatorioController::class, 'contas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/rel_contas_class.php', [RelatorioController::class, 'contas']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/lucro', [RelatorioController::class, 'lucro']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/rel_lucro_class.php', [RelatorioController::class, 'lucro']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/vendas', [RelatorioController::class, 'vendas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/rel_vendas_class.php', [RelatorioController::class, 'vendas']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante', [RelatorioController::class, 'comprovante']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante.php', [RelatorioController::class, 'comprovante']);
+};

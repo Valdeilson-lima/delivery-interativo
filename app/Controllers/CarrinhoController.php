@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Models\Bairro;
+use App\Models\Carrinho;
+use App\Models\Cliente;
+use App\Models\ConfiguracaoSistema;
+use App\Models\ItemTemporario;
+use App\Models\Produto;
+use App\Models\Variacao;
+use App\Models\Venda;
+use DateTimeImmutable;
+use DateTimeZone;
+
+final class CarrinhoController extends Controller
+{
+    public function index(): void
+    {
+        (new Carrinho())->obterOuCriarSessao();
+
+        $this->render('carrinho/index');
+    }
+
+    public function buscarNomeClienteAjax(): void
+    {
+        $telefone = trim($this->request->postString('tel'));
+        if ($telefone === '') {
+            $this->text('');
+            return;
+        }
+
+        $cliente = (new Cliente())->buscarPorTelefone($telefone);
+        $this->text((string) ($cliente['nome'] ?? ''));
+    }
+
+    public function adicionarAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $produtoId = (int) $this->request->postString('produto', '0');
+        $telefone = trim($this->request->postString('telefone'));
+        $nome = trim($this->request->postString('nome'));
+        $quantidade = max(1, (int) $this->request->postString('quantidade', '1'));
+        $obs = trim($this->request->postString('obs'));
+        $itemVariacao = trim($this->request->postString('variacao'));
+        $totalInformado = (float) str_replace(',', '.', $this->request->postString('total_item', '0'));
+
+        if ($telefone === '') {
+            $this->text('Preencha o Telefone!');
+            return;
+        }
+
+        if ($nome === '') {
+            $this->text('Preencha o Nome!');
+            return;
+        }
+
+        $produto = $produtoId > 0 ? (new Produto())->buscarPorId($produtoId) : null;
+        if ($produto === null) {
+            $this->text('Produto inválido!');
+            return;
+        }
+
+        // Calcula o valor autoritativo no servidor (produto/variação + adicionais selecionados)
+        $valorBase = (float) ($produto['valor_venda'] ?? 0);
+        if ($itemVariacao !== '') {
+            $variacao = (new Variacao())->buscarPorProdutoENome($produtoId, $itemVariacao);
+            if ($variacao !== null) {
+                $valorBase = (float) ($variacao['valor'] ?? $valorBase);
+            }
+        } elseif ($valorBase <= 0 && $totalInformado > 0) {
+            // Compatibilidade caso uma chamada legada não envie o parâmetro `variacao`
+            $valorBase = $totalInformado / $quantidade;
+        }
+
+        $valorAdicionais = (new ItemTemporario())->somarAdicionaisSelecionados($sessao, $produtoId, 0);
+        $valorUnitario = ($itemVariacao !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
+            ? ($valorBase + $valorAdicionais)
+            : $valorBase;
+        $totalItem = round($valorUnitario * $quantidade, 2);
+
+        $clienteId = (new Cliente())->obterOuCriarPorTelefone($telefone, $nome);
+        $carrinhoModel->adicionar($sessao, $clienteId, $produtoId, $quantidade, $totalItem, $obs);
+
+        $this->text('Inserido com Sucesso');
+    }
+
+    public function listarAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $itens = $carrinhoModel->listarItens($sessao);
+        $totalCarrinho = 0.0;
+        foreach ($itens as $item) {
+            $totalCarrinho += (float) ($item['total_item'] ?? 0);
+        }
+
+        $this->view->render('carrinho/partials/listar-itens', [
+            'itens' => $itens,
+            'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
+            'totalItens' => count($itens),
+        ]);
+    }
+
+    public function mudarQuantidadeAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'mais'));
+
+        $carrinhoModel->alterarQuantidade($sessao, $id, $acao);
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function excluirAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $id = (int) $this->request->postString('id', '0');
+        $carrinhoModel->excluir($sessao, $id);
+
+        $this->text('Excluido com Sucesso');
+    }
+
+    public function listarIconeAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $itens = $carrinhoModel->listarItens($sessao);
+        $totalCarrinho = 0.0;
+        foreach ($itens as $item) {
+            $totalCarrinho += (float) ($item['total_item'] ?? 0);
+        }
+
+        $this->view->render('carrinho/partials/listar-itens-icone', [
+            'itens' => $itens,
+            'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
+            'totalItens' => count($itens),
+        ]);
+    }
+
+    public function editarObsAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $id = (int) $this->request->postString('id', '0');
+        $obs = trim($this->request->postString('obs'));
+
+        if ($id <= 0) {
+            $this->text('Item inválido!');
+            return;
+        }
+
+        $carrinhoModel->atualizarObservacao($sessao, $id, $obs);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function listarAdicionaisCarrinhoAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+        $carrinhoId = (int) $this->request->postString('id', '0');
+
+        $adicionais = $carrinhoId > 0
+            ? (new ItemTemporario())->listarAdicionaisDoCarrinho($carrinhoId, $sessao)
+            : [];
+
+        $this->view->render('carrinho/partials/listar-adicionais', [
+            'carrinhoId' => $carrinhoId,
+            'adicionais' => $adicionais,
+        ]);
+    }
+
+    public function excluirAdicionalAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $tempId = (int) $this->request->postString('id', '0');
+        $carrinhoId = (int) $this->request->postString('carrinho', '0');
+
+        $carrinhoModel->removerAdicional($sessao, $tempId, $carrinhoId);
+        $this->text('Excluido com Sucesso');
+    }
+
+    public function finalizar(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterSessao();
+        $itens = $carrinhoModel->listarItens($sessao);
+
+        if ($itens === []) {
+            $this->redirect('');
+            return;
+        }
+
+        $totalCarrinho = 0.0;
+        foreach ($itens as $item) {
+            $totalCarrinho += (float) ($item['total_item'] ?? 0);
+        }
+
+        $clienteId = (int) ($itens[0]['cliente'] ?? 0);
+        $cliente = $clienteId > 0 ? (new Cliente())->buscarPorId($clienteId) : null;
+        $bairroCliente = (string) ($cliente['bairro'] ?? '');
+
+        $bairroModel = new Bairro();
+        $bairros = $bairroModel->listarOrdenadoPorId();
+        $taxaEntrega = $bairroModel->obterValorPorNome($bairroCliente);
+
+        $this->render('carrinho/finalizar', [
+            'totalCarrinho' => $totalCarrinho,
+            'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
+            'taxaEntrega' => $taxaEntrega,
+            'taxaEntregaFormatada' => Variacao::formatarValor($taxaEntrega),
+            'cliente' => $cliente ?? [
+                'nome' => '',
+                'telefone' => '',
+                'rua' => '',
+                'numero' => '',
+                'bairro' => '',
+                'complemento' => '',
+            ],
+            'bairros' => $bairros,
+        ]);
+    }
+
+    public function calcularFreteAjax(): void
+    {
+        $bairro = trim($this->request->postString('bairro'));
+        $entrega = trim($this->request->postString('entrega'));
+        $totalCompra = (float) str_replace(',', '.', $this->request->postString('total_compra', '0'));
+
+        $taxaEntrega = $entrega === 'Delivery'
+            ? (new Bairro())->obterValorPorNome($bairro)
+            : 0.0;
+
+        $finalCompra = $totalCompra + $taxaEntrega;
+
+        $this->text(
+            Variacao::formatarValor($taxaEntrega) . '-' . Variacao::formatarValor($finalCompra)
+        );
+    }
+
+    public function inserirPedidoAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterSessao();
+        $itens = $carrinhoModel->listarItens($sessao);
+
+        if ($itens === []) {
+            $this->text('');
+            return;
+        }
+
+        $pagamento = trim($this->request->postString('pagamento'));
+        $entrega = trim($this->request->postString('entrega'));
+        $rua = trim($this->request->postString('rua'));
+        $numero = trim($this->request->postString('numero'));
+        $bairro = trim($this->request->postString('bairro'));
+        $complemento = trim($this->request->postString('complemento'));
+        $obs = trim($this->request->postString('obs'));
+        $trocoRaw = str_replace(',', '.', trim($this->request->postString('troco')));
+
+        $taxaEntrega = $entrega === 'Delivery'
+            ? (new Bairro())->obterValorPorNome($bairro)
+            : 0.0;
+
+        $totalCarrinho = 0.0;
+        foreach ($itens as $item) {
+            $totalCarrinho += (float) ($item['total_item'] ?? 0);
+        }
+
+        $clienteId = (int) ($itens[0]['cliente'] ?? 0);
+        $totalComFrete = round($totalCarrinho + $taxaEntrega, 2);
+        $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
+        $troco = max(0.0, round($totalPago - $totalComFrete, 2));
+
+        if ($clienteId > 0) {
+            (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
+        }
+
+        $pedidoId = (new Venda())->criarPedido([
+            'cliente' => $clienteId,
+            'valor' => $totalComFrete,
+            'total_pago' => $totalPago,
+            'troco' => $troco,
+            'obs' => $obs,
+            'taxa_entrega' => $taxaEntrega,
+            'tipo_pgto' => $pagamento,
+            'entrega' => $entrega,
+        ]);
+
+        $carrinhoModel->vincularAoPedido($sessao, $pedidoId);
+        $carrinhoModel->limparSessao();
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $previsaoMinutos = max(0, (int) ($config['previsao_entrega'] ?? 50));
+        $horaPedido = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))
+            ->modify("+{$previsaoMinutos} minutes")
+            ->format('H:i');
+
+        $this->text($horaPedido);
+    }
+}

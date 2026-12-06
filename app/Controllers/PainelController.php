@@ -1,0 +1,260 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Controllers\Painel\BasePainelController;
+use App\Core\Session;
+use App\Models\Bairro;
+use App\Models\Cargo;
+use App\Models\Categoria;
+use App\Models\Cliente;
+use App\Models\ConfiguracaoSistema;
+use App\Models\ContaPagar;
+use App\Models\ContaReceber;
+use App\Models\Fornecedor;
+use App\Models\Produto;
+use App\Models\Usuario;
+use App\Models\Venda;
+
+final class PainelController extends BasePainelController
+{
+    /**
+     * Páginas permitidas no painel administrativo.
+     *
+     * @var list<string>
+     */
+    private const PAGINAS_PERMITIDAS = [
+        'home',
+        'pedidos',
+        'usuarios',
+        'funcionarios',
+        'clientes',
+        'fornecedores',
+        'bairros',
+        'cargos',
+        'dias',
+        'produtos',
+        'categorias',
+        'estoque',
+        'entradas',
+        'saidas',
+        'vendas',
+        'pagar',
+        'receber',
+        'compras',
+    ];
+
+    public function index(): void
+    {
+        $usuario = $this->exigirAutenticacao(false);
+
+        if ($usuario === null) {
+            return;
+        }
+
+        $paginaSolicitada = $this->request->queryString('pagina', 'home');
+        $pagina = in_array($paginaSolicitada, self::PAGINAS_PERMITIDAS, true) ? $paginaSolicitada : 'home';
+
+        $dataAtual = date('Y-m-d');
+        $dataOntem = date('Y-m-d', strtotime('-1 day'));
+        $dataInicioMes = date('Y-m-01');
+        $dataFinalMes = date('Y-m-t');
+        $dataAno = date('Y-01-01');
+
+        $vendaModel = new Venda();
+        $totalPedidosIniciados = $vendaModel->contarPedidosIniciadosHoje();
+        $pedidosIniciados = $vendaModel->listarPedidosIniciadosHoje(6);
+        foreach ($pedidosIniciados as &$ped) {
+            $ped['valor_formatado'] = $this->formatarMoeda((float) ($ped['valor'] ?? 0));
+        }
+        unset($ped);
+
+        $dadosPagina = [
+            'usuario' => $usuario,
+            'pagina' => $pagina,
+            'dataAtual' => $dataAtual,
+            'dataOntem' => $dataOntem,
+            'dataInicioMes' => $dataInicioMes,
+            'dataFinalMes' => $dataFinalMes,
+            'dataAno' => $dataAno,
+            'totalPedidosIniciadosHoje' => $totalPedidosIniciados,
+            'pedidosIniciadosHoje' => $pedidosIniciados,
+        ];
+
+        if ($pagina === 'home') {
+            $pagarModel = new ContaPagar();
+            $receberModel = new ContaReceber();
+
+            $totalDebitosDia = $pagarModel->totalPagoNoDia();
+            $totalGanhosDia = $receberModel->totalRecebidoNoDia();
+            $totalVendasDia = $vendaModel->totalVendasNoDia();
+            $saldoTotalDia = $totalVendasDia + $totalGanhosDia - $totalDebitosDia;
+            $anoAtual = (int) date('Y');
+
+            $dadosPagina['totalClientes'] = (new Cliente())->contarTodos();
+            $dadosPagina['contasPagarHoje'] = $pagarModel->contarVencendoHojePendentes();
+            $dadosPagina['contasReceberHoje'] = $receberModel->contarVencendoHojePendentes();
+            $dadosPagina['estoqueBaixo'] = (new Produto())->contarEstoqueBaixo();
+            $dadosPagina['saldoTotalDiaFormatado'] = $this->formatarMoeda($saldoTotalDia);
+            $dadosPagina['classeSaldoDia'] = $saldoTotalDia < 0 ? 'user1' : 'dollar2';
+            $dadosPagina['dadosMesesDespesas'] = $pagarModel->totaisPagosMensaisPorAno($anoAtual);
+            $dadosPagina['dadosMesesVendas'] = $vendaModel->totaisMensaisPorAno($anoAtual);
+        } elseif ($pagina === 'usuarios' || $pagina === 'funcionarios') {
+            $dadosPagina['cargos'] = (new Cargo())->listarOrdenadoPorNome();
+        } elseif ($pagina === 'clientes') {
+            $dadosPagina['bairros'] = (new Bairro())->listarOrdenadoPorNome();
+        } elseif ($pagina === 'produtos') {
+            $dadosPagina['categorias'] = (new Categoria())->listarOrdenadoPorId();
+        } elseif ($pagina === 'pagar') {
+            $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
+            $dadosPagina['funcionarios'] = (new Usuario())->listarOrdenadoPorNome();
+        } elseif ($pagina === 'receber') {
+            $dadosPagina['clientes'] = (new Cliente())->listarOrdenadoPorNome();
+        } elseif ($pagina === 'compras') {
+            $dadosPagina['produtosComEstoque'] = (new Produto())->listarComEstoqueOrdenadoPorNome();
+            $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
+        } elseif ($pagina === 'pedidos') {
+            $configSistema = (new ConfiguracaoSistema())->obter();
+            $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
+        }
+
+        $this->render('sistema/painel/index', $dadosPagina);
+    }
+
+    public function editarPerfil(): void
+    {
+        $usuarioLogado = $this->exigirAutenticacao(true);
+
+        if ($usuarioLogado === null) {
+            return;
+        }
+
+        $id = (int) $usuarioLogado['id'];
+        $nome = trim($this->request->postString('nome'));
+        $email = trim($this->request->postString('email'));
+        $cpf = trim($this->request->postString('cpf'));
+        $senha = $this->request->postString('senha');
+        $confSenha = $this->request->postString('conf_senha');
+        $telefone = trim($this->request->postString('telefone'));
+
+        if (($senha !== '' || $confSenha !== '') && $senha !== $confSenha) {
+            $this->text('As senhas não se coincidem!!');
+            return;
+        }
+
+        $usuarioModel = new Usuario();
+
+        if ($usuarioModel->emailEmUsoPorOutro($email, $id)) {
+            $this->text('Email já Cadastrado, escolha outro!!');
+            return;
+        }
+
+        if ($usuarioModel->cpfEmUsoPorOutro($cpf, $id)) {
+            $this->text('CPF já Cadastrado, escolha outro!!');
+            return;
+        }
+
+        $fotoAtual = (string) ($usuarioLogado['foto'] ?: 'sem-foto.jpg');
+        $upload = $this->processarUploadImagem(
+            $this->request->file('foto'),
+            $this->pastaImagensPainel('perfil'),
+            ['png', 'jpg', 'jpeg', 'gif'],
+            $fotoAtual,
+            'sem-foto.jpg'
+        );
+
+        if ($upload['erro'] !== null) {
+            $this->text($upload['erro']);
+            return;
+        }
+
+        $usuarioModel->atualizarPerfil($id, [
+            'nome' => $nome,
+            'email' => $email,
+            'cpf' => $cpf,
+            'nova_senha' => $senha,
+            'foto' => $upload['arquivo'],
+            'telefone' => $telefone,
+        ]);
+
+        Session::set('nome', $nome);
+
+        $this->text('Editado com Sucesso');
+    }
+
+    public function editarConfig(): void
+    {
+        if ($this->exigirAutenticacao(true) === null) {
+            return;
+        }
+
+        $configModel = new ConfiguracaoSistema();
+        $configAtual = $configModel->obter();
+        $pastaImg = $this->pastaImagensRaiz();
+
+        $uploadLogo = $this->processarUploadImagem(
+            $this->request->file('foto-logo'),
+            $pastaImg,
+            ['png'],
+            (string) $configAtual['logo_sistema'],
+            'logo.png'
+        );
+        if ($uploadLogo['erro'] !== null) {
+            $this->text($uploadLogo['erro']);
+            return;
+        }
+
+        $uploadIcone = $this->processarUploadImagem(
+            $this->request->file('foto-icone'),
+            $pastaImg,
+            ['png'],
+            (string) $configAtual['favicon_sistema'],
+            'favicon.png'
+        );
+        if ($uploadIcone['erro'] !== null) {
+            $this->text($uploadIcone['erro']);
+            return;
+        }
+
+        $uploadLogoRel = $this->processarUploadImagem(
+            $this->request->file('foto-logo-rel'),
+            $pastaImg,
+            ['jpg', 'jpeg'],
+            (string) $configAtual['logo_rel'],
+            'logo_rel.jpg'
+        );
+        if ($uploadLogoRel['erro'] !== null) {
+            $this->text($uploadLogoRel['erro']);
+            return;
+        }
+
+        $configModel->atualizar([
+            'nome_sistema' => trim($this->request->postString('nome_sistema')),
+            'email_sistema' => trim($this->request->postString('email_sistema')),
+            'telefone_sistema' => trim($this->request->postString('telefone_sistema')),
+            'telefone_fixo' => trim($this->request->postString('telefone_fixo')),
+            'endereco_sistema' => trim($this->request->postString('endereco_sistema')),
+            'instagram_sistema' => trim($this->request->postString('instagram_sistema')),
+            'tipo_rel' => trim($this->request->postString('tipo_rel')),
+            'tipo_miniatura' => trim($this->request->postString('tipo_miniatura')),
+            'status_whatsapp' => trim($this->request->postString('status_whatsapp')),
+            'previsao_entrega' => (int) $this->request->postString('previsao_entrega', '60'),
+            'horario_abertura' => trim($this->request->postString('horario_abertura')),
+            'horario_fechamento' => trim($this->request->postString('horario_fechamento')),
+            'texto_fechamento_horario' => trim($this->request->postString('texto_fechamento_horario')),
+            'status_estabelecimento' => trim($this->request->postString('status_estabelecimento')),
+            'texto_fechamento' => trim($this->request->postString('texto_fechamento')),
+            'logo_sistema' => $uploadLogo['arquivo'],
+            'favicon_sistema' => $uploadIcone['arquivo'],
+            'logo_rel' => $uploadLogoRel['arquivo'],
+            'tempo_atualizar' => (int) $this->request->postString('tempo_atualizar', '30'),
+            'tipo_chave' => trim($this->request->postString('tipo_chave')),
+            'chave_pix' => trim($this->request->postString('chave_pix')),
+            'cnpj' => trim($this->request->postString('cnpj_sistema')),
+        ]);
+
+        $this->text('Editado com Sucesso');
+    }
+}

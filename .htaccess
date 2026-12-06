@@ -1,0 +1,13 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Bloqueia acesso direto a diretorios e arquivos internos da aplicacao
+    RewriteRule ^(app|config|database|lib|routes|vendor)(/.*)?$ - [F,L]
+    RewriteRule ^(composer\.(json|lock)|autoload\.php)$ - [F,L]
+
+    # Encaminha a raiz e todas as rotas/assets para public/
+    RewriteRule ^$ public/index.php [L]
+    RewriteRule ^(?!public(?:/|$))(.*)$ public/$1 [L]
+</IfModule>

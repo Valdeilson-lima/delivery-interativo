@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+use App\Core\Slug;
+
+final class Produto
+{
+    /**
+     * Lista os produtos ativos de uma categoria na vitrine com resumo das variações.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarVitrinePorCategoria(int $categoriaId): array
+    {
+        $pdo = Database::connection();
+
+        $stmt = $pdo->prepare(
+            "SELECT * FROM produtos WHERE categoria = :categoria AND ativo = 'Sim' ORDER BY id ASC"
+        );
+        $stmt->execute([':categoria' => $categoriaId]);
+        $produtos = $stmt->fetchAll();
+
+        if (empty($produtos)) {
+            return [];
+        }
+
+        $ids = array_map(static fn(array $p): int => (int) $p['id'], $produtos);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $stmtVar = $pdo->prepare(
+            "SELECT * FROM variacoes WHERE produto IN ({$placeholders}) AND ativo = 'Sim' ORDER BY id ASC"
+        );
+        $stmtVar->execute($ids);
+
+        $variacoesPorProduto = [];
+        foreach ($stmtVar->fetchAll() as $var) {
+            $variacoesPorProduto[(int) $var['produto']][] = $var;
+        }
+
+        foreach ($produtos as &$p) {
+            $prodId = (int) $p['id'];
+            $temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
+            $estoque = (int) ($p['estoque'] ?? 0);
+            $valorVenda = (float) ($p['valor_venda'] ?? 0);
+
+            $p['mostrar'] = ($temEstoque === 'Sim' && $estoque <= 0) ? 'ocultar' : '';
+            $p['url'] = trim((string) ($p['url'] ?? '')) !== ''
+                ? (string) $p['url']
+                : Slug::gerar((string) ($p['nome'] ?? ''));
+            $p['foto'] = trim((string) ($p['foto'] ?? '')) !== ''
+                ? (string) $p['foto']
+                : 'sem-foto.jpg';
+            $p['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
+
+            $vars = $variacoesPorProduto[$prodId] ?? [];
+            if (!empty($vars)) {
+                $partes = [];
+                foreach ($vars as $var) {
+                    $sigla = (string) ($var['sigla'] ?? '');
+                    $valorVarF = Variacao::formatarValor((float) ($var['valor'] ?? 0));
+                    $partes[] = "({$sigla}) R$ {$valorVarF}";
+                }
+                $p['resumo_valores'] = implode(' / ', $partes);
+            } else {
+                $p['resumo_valores'] = 'R$ ' . $p['valor_venda_formatado'];
+            }
+        }
+        unset($p);
+
+        return $produtos;
+    }
+
+    /**
+     * Busca um produto pela URL amigável (slug), incluindo a URL da categoria pai.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorUrl(string $url): ?array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT
+                p.*,
+                COALESCE(c.url, \'\') AS url_categoria,
+                COALESCE(c.nome, \'\') AS nome_categoria
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria
+             WHERE p.url = :url
+             LIMIT 1'
+        );
+        $stmt->execute([':url' => trim($url)]);
+        $row = $stmt->fetch();
+
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $row['foto'] = trim((string) ($row['foto'] ?? '')) !== ''
+            ? (string) $row['foto']
+            : 'sem-foto.jpg';
+        $row['valor_venda_formatado'] = Variacao::formatarValor((float) ($row['valor_venda'] ?? 0));
+
+        return $row;
+    }
+
+    /**
+     * Retorna o primeiro produto ativo como fallback para URLs legadas sem parâmetro.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function buscarPrimeiroAtivo(): ?array
+    {
+        $pdo = Database::connection();
+        $row = $pdo->query(
+            "SELECT
+                p.*,
+                COALESCE(c.url, '') AS url_categoria,
+                COALESCE(c.nome, '') AS nome_categoria
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria
+             WHERE p.ativo = 'Sim'
+             ORDER BY p.id ASC
+             LIMIT 1"
+        )->fetch();
+
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $row['foto'] = trim((string) ($row['foto'] ?? '')) !== ''
+            ? (string) $row['foto']
+            : 'sem-foto.jpg';
+        $row['valor_venda_formatado'] = Variacao::formatarValor((float) ($row['valor_venda'] ?? 0));
+
+        return $row;
+    }
+
+    /**
+     * Lista todos os produtos cadastrados no PostgreSQL com o nome da categoria.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarAdmin(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT
+                p.*,
+                COALESCE(c.nome, 'Sem Referência!') AS nome_categoria
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria
+             ORDER BY p.id DESC"
+        )->fetchAll();
+    }
+
+    /**
+     * Lista todos os produtos ordenados por nome para relatórios.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarOrdenadoPorNome(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT
+                p.*,
+                COALESCE(c.nome, 'Sem Referência!') AS nome_categoria
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria
+             ORDER BY p.nome ASC"
+        )->fetchAll();
+    }
+
+    /**
+     * Lista produtos com controle de estoque ativo cujo estoque está igual ou abaixo do nível mínimo.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarEstoqueBaixo(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT
+                p.*,
+                COALESCE(c.nome, 'Sem Referência!') AS nome_categoria
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria
+             WHERE p.tem_estoque = 'Sim' AND p.nivel_estoque >= p.estoque
+             ORDER BY p.id DESC"
+        )->fetchAll();
+    }
+
+    /**
+     * Lista produtos com controle de estoque habilitado ordenados por nome (usado em Compras).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarComEstoqueOrdenadoPorNome(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT * FROM produtos WHERE tem_estoque = 'Sim' ORDER BY nome ASC"
+        )->fetchAll();
+    }
+
+    public function contarEstoqueBaixo(): int
+    {
+        $pdo = Database::connection();
+
+        return (int) $pdo->query(
+            "SELECT COUNT(*) FROM produtos WHERE tem_estoque = 'Sim' AND nivel_estoque >= estoque"
+        )->fetchColumn();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorId(int $id): ?array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM produtos WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    public function nomeEmUso(string $nome, int $ignorarId = 0): bool
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id FROM produtos WHERE nome = :nome AND id <> :id LIMIT 1');
+        $stmt->execute([
+            ':nome' => $nome,
+            ':id' => $ignorarId,
+        ]);
+
+        return $stmt->fetch() !== false;
+    }
+
+    /**
+     * @param array{
+     *     nome: string,
+     *     categoria: int,
+     *     valor_compra: float,
+     *     valor_venda: float,
+     *     descricao: string,
+     *     foto: string,
+     *     nivel_estoque: int,
+     *     tem_estoque: string,
+     *     url?: string
+     * } $dados
+     */
+    public function salvar(int $id, array $dados): void
+    {
+        $pdo = Database::connection();
+        $url = isset($dados['url']) && trim($dados['url']) !== ''
+            ? trim($dados['url'])
+            : Slug::gerar($dados['nome']);
+
+        if ($id <= 0) {
+            $stmt = $pdo->prepare(
+                'INSERT INTO produtos (
+                    nome, categoria, valor_compra, valor_venda, descricao,
+                    foto, estoque, nivel_estoque, tem_estoque, ativo, url
+                ) VALUES (
+                    :nome, :categoria, :valor_compra, :valor_venda, :descricao,
+                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url
+                )'
+            );
+            $stmt->execute([
+                ':nome' => $dados['nome'],
+                ':categoria' => $dados['categoria'],
+                ':valor_compra' => $dados['valor_compra'],
+                ':valor_venda' => $dados['valor_venda'],
+                ':descricao' => $dados['descricao'],
+                ':foto' => $dados['foto'],
+                ':nivel_estoque' => $dados['nivel_estoque'],
+                ':tem_estoque' => $dados['tem_estoque'],
+                ':ativo' => 'Sim',
+                ':url' => $url,
+            ]);
+            return;
+        }
+
+        $stmt = $pdo->prepare(
+            'UPDATE produtos SET
+                nome = :nome,
+                categoria = :categoria,
+                valor_compra = :valor_compra,
+                valor_venda = :valor_venda,
+                descricao = :descricao,
+                foto = :foto,
+                nivel_estoque = :nivel_estoque,
+                tem_estoque = :tem_estoque,
+                url = :url
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':nome' => $dados['nome'],
+            ':categoria' => $dados['categoria'],
+            ':valor_compra' => $dados['valor_compra'],
+            ':valor_venda' => $dados['valor_venda'],
+            ':descricao' => $dados['descricao'],
+            ':foto' => $dados['foto'],
+            ':nivel_estoque' => $dados['nivel_estoque'],
+            ':tem_estoque' => $dados['tem_estoque'],
+            ':url' => $url,
+            ':id' => $id,
+        ]);
+    }
+
+    public function excluir(int $id): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('DELETE FROM produtos WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    public function alterarStatus(int $id, string $ativo): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE produtos SET ativo = :ativo WHERE id = :id');
+        $stmt->execute([
+            ':ativo' => $ativo === 'Sim' ? 'Sim' : 'Não',
+            ':id' => $id,
+        ]);
+    }
+}

@@ -1,0 +1,162 @@
+<?php if (!empty($itens)): ?>
+	<?php foreach ($itens as $item): ?>
+		<?php
+		$id = (int) $item['id'];
+		$nomeProduto = (string) ($item['nome_produto'] ?? 'Produto');
+		$fotoProduto = (string) ($item['foto_produto'] ?? 'sem-foto.jpg');
+		$quantidade = (int) ($item['quantidade'] ?? 1);
+		$totalItemF = (string) ($item['total_item_formatado'] ?? '0,00');
+		$obs = (string) ($item['obs'] ?? '');
+		$classeObs = $obs === '' ? 'text-warning' : 'text-danger';
+		$ingredientesRemovidos = $item['ingredientes_removidos'] ?? [];
+		$totalIngRem = count($ingredientesRemovidos);
+		$classeAdc = !empty($item['tem_adicionais']) ? '' : 'ocultar';
+		?>
+		<li class="list-group-item">
+			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="">
+			<span class="nome-produto"><b><?= $e($nomeProduto) ?></b></span>
+
+			<?php if ($totalIngRem > 0): ?>
+				<?php foreach ($ingredientesRemovidos as $idxIng => $ing): ?>
+					<?php
+					$textoIng = 'Sem ' . (string) ($ing['nome'] ?? '');
+					if ($idxIng < ($totalIngRem - 1)) {
+						$textoIng .= ', ';
+					}
+					?>
+					<span class="text-danger ingredientes"><?= $e($textoIng) ?></span>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
+			<a href="#" onclick="return excluir(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
+
+			<div id="popup-excluir<?= $id ?>" class="overlay-excluir">
+				<div class="popup">
+					<div class="row">
+						<div class="col-12">
+							Confirmar Exclusão? <a href="#" onclick="return excluirCarrinho(<?= $js($id) ?>)" class="text-danger link-neutro">Sim</a>
+						</div>
+						<div class="col-3">
+							<a class="close" href="#" onclick="return fecharExcluir(<?= $js($id) ?>)">&times;</a>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="carrinho-qtd">
+				<div class="itens-carrinho-qtd">
+					<a title="Observações do item" class="link-neutro" href="#" onclick="return obs(<?= $js($nomeProduto) ?>, <?= $js($obs) ?>, <?= $js($id) ?>)"><i class="bi bi-card-text <?= $e($classeObs) ?>"></i></a>
+				</div>
+
+				<div class="itens-carrinho-qtd-adc <?= $e($classeAdc) ?>">
+					<a title="Ver Adicionais" class="link-neutro" href="#" onclick="return adicionais(<?= $js($nomeProduto) ?>, <?= $js($id) ?>)"><i class="bi bi-plus text-primary"></i><small><small>Adicionais</small></small></a>
+				</div>
+
+				<a href="#" onclick="return mudarQuant(<?= $js($id) ?>, <?= $js($quantidade) ?>, 'menos')" class="link-neutro">
+					<div class="menos-mais">-</div>
+				</a>
+
+				<div class="qtd-item-carrinho">
+					<span><?= $quantidade ?></span>
+				</div>
+
+				<a href="#" onclick="return mudarQuant(<?= $js($id) ?>, <?= $js($quantidade) ?>, 'mais')" class="link-neutro">
+					<div class="menos-mais">+</div>
+				</a>
+
+				<div class="valor-carrinho-it">
+					<small><b>R$ <?= $e($totalItemF) ?></b></small>
+				</div>
+			</div>
+		</li>
+	<?php endforeach; ?>
+
+	<script type="text/javascript">
+		var urlMudarQuantCarrinho = <?= $json($url('loja/carrinho/quantidade')) ?>;
+		var urlExcluirCarrinho = <?= $json($url('loja/carrinho/excluir')) ?>;
+		var urlListarAdcCarrinho = <?= $json($url('loja/carrinho/adicionais')) ?>;
+
+		$("#total-do-pedido").text(<?= $json($totalCarrinhoFormatado) ?>);
+		$("#total-itens-carrinho").text(<?= $json((string) $totalItens) ?>);
+
+		function mudarQuant(id, quantidade, acao) {
+			$.ajax({
+				url: urlMudarQuantCarrinho,
+				method: 'POST',
+				data: { id: id, quantidade: quantidade, acao: acao },
+				dataType: "text",
+				success: function(mensagem) {
+					if (mensagem.trim() == "Alterado com Sucesso") {
+						listarCarrinho();
+					}
+				}
+			});
+			return false;
+		}
+
+		function excluirCarrinho(id) {
+			$.ajax({
+				url: urlExcluirCarrinho,
+				method: 'POST',
+				data: { id: id },
+				dataType: "text",
+				success: function(mensagem) {
+					if (mensagem.trim() == "Excluido com Sucesso") {
+						listarCarrinho();
+					}
+				}
+			});
+			return false;
+		}
+
+		function excluir(id) {
+			var popup = document.getElementById('popup-excluir' + id);
+			if (popup) {
+				popup.style.display = 'block';
+			}
+			return false;
+		}
+
+		function fecharExcluir(id) {
+			var popup = document.getElementById('popup-excluir' + id);
+			if (popup) {
+				popup.style.display = 'none';
+			}
+			return false;
+		}
+
+		function obs(nome, obsTexto, id) {
+			$('#obs').val('');
+			$('#nome_item').text(nome);
+			$('#obs').val(obsTexto);
+			$('#id_obs').val(id);
+			var myModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalObs'));
+			myModal.show();
+			return false;
+		}
+
+		function adicionais(nome, id) {
+			$('#nome_item_adc').text(nome);
+			listarAdicionais(id);
+			var myModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAdc'));
+			myModal.show();
+			return false;
+		}
+
+		function listarAdicionais(id) {
+			$.ajax({
+				url: urlListarAdcCarrinho,
+				method: 'POST',
+				data: { id: id },
+				dataType: "html",
+				success: function(result) {
+					$("#listar-adc-carrinho").html(result);
+				}
+			});
+		}
+	</script>
+<?php else: ?>
+	<script type="text/javascript">
+		window.location = <?= $json($url('')) ?>;
+	</script>
+<?php endif; ?>

@@ -1,0 +1,389 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Painel;
+
+use App\Core\Slug;
+use App\Models\Adicional;
+use App\Models\EstoqueMovimentacao;
+use App\Models\Ingrediente;
+use App\Models\Produto;
+use App\Models\Variacao;
+
+final class ProdutoController extends BasePainelController
+{
+    public function listar(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtos = (new Produto())->listarAdmin();
+
+        foreach ($produtos as &$p) {
+            $p['nome_resumido'] = mb_strimwidth((string) ($p['nome'] ?? ''), 0, 25, '...');
+            $p['valor_compra_formatado'] = $this->formatarMoeda((float) ($p['valor_compra'] ?? 0));
+            $p['valor_venda_formatado'] = $this->formatarMoeda((float) ($p['valor_venda'] ?? 0));
+            $p['alerta_estoque'] = ((int) $p['nivel_estoque'] >= (int) $p['estoque'] && (string) $p['tem_estoque'] === 'Sim')
+                ? 'text-danger'
+                : '';
+        }
+        unset($p);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar', [
+            'produtos' => $produtos,
+        ]);
+    }
+
+    public function salvar(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $nome = trim($this->request->postString('nome'));
+        $categoria = (int) $this->request->postString('categoria', '0');
+        $valorCompra = $this->parseDecimal($this->request->postString('valor_compra', '0'));
+        $valorVenda = $this->parseDecimal($this->request->postString('valor_venda', '0'));
+        $descricao = trim($this->request->postString('descricao'));
+        $nivelEstoque = (int) $this->request->postString('nivel_estoque', '0');
+        $temEstoque = trim($this->request->postString('tem_estoque', 'Não'));
+
+        if ($categoria <= 0) {
+            $this->text('Cadastre uma Categoria de Produtos para o Produto');
+            return;
+        }
+
+        $model = new Produto();
+
+        if ($model->nomeEmUso($nome, $id)) {
+            $this->text('Produto já Cadastrado, escolha outro nome!!');
+            return;
+        }
+
+        $existente = $id > 0 ? $model->buscarPorId($id) : null;
+        $fotoAtual = (string) ($existente['foto'] ?? 'sem-foto.jpg');
+
+        $upload = $this->processarUploadImagem(
+            $this->request->file('foto'),
+            $this->pastaImagensPainel('produtos'),
+            ['png', 'jpg', 'jpeg', 'gif'],
+            $fotoAtual,
+            'sem-foto.jpg'
+        );
+
+        if ($upload['erro'] !== null) {
+            $this->text($upload['erro']);
+            return;
+        }
+
+        $model->salvar($id, [
+            'nome' => $nome,
+            'categoria' => $categoria,
+            'valor_compra' => $valorCompra,
+            'valor_venda' => $valorVenda,
+            'descricao' => $descricao,
+            'foto' => $upload['arquivo'],
+            'nivel_estoque' => $nivelEstoque,
+            'tem_estoque' => $temEstoque === 'Sim' ? 'Sim' : 'Não',
+            'url' => Slug::gerar($nome),
+        ]);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluir(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            $model = new Produto();
+            $existente = $model->buscarPorId($id);
+            if ($existente !== null) {
+                $this->removerArquivoSeExistir(
+                    $this->pastaImagensPainel('produtos'),
+                    (string) ($existente['foto'] ?? ''),
+                    'sem-foto.jpg'
+                );
+            }
+            $model->excluir($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatus(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Produto())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function entrada(): void
+    {
+        $usuario = $this->exigirAutenticacao();
+        if ($usuario === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $quantidade = (int) $this->request->postString('quantidade_entrada', '0');
+        $motivo = trim($this->request->postString('motivo_entrada'));
+
+        if ($produtoId <= 0 || $quantidade <= 0) {
+            $this->text('Informe uma quantidade válida!');
+            return;
+        }
+
+        (new EstoqueMovimentacao())->registrarEntrada($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function saida(): void
+    {
+        $usuario = $this->exigirAutenticacao();
+        if ($usuario === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $quantidade = (int) $this->request->postString('quantidade_saida', '0');
+        $motivo = trim($this->request->postString('motivo_saida'));
+
+        if ($produtoId <= 0 || $quantidade <= 0) {
+            $this->text('Informe uma quantidade válida!');
+            return;
+        }
+
+        (new EstoqueMovimentacao())->registrarSaida($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    // ==================== VARIAÇÕES ====================
+
+    public function listarVariacoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $variacoes = (new Variacao())->listarAdminPorProduto($produtoId);
+
+        foreach ($variacoes as &$v) {
+            $v['valor_formatado'] = $this->formatarMoeda((float) ($v['valor'] ?? 0));
+        }
+        unset($v);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-variacoes', [
+            'variacoes' => $variacoes,
+        ]);
+    }
+
+    public function inserirVariacoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $sigla = trim($this->request->postString('sigla'));
+        $nome = trim($this->request->postString('nome'));
+        $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+        $descricao = trim($this->request->postString('descricao'));
+
+        $model = new Variacao();
+        if ($sigla !== '' && $model->siglaEmUso($produtoId, $sigla)) {
+            $this->text('Sigla já Cadastrada, escolha outra!!');
+            return;
+        }
+
+        $model->inserir($produtoId, $sigla, $nome, $valor, $descricao);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirVariacoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Variacao())->excluir($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusVariacoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Variacao())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    // ==================== INGREDIENTES ====================
+
+    public function listarIngredientes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $ingredientes = (new Ingrediente())->listarAdminPorProduto($produtoId);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-ingredientes', [
+            'ingredientes' => $ingredientes,
+        ]);
+    }
+
+    public function inserirIngredientes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $nome = trim($this->request->postString('nome'));
+
+        $model = new Ingrediente();
+        if ($model->nomeEmUso($produtoId, $nome)) {
+            $this->text('Ingrediente já Cadastrado, escolha outra!!');
+            return;
+        }
+
+        $model->inserir($produtoId, $nome);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirIngredientes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Ingrediente())->excluir($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusIngredientes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Ingrediente())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    // ==================== ADICIONAIS ====================
+
+    public function listarAdicionais(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $adicionais = (new Adicional())->listarAdminPorProduto($produtoId);
+
+        foreach ($adicionais as &$a) {
+            $a['valor_formatado'] = $this->formatarMoeda((float) ($a['valor'] ?? 0));
+        }
+        unset($a);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-adicionais', [
+            'adicionais' => $adicionais,
+        ]);
+    }
+
+    public function inserirAdicionais(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $nome = trim($this->request->postString('nome'));
+        $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+
+        $model = new Adicional();
+        if ($model->nomeEmUso($produtoId, $nome)) {
+            $this->text('Adicional já Cadastrado, escolha outro!!');
+            return;
+        }
+
+        $model->inserir($produtoId, $nome, $valor);
+
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirAdicionais(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Adicional())->excluir($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusAdicionais(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Adicional())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+}

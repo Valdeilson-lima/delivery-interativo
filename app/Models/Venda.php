@@ -1,0 +1,402 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class Venda
+{
+    /**
+     * Lista pedidos iniciados hoje para o sino de notificações no topo do painel.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarPedidosIniciadosHoje(int $limite = 6): array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                v.id,
+                v.cliente,
+                v.valor,
+                COALESCE(c.nome, 'Nenhum!') AS nome_cliente
+             FROM vendas v
+             LEFT JOIN clientes c ON c.id = v.cliente
+             WHERE v.data = CURRENT_DATE AND v.status = 'Iniciado'
+             ORDER BY v.id DESC
+             LIMIT :limite"
+        );
+        $stmt->bindValue(':limite', max(1, $limite), \PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    public function contarPedidosIniciadosHoje(): int
+    {
+        $pdo = Database::connection();
+        return (int) $pdo->query(
+            "SELECT COUNT(*) FROM vendas WHERE data = CURRENT_DATE AND status = 'Iniciado'"
+        )->fetchColumn();
+    }
+
+    /**
+     * Contadores e ID do último pedido ativo de hoje para a tela de Pedidos.
+     *
+     * @return array{total_pedidos: int, total_ini: int, total_prep: int, total_ent: int, id_ult_pedido: int}
+     */
+    public function resumoPedidosHoje(): array
+    {
+        $pdo = Database::connection();
+
+        $row = $pdo->query(
+            "SELECT
+                COUNT(*) FILTER (WHERE status = 'Iniciado') AS total_ini,
+                COUNT(*) FILTER (WHERE status = 'Preparando') AS total_prep,
+                COUNT(*) FILTER (WHERE status = 'Entrega') AS total_ent,
+                COUNT(*) AS total_pedidos,
+                COALESCE(MAX(id), 0) AS id_ult_pedido
+             FROM vendas
+             WHERE data = CURRENT_DATE
+               AND status NOT IN ('Finalizado', 'Cancelado')"
+        )->fetch();
+
+        return [
+            'total_pedidos' => (int) ($row['total_pedidos'] ?? 0),
+            'total_ini' => (int) ($row['total_ini'] ?? 0),
+            'total_prep' => (int) ($row['total_prep'] ?? 0),
+            'total_ent' => (int) ($row['total_ent'] ?? 0),
+            'id_ult_pedido' => (int) ($row['id_ult_pedido'] ?? 0),
+        ];
+    }
+
+    /**
+     * Lista os pedidos em andamento de hoje (Iniciado, Preparando, Entrega).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarPedidosHoje(string $statusFiltro = ''): array
+    {
+        $pdo = Database::connection();
+
+        $where = [
+            'v.data = CURRENT_DATE',
+            "v.status <> 'Finalizado'",
+            "v.status <> 'Cancelado'",
+        ];
+        $params = [];
+
+        if ($statusFiltro !== '') {
+            $where[] = 'v.status = :status';
+            $params[':status'] = $statusFiltro;
+        }
+
+        $sql = "SELECT
+                    v.*,
+                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(c.telefone, '') AS telefone_cliente,
+                    COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
+                FROM vendas v
+                LEFT JOIN clientes c ON c.id = v.cliente
+                LEFT JOIN usuarios ub ON ub.id = v.usuario_baixa
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY v.hora ASC, v.id ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Lista vendas pagas por período e status (tela Financeiro -> Vendas / Pedidos).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarVendasPeriodo(string $dataInicial, string $dataFinal, string $statusFiltro = ''): array
+    {
+        $pdo = Database::connection();
+
+        $where = [
+            'v.data >= :data_inicial',
+            'v.data <= :data_final',
+            "v.pago = 'Sim'",
+        ];
+        $params = [
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ];
+
+        if ($statusFiltro !== '') {
+            $where[] = 'v.status = :status';
+            $params[':status'] = $statusFiltro;
+        }
+
+        $sql = "SELECT
+                    v.*,
+                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
+                FROM vendas v
+                LEFT JOIN clientes c ON c.id = v.cliente
+                LEFT JOIN usuarios ub ON ub.id = v.usuario_baixa
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY v.data ASC, v.hora DESC, v.id DESC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function baixar(int $id, int $usuarioId): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "UPDATE vendas SET pago = 'Sim', usuario_baixa = :usuario_baixa WHERE id = :id"
+        );
+        $stmt->execute([
+            ':usuario_baixa' => $usuarioId,
+            ':id' => $id,
+        ]);
+    }
+
+    public function mudarStatus(int $id, string $acao): void
+    {
+        $statusPermitidos = ['Iniciado', 'Preparando', 'Entrega', 'Finalizado', 'Cancelado'];
+        if (!in_array($acao, $statusPermitidos, true)) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        if ($acao === 'Finalizado') {
+            $stmt = $pdo->prepare("UPDATE vendas SET status = :status, pago = 'Sim' WHERE id = :id");
+        } else {
+            $stmt = $pdo->prepare('UPDATE vendas SET status = :status WHERE id = :id');
+        }
+
+        $stmt->execute([
+            ':status' => $acao,
+            ':id' => $id,
+        ]);
+    }
+
+    public function cancelar(int $id): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare("UPDATE vendas SET status = 'Cancelado' WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+    }
+
+    public function excluir(int $id): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('DELETE FROM vendas WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    public function totalVendasNoDia(): float
+    {
+        $pdo = Database::connection();
+        return (float) $pdo->query(
+            "SELECT COALESCE(SUM(valor), 0)
+             FROM vendas
+             WHERE data = CURRENT_DATE AND pago = 'Sim' AND status <> 'Cancelado'"
+        )->fetchColumn();
+    }
+
+    public function totalVendasNoPeriodo(string $dataInicial, string $dataFinal): float
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(valor), 0)
+             FROM vendas
+             WHERE data >= :data_inicial
+               AND data <= :data_final
+               AND pago = 'Sim'
+               AND status <> 'Cancelado'"
+        );
+        $stmt->execute([
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ]);
+
+        return (float) $stmt->fetchColumn();
+    }
+
+    /**
+     * Retorna array de 12 posições (índices 0..11) com total de vendas pagas não canceladas por mês.
+     *
+     * @return list<float>
+     */
+    public function totaisMensaisPorAno(int $ano): array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT EXTRACT(MONTH FROM data)::int AS mes, COALESCE(SUM(valor), 0) AS total
+             FROM vendas
+             WHERE pago = 'Sim'
+               AND status <> 'Cancelado'
+               AND data >= :inicio
+               AND data <= :fim
+             GROUP BY mes"
+        );
+        $stmt->execute([
+            ':inicio' => sprintf('%04d-01-01', $ano),
+            ':fim' => sprintf('%04d-12-31', $ano),
+        ]);
+
+        $totais = array_fill(0, 12, 0.0);
+        foreach ($stmt->fetchAll() as $row) {
+            $mes = (int) ($row['mes'] ?? 0);
+            if ($mes >= 1 && $mes <= 12) {
+                $totais[$mes - 1] = (float) ($row['total'] ?? 0);
+            }
+        }
+
+        return $totais;
+    }
+
+    /**
+     * Lista vendas pagas para o relatório de vendas.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarParaRelatorio(
+        string $dataInicial,
+        string $dataFinal,
+        string $statusFiltro = '',
+        string $formaPgto = ''
+    ): array {
+        $pdo = Database::connection();
+
+        $where = [
+            'v.data >= :data_inicial',
+            'v.data <= :data_final',
+            "v.pago = 'Sim'",
+        ];
+        $params = [
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ];
+
+        if ($statusFiltro !== '') {
+            $where[] = 'v.status = :status';
+            $params[':status'] = $statusFiltro;
+        }
+
+        if ($formaPgto !== '') {
+            $where[] = 'v.tipo_pgto = :forma_pgto';
+            $params[':forma_pgto'] = $formaPgto;
+        }
+
+        $sql = "SELECT
+                    v.*,
+                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
+                FROM vendas v
+                LEFT JOIN clientes c ON c.id = v.cliente
+                LEFT JOIN usuarios ub ON ub.id = v.usuario_baixa
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY v.data ASC, v.hora ASC, v.id ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Busca uma venda/pedido por ID com os dados completos do cliente (para comprovante).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorIdComCliente(int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                v.*,
+                COALESCE(c.nome, '') AS nome_cliente,
+                COALESCE(c.telefone, '') AS telefone_cliente,
+                COALESCE(c.rua, '') AS rua_cliente,
+                COALESCE(c.numero, '') AS numero_cliente,
+                COALESCE(c.complemento, '') AS complemento_cliente,
+                COALESCE(c.bairro, '') AS bairro_cliente
+             FROM vendas v
+             LEFT JOIN clientes c ON c.id = v.cliente
+             WHERE v.id = :id
+             LIMIT 1"
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * @param array{
+     *     cliente: int,
+     *     valor: float,
+     *     total_pago: float,
+     *     troco: float,
+     *     obs: string,
+     *     taxa_entrega: float,
+     *     tipo_pgto: string,
+     *     entrega: string
+     * } $dados
+     */
+    public function criarPedido(array $dados): int
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "INSERT INTO vendas (
+                cliente,
+                valor,
+                total_pago,
+                troco,
+                data,
+                hora,
+                status,
+                pago,
+                obs,
+                taxa_entrega,
+                tipo_pgto,
+                usuario_baixa,
+                entrega
+             ) VALUES (
+                :cliente,
+                :valor,
+                :total_pago,
+                :troco,
+                CURRENT_DATE,
+                CURRENT_TIME(0),
+                'Iniciado',
+                'Não',
+                :obs,
+                :taxa_entrega,
+                :tipo_pgto,
+                0,
+                :entrega
+             )
+             RETURNING id"
+        );
+        $stmt->execute([
+            ':cliente' => $dados['cliente'],
+            ':valor' => round($dados['valor'], 2),
+            ':total_pago' => round($dados['total_pago'], 2),
+            ':troco' => round($dados['troco'], 2),
+            ':obs' => mb_substr(trim($dados['obs']), 0, 255),
+            ':taxa_entrega' => round($dados['taxa_entrega'], 2),
+            ':tipo_pgto' => trim($dados['tipo_pgto']),
+            ':entrega' => trim($dados['entrega']),
+        ]);
+
+        return (int) $stmt->fetchColumn();
+    }
+}

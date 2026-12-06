@@ -1,0 +1,709 @@
+<?php $pag = 'produtos'; ?>
+<a class="btn btn-primary" onclick="inserir()"><i class="fa fa-plus" aria-hidden="true"></i> Novo Produto</a>
+
+<div class="bs-example widget-shadow" style="padding:15px" id="listar">
+
+</div>
+
+<!-- Modal Inserir-->
+<div class="modal fade" id="modalForm" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_inserir"></span></h4>
+				<button id="btn-fechar" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<form id="form">
+			<div class="modal-body">
+
+					<div class="row">
+						<div class="col-md-7">
+							<div class="form-group">
+								<label for="nome">Nome</label>
+								<input type="text" class="form-control" id="nome" name="nome" placeholder="Nome" required>
+							</div>
+						</div>
+
+						<div class="col-md-5">
+							<div class="form-group">
+								<label for="categoria">Categoria</label>
+								<select class="form-control sel2" id="categoria" name="categoria" style="width:100%;">
+									<?php if (!empty($categorias)): ?>
+										<?php foreach ($categorias as $cat): ?>
+											<option value="<?= (int) $cat['id'] ?>"><?= $e((string) $cat['nome']) ?></option>
+										<?php endforeach; ?>
+									<?php else: ?>
+										<option value="0">Cadastre uma Categoria</option>
+									<?php endif; ?>
+								</select>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-12">
+							<div class="form-group">
+								<label for="descricao">Descrição <small>(Até 1000 Caracteres)</small></label>
+								<input maxlength="1000" type="text" class="form-control" id="descricao" name="descricao" placeholder="Descrição do Produto">
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="valor_compra">Valor Compra</label>
+								<input type="text" class="form-control" id="valor_compra" name="valor_compra" placeholder="Valor Compra">
+							</div>
+						</div>
+
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="valor_venda">Valor Venda</label>
+								<input type="text" class="form-control" id="valor_venda" name="valor_venda" placeholder="Valor Venda">
+							</div>
+						</div>
+
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="nivel_estoque">Alerta Estoque</label>
+								<input type="number" class="form-control" id="nivel_estoque" name="nivel_estoque" placeholder="Nível Mínimo">
+							</div>
+						</div>
+
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="tem_estoque">Tem Estoque?</label>
+								<select class="form-control sel2" id="tem_estoque" name="tem_estoque" style="width:100%;">
+									<option value="Sim">Sim</option>
+									<option value="Não">Não</option>
+								</select>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-8">
+							<div class="form-group">
+								<label>Foto</label>
+								<input class="form-control" type="file" name="foto" onChange="carregarImg();" id="foto">
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div id="divImg">
+								<img src="<?= $e($asset('painel/images/produtos/sem-foto.jpg')) ?>" width="80px" id="target">
+							</div>
+						</div>
+					</div>
+
+					<input type="hidden" name="id" id="id">
+
+					<br>
+					<small><div id="mensagem" align="center"></div></small>
+				</div>
+
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary">Salvar</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Dados-->
+<div class="modal fade" id="modalDados" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="nome_dados"></span></h4>
+				<button id="btn-fechar-dados" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-7">
+						<span><b>Categoria: </b></span>
+						<span id="categoria_dados"></span>
+					</div>
+					<div class="col-md-5">
+						<span><b>Valor Compra: </b></span>
+						<span id="valor_compra_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-7">
+						<span><b>Valor Venda: </b></span>
+						<span id="valor_venda_dados"></span>
+					</div>
+					<div class="col-md-5">
+						<span><b>Estoque: </b></span>
+						<span id="estoque_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-6">
+						<span><b>Alerta Nível Mínimo Estoque: </b></span>
+						<span id="nivel_estoque_dados"></span>
+					</div>
+					<div class="col-md-6">
+						<span><b>Tem Estoque: </b></span>
+						<span id="tem_estoque_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-12">
+						<span><b>Descrição: </b></span>
+						<span id="descricao_dados"></span>
+					</div>
+				</div>
+
+				<div class="row">
+					<div class="col-md-12" align="center">
+						<img width="250px" id="target_mostrar">
+					</div>
+				</div>
+
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Saida-->
+<div class="modal fade" id="modalSaida" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="nome_saida"></span></h4>
+				<button id="btn-fechar-saida" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<form id="form-saida">
+					<div class="row">
+						<div class="col-md-4">
+							<div class="form-group">
+								<input type="number" class="form-control" id="quantidade_saida" name="quantidade_saida" placeholder="Quantidade Saída" required>
+							</div>
+						</div>
+						<div class="col-md-5">
+							<div class="form-group">
+								<input type="text" class="form-control" id="motivo_saida" name="motivo_saida" placeholder="Motivo Saída" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_saida" name="id">
+					<input type="hidden" id="estoque_saida" name="estoque">
+				</form>
+
+				<br>
+				<small><div id="mensagem-saida" align="center"></div></small>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Entrada-->
+<div class="modal fade" id="modalEntrada" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="nome_entrada"></span></h4>
+				<button id="btn-fechar-entrada" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<form id="form-entrada">
+					<div class="row">
+						<div class="col-md-4">
+							<div class="form-group">
+								<input type="number" class="form-control" id="quantidade_entrada" name="quantidade_entrada" placeholder="Quantidade Entrada" required>
+							</div>
+						</div>
+						<div class="col-md-5">
+							<div class="form-group">
+								<input type="text" class="form-control" id="motivo_entrada" name="motivo_entrada" placeholder="Motivo Entrada" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_entrada" name="id">
+					<input type="hidden" id="estoque_entrada" name="estoque">
+				</form>
+
+				<br>
+				<small><div id="mensagem-entrada" align="center"></div></small>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Variações-->
+<div class="modal fade" id="modalVariacoes" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="titulo_nome_var"></span></h4>
+				<button id="btn-fechar-var" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<form id="form-var">
+					<div class="row">
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="sigla">Sigla</label>
+								<input maxlength="5" type="text" class="form-control" id="sigla" name="sigla" placeholder="P / M / G">
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="nome_var">Nome</label>
+								<input maxlength="35" type="text" class="form-control" id="nome_var" name="nome" placeholder="Pequena / Média ..." required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="valor_var">Valor</label>
+								<input type="text" class="form-control" id="valor_var" name="valor" placeholder="50,00" required>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-9">
+							<div class="form-group">
+								<label for="descricao_var">Descrição</label>
+								<input maxlength="50" type="text" class="form-control" id="descricao_var" name="descricao" placeholder="8 Fatias">
+							</div>
+						</div>
+						<div class="col-md-3" style="margin-top: 20px">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_var" name="id">
+				</form>
+
+				<br>
+				<small><div id="mensagem-var" align="center"></div></small>
+				<hr>
+				<div id="listar-var"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Ingredientes-->
+<div class="modal fade" id="modalIngredientes" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="titulo_nome_ing"></span></h4>
+				<button id="btn-fechar-ing" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<form id="form-ing">
+					<div class="row">
+						<div class="col-md-8">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="ingrediente" name="nome" placeholder="Ingrediente" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_ing" name="id">
+				</form>
+
+				<br>
+				<small><div id="mensagem-ing" align="center"></div></small>
+				<hr>
+				<div id="listar-ing"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Adicionais-->
+<div class="modal fade" id="modalAdicionais" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="exampleModalLabel"><span id="titulo_nome_adc"></span></h4>
+				<button id="btn-fechar-adc" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<form id="form-adc">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="nome_adc" name="nome" placeholder="Nome" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="valor_adc" name="valor" placeholder="Valor" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_adc" name="id">
+				</form>
+
+				<br>
+				<small><div id="mensagem-adc" align="center"></div></small>
+				<hr>
+				<div id="listar-adc"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script type="text/javascript">var pag = "<?= $e($pag) ?>";</script>
+<script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
+
+<script type="text/javascript">
+	function carregarImg() {
+		var target = document.getElementById('target');
+		var file = document.querySelector("#foto").files[0];
+		var reader = new FileReader();
+
+		reader.onloadend = function () {
+			target.src = reader.result;
+		};
+
+		if (file) {
+			reader.readAsDataURL(file);
+		} else {
+			target.src = "";
+		}
+	}
+
+	$("#form-saida").submit(function (event) {
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('saida'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-saida').text('');
+				$('#mensagem-saida').removeClass();
+				if (mensagem.trim() == "Salvo com Sucesso") {
+					$('#btn-fechar-saida').click();
+					$('#quantidade_saida').val('');
+					$('#motivo_saida').val('');
+					listar();
+				} else {
+					$('#mensagem-saida').addClass('text-danger');
+					$('#mensagem-saida').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false,
+		});
+	});
+
+	$("#form-entrada").submit(function (event) {
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('entrada'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-entrada').text('');
+				$('#mensagem-entrada').removeClass();
+				if (mensagem.trim() == "Salvo com Sucesso") {
+					$('#btn-fechar-entrada').click();
+					$('#quantidade_entrada').val('');
+					$('#motivo_entrada').val('');
+					listar();
+				} else {
+					$('#mensagem-entrada').addClass('text-danger');
+					$('#mensagem-entrada').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false,
+		});
+	});
+
+	$("#form-var").submit(function (event) {
+		var id_var = $('#id_var').val();
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('inserir-variacoes'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-var').text('');
+				$('#mensagem-var').removeClass();
+				if (mensagem.trim() == "Salvo com Sucesso") {
+					listarVariacoes(id_var);
+					limparCamposVar();
+				} else {
+					$('#mensagem-var').addClass('text-danger');
+					$('#mensagem-var').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false,
+		});
+	});
+
+	function limparCamposVar() {
+		$('#nome_var').val('');
+		$('#valor_var').val('');
+		$('#sigla').val('');
+		$('#descricao_var').val('');
+	}
+
+	function listarVariacoes(id) {
+		$.ajax({
+			url: painelEndpoint('listar-variacoes'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "html",
+			success: function (result) {
+				$("#listar-var").html(result);
+				$('#mensagem-excluir-var').text('');
+			}
+		});
+	}
+
+	function excluirVar(id) {
+		var id_var = $('#id_var').val();
+		$.ajax({
+			url: painelEndpoint('excluir-variacoes'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Excluído com Sucesso") {
+					listarVariacoes(id_var);
+				} else {
+					$('#mensagem-excluir-var').addClass('text-danger');
+					$('#mensagem-excluir-var').text(mensagem);
+				}
+			},
+		});
+	}
+
+	function ativarVar(id, acao) {
+		var id_var = $('#id_var').val();
+		$.ajax({
+			url: painelEndpoint('mudar-status-var'),
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Alterado com Sucesso") {
+					listarVariacoes(id_var);
+				} else {
+					$('#mensagem-excluir-var').addClass('text-danger');
+					$('#mensagem-excluir-var').text(mensagem);
+				}
+			},
+		});
+	}
+
+	$("#form-ing").submit(function (event) {
+		var id_ing = $('#id_ing').val();
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('inserir-ingredientes'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-ing').text('');
+				$('#mensagem-ing').removeClass();
+				if (mensagem.trim() == "Salvo com Sucesso") {
+					listarIngredientes(id_ing);
+					limparCamposIng();
+				} else {
+					$('#mensagem-ing').addClass('text-danger');
+					$('#mensagem-ing').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false,
+		});
+	});
+
+	function limparCamposIng() {
+		$('#ingrediente').val('');
+	}
+
+	function listarIngredientes(id) {
+		$.ajax({
+			url: painelEndpoint('listar-ingredientes'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "html",
+			success: function (result) {
+				$("#listar-ing").html(result);
+				$('#mensagem-excluir-ing').text('');
+			}
+		});
+	}
+
+	function excluirIng(id) {
+		var id_ing = $('#id_ing').val();
+		$.ajax({
+			url: painelEndpoint('excluir-ingredientes'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Excluído com Sucesso") {
+					listarIngredientes(id_ing);
+				} else {
+					$('#mensagem-excluir-ing').addClass('text-danger');
+					$('#mensagem-excluir-ing').text(mensagem);
+				}
+			},
+		});
+	}
+
+	function ativarIng(id, acao) {
+		var id_ing = $('#id_ing').val();
+		$.ajax({
+			url: painelEndpoint('mudar-status-ing'),
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Alterado com Sucesso") {
+					listarIngredientes(id_ing);
+				} else {
+					$('#mensagem-excluir-ing').addClass('text-danger');
+					$('#mensagem-excluir-ing').text(mensagem);
+				}
+			},
+		});
+	}
+
+	$("#form-adc").submit(function (event) {
+		var id_adc = $('#id_adc').val();
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('inserir-adicionais'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-adc').text('');
+				$('#mensagem-adc').removeClass();
+				if (mensagem.trim() == "Salvo com Sucesso") {
+					listarAdicionais(id_adc);
+					limparCamposAdc();
+				} else {
+					$('#mensagem-adc').addClass('text-danger');
+					$('#mensagem-adc').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false,
+		});
+	});
+
+	function limparCamposAdc() {
+		$('#nome_adc').val('');
+		$('#valor_adc').val('');
+	}
+
+	function listarAdicionais(id) {
+		$.ajax({
+			url: painelEndpoint('listar-adicionais'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "html",
+			success: function (result) {
+				$("#listar-adc").html(result);
+				$('#mensagem-excluir-adc').text('');
+			}
+		});
+	}
+
+	function excluirAdc(id) {
+		var id_adc = $('#id_adc').val();
+		$.ajax({
+			url: painelEndpoint('excluir-adicionais'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Excluído com Sucesso") {
+					listarAdicionais(id_adc);
+				} else {
+					$('#mensagem-excluir-adc').addClass('text-danger');
+					$('#mensagem-excluir-adc').text(mensagem);
+				}
+			},
+		});
+	}
+
+	function ativarAdc(id, acao) {
+		var id_adc = $('#id_adc').val();
+		$.ajax({
+			url: painelEndpoint('mudar-status-adc'),
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() == "Alterado com Sucesso") {
+					listarAdicionais(id_adc);
+				} else {
+					$('#mensagem-excluir-adc').addClass('text-danger');
+					$('#mensagem-excluir-adc').text(mensagem);
+				}
+			},
+		});
+	}
+
+	$(document).ready(function () {
+		$('.sel2').select2({
+			dropdownParent: $('#modalForm')
+		});
+	});
+</script>
