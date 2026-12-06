@@ -6,6 +6,8 @@ $rua = (string) ($cliente['rua'] ?? '');
 $numero = (string) ($cliente['numero'] ?? '');
 $bairroCliente = (string) ($cliente['bairro'] ?? '');
 $complemento = (string) ($cliente['complemento'] ?? '');
+$ehModoBalcao = !empty($modoBalcao);
+$mesaAtual = (string) ($mesaPedido ?? '');
 ?>
 
 <div class="main-container">
@@ -32,8 +34,24 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 			<div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#accordionExample">
 				<div class="accordion-body" align="center">
 					<img src="<?= $e($asset('img/user.png')) ?>" width="50px" height="50px" alt="">
-					<div class="nome_user"><?= $e($nomeCliente) ?></div>
-					<div class="telefone_user"><?= $e($telCliente) ?></div>
+					<?php if (!$ehModoBalcao): ?>
+						<div class="nome_user">
+							<input onclick="buscarNomeCheckout()" type="text" class="input" name="nome" id="nome" required value="<?= $e($nomeCliente) ?>" placeholder="Seu Nome" style="width:180px; text-align: center; border:0">
+						</div>
+						<input onkeyup="buscarNomeCheckout()" type="text" class="input telefone_user" name="telefone" id="telefone" required value="<?= $e($telCliente) ?>" placeholder="(00) 00000-0000" style="width:180px; text-align: center; border:0; margin-top: -15px">
+					<?php else: ?>
+						<div class="nome_user">
+							<input type="text" class="input" id="nome" value="<?= $e($nomeCliente) ?>" placeholder="Nome Cliente" style="width:180px; text-align: center; border:0">
+						</div>
+						<select class="input telefone_user" name="mesa" id="mesa" style="width:120px; text-align: center; border:0; margin-top: -10px">
+							<option value="0">Mesa</option>
+							<?php foreach ($mesas ?? [] as $m): ?>
+								<?php $nomeMesa = (string) ($m['nome'] ?? ''); ?>
+								<option value="<?= $e($nomeMesa) ?>" <?= $mesaAtual === $nomeMesa ? 'selected' : '' ?>><?= $e($nomeMesa) ?></option>
+							<?php endforeach; ?>
+						</select>
+						<input type="hidden" id="telefone" value="">
+					<?php endif; ?>
 					<hr>
 					<div><b>Finalizar seu Pedido?</b></div>
 					<hr>
@@ -42,7 +60,7 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 							<a href="<?= $e($url('')) ?>" class="btn btn-danger botao_nao">NÃO</a>
 						</div>
 						<div class="col-6">
-							<a class="btn btn-success botao_sim" data-bs-toggle="collapse" data-bs-target="#collapseTwo">SIM</a>
+							<a class="btn btn-success botao_sim" onclick="avancarIdentificacao()">SIM</a>
 						</div>
 					</div>
 				</div>
@@ -389,6 +407,9 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 		var bairro = $('#bairro').val();
 		var troco = $('#troco').val().trim();
 		var obs = $('#obs').val().trim();
+		var nomeClienteForm = ($('#nome').val() || '').trim();
+		var telClienteForm = ($('#telefone').val() || '').trim();
+		var mesaForm = ($('#mesa').val() || '').trim();
 		var taxaEntrega = parseValorBr($('#taxa-entrega-input').val());
 
 		var dataAtual = new Date();
@@ -449,7 +470,10 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 				bairro: bairro,
 				complemento: complemento,
 				troco: troco,
-				obs: obs
+				obs: obs,
+				nome_cliente: nomeClienteForm,
+				tel_cliente: telClienteForm,
+				mesa: mesaForm
 			},
 			dataType: "text",
 			success: function(result) {
@@ -474,6 +498,53 @@ $complemento = (string) ($cliente['complemento'] ?? '');
 		});
 
 		return false;
+	}
+
+	function avancarIdentificacao() {
+		var nome = ($('#nome').val() || '').trim();
+		var tel = ($('#telefone').val() || '').trim();
+		var mesa = ($('#mesa').val() || '').trim();
+		var modoBalcaoCheckout = <?= $json($ehModoBalcao) ?>;
+
+		if (!modoBalcaoCheckout && tel === '') {
+			alert('Preencha o Telefone!');
+			$('#telefone').focus();
+			return false;
+		}
+		if (!modoBalcaoCheckout && nome === '') {
+			alert('Preencha o Nome!');
+			$('#nome').focus();
+			return false;
+		}
+		if (modoBalcaoCheckout && (mesa === '' || mesa === '0') && nome === '') {
+			alert('Selecione uma Mesa ou informe o Nome!');
+			return false;
+		}
+		$('#colapse-2').click();
+		return false;
+	}
+
+	function buscarNomeCheckout() {
+		var tel = ($('#telefone').val() || '').trim();
+		if (tel === '') {
+			return;
+		}
+		$.ajax({
+			url: <?= $json($url('loja/clientes/buscar-nome')) ?>,
+			method: 'POST',
+			data: { tel: tel },
+			dataType: 'text',
+			success: function(result) {
+				var partes = result.split('**');
+				if (partes[0] && partes[0].trim() !== '') {
+					$('#nome').val(partes[0].trim());
+				}
+				if (partes[1]) { $('#rua').val(partes[1]); }
+				if (partes[2]) { $('#numero').val(partes[2]); }
+				if (partes[3]) { $('#bairro').val(partes[3]).change(); }
+				if (partes[4]) { $('#complemento').val(partes[4]); }
+			}
+		});
 	}
 
 	function calcularFrete() {

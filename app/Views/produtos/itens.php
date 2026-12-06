@@ -62,17 +62,38 @@
 		<?php foreach ($produtos as $produto): ?>
 			<?php
 			$slug = (string) ($produto['url'] ?? '');
+			$fotoProd = (string) ($produto['foto'] ?? 'sem-foto.jpg');
+			$descricaoProd = (string) ($produto['descricao'] ?? '');
 			$esgotado = ((string) ($produto['mostrar'] ?? '')) === 'ocultar';
+			$temVariacoes = !isset($produto['tem_variacoes']) || !empty($produto['tem_variacoes']);
+			$temAdcOuIng = !empty($produto['tem_adicionais']) || !empty($produto['tem_ingredientes']);
 			$querySabor = $modoDois && $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
-			$hrefProduto = $esgotado ? '#' : $url('produto-' . rawurlencode($slug) . $querySabor);
+			if ($esgotado) {
+				$hrefProduto = '#';
+			} elseif (!$temVariacoes) {
+				$prefixo = $temAdcOuIng ? 'adicionais-' : 'observacoes-';
+				$hrefProduto = $url($prefixo . rawurlencode($slug) . $querySabor);
+			} else {
+				$hrefProduto = $url('produto-' . rawurlencode($slug) . $querySabor);
+			}
 			$classeSeloEsgotado = $esgotado ? '' : 'ocultar';
 			?>
 			<a href="<?= $e($hrefProduto) ?>" class="link-neutro">
 				<li class="list-group-item d-flex justify-content-between align-items-start ">
-					<div class="me-auto">
-						<img class="<?= $e($classeSeloEsgotado) ?>" src="<?= $e($asset('img/esgotado.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px" alt="Esgotado">
-						<div class="fw-bold titulo-item"><?= $e((string) ($produto['nome'] ?? '')) ?></div>
-						<span class="valor-item"><?= $e((string) ($produto['resumo_valores'] ?? '')) ?></span>
+					<img class="<?= $e($classeSeloEsgotado) ?>" src="<?= $e($asset('img/esgotado.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px" alt="Esgotado">
+					<div class="row" style="width:100%">
+						<div class="col-10">
+							<div class="me-auto">
+								<div class="fw-bold titulo-item"><?= $e((string) ($produto['nome'] ?? '')) ?></div>
+								<?php if ($descricaoProd !== ''): ?>
+									<div class="subtitulo-item-menor"><?= $e($descricaoProd) ?></div>
+								<?php endif; ?>
+								<span class="valor-item-maior"><?= $e((string) ($produto['resumo_valores'] ?? '')) ?></span>
+							</div>
+						</div>
+						<div class="col-2" style="margin-top: 10px;" align="right">
+							<img src="<?= $e($asset('painel/images/produtos/' . $fotoProd)) ?>" width="60px" height="60px" alt="">
+						</div>
 					</div>
 				</li>
 			</a>

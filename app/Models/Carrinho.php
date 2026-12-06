@@ -89,6 +89,16 @@ final class Carrinho
                 $nomeProdutoIcone = 'Produto';
             }
 
+            $temAdicionais = count($adicionais) > 0;
+            if (!$temAdicionais && $subItens !== []) {
+                foreach ($subItens as $subItem) {
+                    if (!empty($subItem['adicionais'])) {
+                        $temAdicionais = true;
+                        break;
+                    }
+                }
+            }
+
             $row['nome_produto'] = $nomeProduto;
             $row['nome_produto_icone'] = $nomeProdutoIcone;
             $row['sigla_variacao'] = $siglaVariacao;
@@ -100,7 +110,7 @@ final class Carrinho
             $row['valor_unit_formatado'] = Variacao::formatarValor($valorUnit);
             $row['ingredientes_removidos'] = $ingredientes;
             $row['adicionais'] = $adicionais;
-            $row['tem_adicionais'] = count($adicionais) > 0;
+            $row['tem_adicionais'] = $temAdicionais;
         }
         unset($row);
 
@@ -228,6 +238,13 @@ final class Carrinho
 
             (new ItemTemporario())->vincularAoCarrinho($sessao, $produtoId, $carrinhoId);
 
+            // Abate estoque do produto quando possui controle de estoque (Módulo 9)
+            $stmtEst = $pdo->prepare("UPDATE produtos SET estoque = GREATEST(0, estoque - :qtd) WHERE id = :id AND tem_estoque = 'Sim'");
+            $stmtEst->execute([
+                ':qtd' => max(1, $quantidade),
+                ':id' => $produtoId,
+            ]);
+
             if ($sabores === 2 && $idSabor > 0) {
                 $valorUltProduto = 0.0;
                 if ($ultProduto > 0) {
@@ -329,9 +346,12 @@ final class Carrinho
         $pdo->beginTransaction();
 
         try {
-            $check = $pdo->prepare('SELECT item FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1');
+            $check = $pdo->prepare('SELECT item, produto, quantidade FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1');
             $check->execute([':id' => $id, ':sessao' => $sessao]);
-            $itemGrupo = (int) $check->fetchColumn();
+            $rowDel = $check->fetch();
+            $itemGrupo = is_array($rowDel) ? (int) ($rowDel['item'] ?? 0) : 0;
+            $prodDel = is_array($rowDel) ? (int) ($rowDel['produto'] ?? 0) : 0;
+            $qtdDel = is_array($rowDel) ? max(1, (int) ($rowDel['quantidade'] ?? 1)) : 1;
 
             $stmt = $pdo->prepare('DELETE FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0');
             $stmt->execute([
@@ -339,16 +359,28 @@ final class Carrinho
                 ':sessao' => $sessao,
             ]);
 
+            if ($prodDel > 0) {
+                $stmtDev = $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'");
+                $stmtDev->execute([':qtd' => $qtdDel, ':id' => $prodDel]);
+            }
+
             $tempModel = new ItemTemporario();
             $tempModel->excluirPorCarrinho($sessao, $id);
 
             if ($itemGrupo > 0) {
                 $subStmt = $pdo->prepare(
-                    'SELECT id FROM carrinho WHERE sessao = :sessao AND pedido = 0 AND id_sabor = :item'
+                    'SELECT id, produto, quantidade FROM carrinho WHERE sessao = :sessao AND pedido = 0 AND id_sabor = :item'
                 );
                 $subStmt->execute([':sessao' => $sessao, ':item' => $itemGrupo]);
-                foreach ($subStmt->fetchAll(\PDO::FETCH_COLUMN) as $subId) {
-                    $tempModel->excluirPorCarrinho($sessao, (int) $subId);
+                foreach ($subStmt->fetchAll() as $subRow) {
+                    $subId = (int) ($subRow['id'] ?? 0);
+                    $subProd = (int) ($subRow['produto'] ?? 0);
+                    $subQtd = max(1, (int) ($subRow['quantidade'] ?? 1));
+                    $tempModel->excluirPorCarrinho($sessao, $subId);
+                    if ($subProd > 0) {
+                        $stmtDevSub = $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'");
+                        $stmtDevSub->execute([':qtd' => $subQtd, ':id' => $subProd]);
+                    }
                 }
                 $delSub = $pdo->prepare(
                     'DELETE FROM carrinho WHERE sessao = :sessao AND pedido = 0 AND id_sabor = :item'
@@ -384,7 +416,7 @@ final class Carrinho
         return $stmt->rowCount() > 0;
     }
 
-    public function removerAdicional(string $sessao, int $tempId, int $carrinhoId): bool
+    public function removerAdicional(string $sessao, int $tempId, int $carrinhoId, int $idSabor = 0): bool
     {
         if ($sessao === '' || $tempId <= 0 || $carrinhoId <= 0) {
             return false;
@@ -401,19 +433,22 @@ final class Carrinho
             }
 
             $stmt = $pdo->prepare(
-                'SELECT total_item FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1'
+                'SELECT total_item, quantidade FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1'
             );
             $stmt->execute([
                 ':id' => $carrinhoId,
                 ':sessao' => $sessao,
             ]);
-            $totalAtual = $stmt->fetchColumn();
-            if ($totalAtual === false) {
+            $rowCar = $stmt->fetch();
+            if (!is_array($rowCar)) {
                 $pdo->rollBack();
                 return false;
             }
 
-            $novoTotal = max(0.0, round(((float) $totalAtual) - $valorAdicional, 2));
+            $qtdItem = max(1, (int) ($rowCar['quantidade'] ?? 1));
+            $desconto = round($valorAdicional * $qtdItem, 2);
+            $novoTotal = max(0.0, round(((float) $rowCar['total_item']) - $desconto, 2));
+
             $update = $pdo->prepare(
                 'UPDATE carrinho SET total_item = :total_item WHERE id = :id AND sessao = :sessao AND pedido = 0'
             );
@@ -422,6 +457,18 @@ final class Carrinho
                 ':id' => $carrinhoId,
                 ':sessao' => $sessao,
             ]);
+
+            if ($idSabor > 0) {
+                $updGrupo = $pdo->prepare(
+                    'UPDATE carrinho SET total_item = GREATEST(0, total_item - :desconto)
+                     WHERE sessao = :sessao AND pedido = 0 AND item = :id_sabor'
+                );
+                $updGrupo->execute([
+                    ':desconto' => $desconto,
+                    ':sessao' => $sessao,
+                    ':id_sabor' => $idSabor,
+                ]);
+            }
 
             $pdo->commit();
             return true;
@@ -576,13 +623,25 @@ final class Carrinho
         $stmt->execute([':limite' => $dataLimite]);
     }
 
-    public function vincularAoPedido(string $sessao, int $pedidoId): void
+    public function vincularAoPedido(string $sessao, int $pedidoId, ?int $clienteId = null): void
     {
         if ($sessao === '' || $pedidoId <= 0) {
             return;
         }
 
         $pdo = Database::connection();
+        if ($clienteId !== null) {
+            $stmt = $pdo->prepare(
+                'UPDATE carrinho SET pedido = :pedido, cliente = :cliente WHERE sessao = :sessao AND pedido = 0'
+            );
+            $stmt->execute([
+                ':pedido' => $pedidoId,
+                ':cliente' => $clienteId,
+                ':sessao' => $sessao,
+            ]);
+            return;
+        }
+
         $stmt = $pdo->prepare(
             'UPDATE carrinho SET pedido = :pedido WHERE sessao = :sessao AND pedido = 0'
         );

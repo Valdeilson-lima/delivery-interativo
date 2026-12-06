@@ -41,6 +41,18 @@ final class Produto
             $variacoesPorProduto[(int) $var['produto']][] = $var;
         }
 
+        $stmtAdc = $pdo->prepare(
+            "SELECT DISTINCT produto FROM adicionais WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtAdc->execute($ids);
+        $comAdicionais = array_flip(array_map('intval', $stmtAdc->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtIng = $pdo->prepare(
+            "SELECT DISTINCT produto FROM ingredientes WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtIng->execute($ids);
+        $comIngredientes = array_flip(array_map('intval', $stmtIng->fetchAll(\PDO::FETCH_COLUMN)));
+
         foreach ($produtos as &$p) {
             $prodId = (int) $p['id'];
             $temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
@@ -57,6 +69,9 @@ final class Produto
             $p['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
 
             $vars = $variacoesPorProduto[$prodId] ?? [];
+            $p['tem_variacoes'] = !empty($vars);
+            $p['tem_adicionais'] = isset($comAdicionais[$prodId]);
+            $p['tem_ingredientes'] = isset($comIngredientes[$prodId]);
             if (!empty($vars)) {
                 $partes = [];
                 foreach ($vars as $var) {

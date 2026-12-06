@@ -158,7 +158,7 @@
 		$.ajax({
 			url: PAINEL_BASE_URL + '/' + pag + '/mudar-status',
 			method: 'POST',
-			data: { id: id, acao: acao },
+			data: { id: id, acao: acao, telefone: telefone, total: total, pagamento: pagamento, texto: texto },
 			dataType: "text",
 			success: function(mensagem) {
 				if (mensagem.trim() == "Alterado com Sucesso") {

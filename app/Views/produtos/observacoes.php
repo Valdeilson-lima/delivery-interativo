@@ -70,7 +70,7 @@ $mesaAtual = (string) ($mesaCarrinho ?? '');
 
 
 <div class="d-grid gap-2 mt-4 abaixo">
-	<a href="#popup2" class="btn btn-primary botao-carrinho">Adicionar ao Carrinho</a>
+	<a href="#" onclick="return adicionarDireto()" class="btn btn-primary botao-carrinho"><?= $saboresAtual === 1 ? 'Selecionar Segundo Sabor' : 'Adicionar ao Carrinho' ?></a>
 </div>
 
 
@@ -216,6 +216,17 @@ $mesaAtual = (string) ($mesaCarrinho ?? '');
 				}
 			}
 		});
+	}
+
+	function adicionarDireto() {
+		addCarrinho(function() {
+			if (sabores === 1) {
+				window.location = urlSegundoSabor;
+			} else {
+				window.location = urlCarrinho;
+			}
+		});
+		return false;
 	}
 
 	function validarIdentificacao() {

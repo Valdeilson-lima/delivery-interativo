@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Session;
 use App\Models\Bairro;
 use App\Models\Carrinho;
 use App\Models\Cliente;
 use App\Models\ConfiguracaoSistema;
 use App\Models\ItemTemporario;
+use App\Models\Mesa;
 use App\Models\Produto;
 use App\Models\Variacao;
 use App\Models\Venda;
@@ -34,7 +36,25 @@ final class CarrinhoController extends Controller
         }
 
         $cliente = (new Cliente())->buscarPorTelefone($telefone);
-        $this->text((string) ($cliente['nome'] ?? ''));
+        if ($cliente === null) {
+            $this->text('*******0**0,00**');
+            return;
+        }
+
+        $bairro = (string) ($cliente['bairro'] ?? '');
+        $taxa = $bairro !== '' ? (new Bairro())->obterValorPorNome($bairro) : 0.0;
+        $taxaF = Variacao::formatarValor($taxa);
+
+        $this->text(implode('**', [
+            (string) ($cliente['nome'] ?? ''),
+            (string) ($cliente['rua'] ?? ''),
+            (string) ($cliente['numero'] ?? ''),
+            $bairro,
+            (string) ($cliente['complemento'] ?? ''),
+            (string) $taxa,
+            $taxaF,
+            (string) ($cliente['id'] ?? ''),
+        ]));
     }
 
     public function adicionarAjax(): void
@@ -51,18 +71,6 @@ final class CarrinhoController extends Controller
         $sabores = (int) $this->request->postString('sabores', '0');
         $variacaoParam = trim($this->request->postString('variacao'));
         $totalInformado = (float) str_replace(',', '.', $this->request->postString('total_item', '0'));
-
-        $ehMesaOuBalcao = ($telefone === '' && ($mesa !== '' || $nome !== ''));
-
-        if (!$ehMesaOuBalcao && $telefone === '') {
-            $this->text('Preencha o Telefone!');
-            return;
-        }
-
-        if (!$ehMesaOuBalcao && $nome === '') {
-            $this->text('Preencha o Nome!');
-            return;
-        }
 
         $produto = $produtoId > 0 ? (new Produto())->buscarPorId($produtoId) : null;
         if ($produto === null) {
@@ -199,13 +207,37 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $carrinhoId = (int) $this->request->postString('id', '0');
+        $idSabor = (int) $this->request->postString('id_sabor', '0');
 
-        $adicionais = $carrinhoId > 0
-            ? (new ItemTemporario())->listarAdicionaisDoCarrinho($carrinhoId, $sessao)
-            : [];
+        $tempModel = new ItemTemporario();
+        $adicionais = [];
+
+        if ($idSabor > 0) {
+            $pdo = \App\Core\Database::connection();
+            $stmt = $pdo->prepare(
+                'SELECT id, quantidade FROM carrinho WHERE sessao = :sessao AND pedido = 0 AND id_sabor = :id_sabor ORDER BY id ASC'
+            );
+            $stmt->execute([':sessao' => $sessao, ':id_sabor' => $idSabor]);
+            foreach ($stmt->fetchAll() as $sub) {
+                $subId = (int) ($sub['id'] ?? 0);
+                $subQtd = max(1, (int) ($sub['quantidade'] ?? 1));
+                foreach ($tempModel->listarAdicionaisDoCarrinho($subId, $sessao) as $adc) {
+                    $adc['carrinho_id'] = $subId;
+                    $adc['valor'] = round(((float) $adc['valor']) * $subQtd, 2);
+                    $adc['valor_formatado'] = Variacao::formatarValor($adc['valor']);
+                    $adicionais[] = $adc;
+                }
+            }
+        } elseif ($carrinhoId > 0) {
+            foreach ($tempModel->listarAdicionaisDoCarrinho($carrinhoId, $sessao) as $adc) {
+                $adc['carrinho_id'] = $carrinhoId;
+                $adicionais[] = $adc;
+            }
+        }
 
         $this->view->render('carrinho/partials/listar-adicionais', [
             'carrinhoId' => $carrinhoId,
+            'idSabor' => $idSabor,
             'adicionais' => $adicionais,
         ]);
     }
@@ -217,8 +249,9 @@ final class CarrinhoController extends Controller
 
         $tempId = (int) $this->request->postString('id', '0');
         $carrinhoId = (int) $this->request->postString('carrinho', '0');
+        $idSabor = (int) $this->request->postString('id_sabor', '0');
 
-        $carrinhoModel->removerAdicional($sessao, $tempId, $carrinhoId);
+        $carrinhoModel->removerAdicional($sessao, $tempId, $carrinhoId, $idSabor);
         $this->text('Excluido com Sucesso');
     }
 
@@ -242,19 +275,14 @@ final class CarrinhoController extends Controller
         $mesaPedido = trim((string) ($itens[0]['mesa'] ?? ''));
         $nomeClientePedido = trim((string) ($itens[0]['nome_cliente'] ?? ''));
         $cliente = $clienteId > 0 ? (new Cliente())->buscarPorId($clienteId) : null;
-        $esconderDelivery = false;
+        $modoBalcao = ((int) Session::get('id', 0)) > 0;
+        $esconderDelivery = $modoBalcao || ($clienteId === 0 && $mesaPedido !== '' && $mesaPedido !== '0');
+        $mesas = $modoBalcao ? (new Mesa())->listarOrdenadoPorId() : [];
 
         if ($cliente === null) {
-            $esconderDelivery = true;
-            $nomeExibicao = ($mesaPedido !== '' && $mesaPedido !== '0')
-                ? 'Mesa: ' . $mesaPedido
-                : $nomeClientePedido;
-            $telExibicao = ($mesaPedido !== '' && $mesaPedido !== '0')
-                ? 'Mesa: ' . $mesaPedido
-                : '';
             $cliente = [
-                'nome' => $nomeExibicao,
-                'telefone' => $telExibicao,
+                'nome' => $nomeClientePedido,
+                'telefone' => '',
                 'rua' => '',
                 'numero' => '',
                 'bairro' => '',
@@ -276,6 +304,9 @@ final class CarrinhoController extends Controller
             'cliente' => $cliente,
             'bairros' => $bairros,
             'esconderDelivery' => $esconderDelivery,
+            'modoBalcao' => $modoBalcao,
+            'mesas' => $mesas,
+            'mesaPedido' => $mesaPedido,
         ]);
     }
 
@@ -315,6 +346,9 @@ final class CarrinhoController extends Controller
         $complemento = trim($this->request->postString('complemento'));
         $obs = trim($this->request->postString('obs'));
         $trocoRaw = str_replace(',', '.', trim($this->request->postString('troco')));
+        $nomeClientePost = trim($this->request->postString('nome_cliente'));
+        $telClientePost = trim($this->request->postString('tel_cliente'));
+        $mesaPost = trim($this->request->postString('mesa'));
 
         $taxaEntrega = $entrega === 'Delivery'
             ? (new Bairro())->obterValorPorNome($bairro)
@@ -326,15 +360,23 @@ final class CarrinhoController extends Controller
         }
 
         $clienteId = (int) ($itens[0]['cliente'] ?? 0);
-        $mesaPedido = trim((string) ($itens[0]['mesa'] ?? ''));
-        $nomeClientePedido = trim((string) ($itens[0]['nome_cliente'] ?? ''));
+        $mesaPedido = $mesaPost !== '' ? $mesaPost : trim((string) ($itens[0]['mesa'] ?? ''));
+        $nomeClientePedido = $nomeClientePost !== '' ? $nomeClientePost : trim((string) ($itens[0]['nome_cliente'] ?? ''));
+
+        if ($telClientePost !== '') {
+            $clienteModel = new Cliente();
+            $clienteId = $clienteModel->obterOuCriarPorTelefone(
+                $telClientePost,
+                $nomeClientePedido !== '' ? $nomeClientePedido : 'Cliente'
+            );
+            $clienteModel->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
+        } elseif ($clienteId > 0) {
+            (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
+        }
+
         $totalComFrete = round($totalCarrinho + $taxaEntrega, 2);
         $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
         $troco = max(0.0, round($totalPago - $totalComFrete, 2));
-
-        if ($clienteId > 0) {
-            (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
-        }
 
         $pedidoId = (new Venda())->criarPedido([
             'cliente' => $clienteId,
@@ -349,7 +391,7 @@ final class CarrinhoController extends Controller
             'nome_cliente' => $nomeClientePedido,
         ]);
 
-        $carrinhoModel->vincularAoPedido($sessao, $pedidoId);
+        $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);
         $carrinhoModel->limparSessao();
 
         $config = (new ConfiguracaoSistema())->obter();

@@ -561,6 +561,7 @@ if ($totalPedidosIniciados > 1) {
 								<select class="form-control" name="status_whatsapp">
 									<option value="Sim" <?= $statusWhatsapp === 'Sim' ? 'selected' : '' ?> >Sim</option>
 									<option value="Não" <?= $statusWhatsapp === 'Não' ? 'selected' : '' ?> >Não</option>
+									<option value="Api" <?= $statusWhatsapp === 'Api' ? 'selected' : '' ?> >Api</option>
 								</select>
 						</div>
 

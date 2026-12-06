@@ -2,6 +2,7 @@
 	<?php foreach ($itens as $item): ?>
 		<?php
 		$id = (int) $item['id'];
+		$idSaborGrupo = (int) ($item['item'] ?? 0);
 		$nomeProduto = (string) ($item['nome_produto'] ?? 'Produto');
 		$siglaVariacao = (string) ($item['sigla_variacao'] ?? '');
 		$fotoProduto = (string) ($item['foto_produto'] ?? 'sem-foto.jpg');
@@ -50,7 +51,7 @@
 				</div>
 
 				<div class="itens-carrinho-qtd-adc <?= $e($classeAdc) ?>">
-					<a title="Ver Adicionais" class="link-neutro" href="#" onclick="return adicionais(<?= $js($nomeProduto) ?>, <?= $js($id) ?>)"><i class="bi bi-plus text-primary"></i><small><small>Adicionais</small></small></a>
+					<a title="Ver Adicionais" class="link-neutro" href="#" onclick="return adicionais(<?= $js($nomeProduto) ?>, <?= $js($id) ?>, <?= $js($idSaborGrupo) ?>)"><i class="bi bi-plus text-primary"></i><small><small>Adicionais</small></small></a>
 				</div>
 
 				<a href="#" onclick="return mudarQuant(<?= $js($id) ?>, <?= $js($quantidade) ?>, 'menos')" class="link-neutro">
@@ -136,19 +137,19 @@
 			return false;
 		}
 
-		function adicionais(nome, id) {
+		function adicionais(nome, id, idSabor) {
 			$('#nome_item_adc').text(nome);
-			listarAdicionais(id);
+			listarAdicionais(id, idSabor || 0);
 			var myModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAdc'));
 			myModal.show();
 			return false;
 		}
 
-		function listarAdicionais(id) {
+		function listarAdicionais(id, idSabor) {
 			$.ajax({
 				url: urlListarAdcCarrinho,
 				method: 'POST',
-				data: { id: id },
+				data: { id: id, id_sabor: idSabor || 0 },
 				dataType: "html",
 				success: function(result) {
 					$("#listar-adc-carrinho").html(result);

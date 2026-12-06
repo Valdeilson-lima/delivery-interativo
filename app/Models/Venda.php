@@ -139,7 +139,12 @@ final class Venda
 
         $sql = "SELECT
                     v.*,
-                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(
+                        NULLIF(c.nome, ''),
+                        CASE WHEN NULLIF(TRIM(COALESCE(v.mesa, '')), '') IS NOT NULL AND TRIM(v.mesa) <> '0' THEN 'Mesa: ' || TRIM(v.mesa) ELSE NULL END,
+                        NULLIF(TRIM(COALESCE(v.nome_cliente, '')), ''),
+                        'Nenhum!'
+                    ) AS nome_cliente,
                     COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
                 FROM vendas v
                 LEFT JOIN clientes c ON c.id = v.cliente
@@ -308,7 +313,12 @@ final class Venda
 
         $sql = "SELECT
                     v.*,
-                    COALESCE(c.nome, 'Nenhum!') AS nome_cliente,
+                    COALESCE(
+                        NULLIF(c.nome, ''),
+                        CASE WHEN NULLIF(TRIM(COALESCE(v.mesa, '')), '') IS NOT NULL AND TRIM(v.mesa) <> '0' THEN 'Mesa: ' || TRIM(v.mesa) ELSE NULL END,
+                        NULLIF(TRIM(COALESCE(v.nome_cliente, '')), ''),
+                        'Nenhum!'
+                    ) AS nome_cliente,
                     COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
                 FROM vendas v
                 LEFT JOIN clientes c ON c.id = v.cliente

@@ -146,6 +146,7 @@ body {
   text-align: center;
   font-size: 12px;
   color: #363636;
+  z-index: 300;
 }
 
 .link-neutro {
@@ -155,6 +156,11 @@ body {
 
 .valor-item {
   font-size: 12px;
+  color: #025709;
+}
+
+.valor-item-maior {
+  font-size: 13px;
   color: #025709;
 }
 
@@ -511,6 +517,11 @@ input:valid ~ label {
 .subtitulo-item {
   font-weight: 500;
   font-size: 13px;
+}
+
+.subtitulo-item-menor {
+  font-weight: 500;
+  font-size: 11px;
 }
 
 .ingredientes {
