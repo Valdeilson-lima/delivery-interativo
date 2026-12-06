@@ -59,8 +59,7 @@ final class Venda
                 COUNT(*) AS total_pedidos,
                 COALESCE(MAX(id), 0) AS id_ult_pedido
              FROM vendas
-             WHERE data = CURRENT_DATE
-               AND status NOT IN ('Finalizado', 'Cancelado')"
+             WHERE status NOT IN ('Finalizado', 'Cancelado')"
         )->fetch();
 
         return [
@@ -82,7 +81,6 @@ final class Venda
         $pdo = Database::connection();
 
         $where = [
-            'v.data = CURRENT_DATE',
             "v.status <> 'Finalizado'",
             "v.status <> 'Cancelado'",
         ];
@@ -150,9 +148,21 @@ final class Venda
         return $stmt->fetchAll();
     }
 
-    public function baixar(int $id, int $usuarioId): void
+    public function baixar(int $id, int $usuarioId, ?string $tipoPgto = null): void
     {
         $pdo = Database::connection();
+        if ($tipoPgto !== null && trim($tipoPgto) !== '') {
+            $stmt = $pdo->prepare(
+                "UPDATE vendas SET pago = 'Sim', usuario_baixa = :usuario_baixa, tipo_pgto = :tipo_pgto WHERE id = :id"
+            );
+            $stmt->execute([
+                ':usuario_baixa' => $usuarioId,
+                ':tipo_pgto' => trim($tipoPgto),
+                ':id' => $id,
+            ]);
+            return;
+        }
+
         $stmt = $pdo->prepare(
             "UPDATE vendas SET pago = 'Sim', usuario_baixa = :usuario_baixa WHERE id = :id"
         );

@@ -31,6 +31,19 @@ final class Variacao
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorId(int $id): ?array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM variacoes WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
      * Busca uma variação específica pelo produto e nome da variação.
      *
      * @return array<string, mixed>|null

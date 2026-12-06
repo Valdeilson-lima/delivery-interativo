@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\CarrinhoController;
 use App\Controllers\HomeController;
+use App\Controllers\Painel\AcessoController;
 use App\Controllers\Painel\BairroController;
 use App\Controllers\Painel\CargoController;
 use App\Controllers\Painel\CategoriaController;
@@ -13,6 +14,7 @@ use App\Controllers\Painel\CompraController;
 use App\Controllers\Painel\DiaController;
 use App\Controllers\Painel\EstoqueController;
 use App\Controllers\Painel\FornecedorController;
+use App\Controllers\Painel\GrupoController;
 use App\Controllers\Painel\PagarController;
 use App\Controllers\Painel\PedidoController;
 use App\Controllers\Painel\ProdutoController as PainelProdutoController;
@@ -29,6 +31,7 @@ return static function (Router $router): void {
     $router->get('/', [HomeController::class, 'index']);
     $router->get('/index', [HomeController::class, 'index']);
     $router->get('/categoria-{url}', [ProdutoController::class, 'itens']);
+    $router->get('/2sabores-{url}', [ProdutoController::class, 'itensDoisSabores']);
     $router->get('/produto-{url}', [ProdutoController::class, 'variacoes']);
     $router->get('/adicionais-{url}', [ProdutoController::class, 'adicionais']);
     $router->get('/observacoes-{url}', [ProdutoController::class, 'observacoes']);
@@ -78,6 +81,7 @@ return static function (Router $router): void {
     // Compatibilidade com URLs legadas da loja (.php)
     $router->get('/index.php', [HomeController::class, 'index']);
     $router->get('/itens.php', [ProdutoController::class, 'itens']);
+    $router->get('/itens2.php', [ProdutoController::class, 'itensDoisSabores']);
     $router->get('/variacoes.php', [ProdutoController::class, 'variacoes']);
     $router->get('/adicionais.php', [ProdutoController::class, 'adicionais']);
     $router->get('/observacoes.php', [ProdutoController::class, 'observacoes']);
@@ -110,6 +114,10 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/usuarios/salvar', [UsuarioController::class, 'salvar']);
     $router->post('/sistema/painel/usuarios/excluir', [UsuarioController::class, 'excluir']);
     $router->post('/sistema/painel/usuarios/mudar-status', [UsuarioController::class, 'mudarStatus']);
+    $router->post('/sistema/painel/usuarios/listar-permissoes', [UsuarioController::class, 'listarPermissoes']);
+    $router->post('/sistema/painel/usuarios/add-permissao', [UsuarioController::class, 'alternarPermissao']);
+    $router->post('/sistema/painel/usuarios/add-permissoes', [UsuarioController::class, 'concederTodasPermissoes']);
+    $router->post('/sistema/painel/usuarios/limpar-permissoes', [UsuarioController::class, 'limparPermissoes']);
 
     // CRUD Funcionários
     $router->post('/sistema/painel/funcionarios/listar', [UsuarioController::class, 'listarFuncionarios']);
@@ -141,6 +149,15 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/dias/listar', [DiaController::class, 'listar']);
     $router->post('/sistema/painel/dias/salvar', [DiaController::class, 'salvar']);
     $router->post('/sistema/painel/dias/excluir', [DiaController::class, 'excluir']);
+
+    // CRUD Grupos de Acesso e Acessos (Módulo 7)
+    $router->post('/sistema/painel/grupos/listar', [GrupoController::class, 'listar']);
+    $router->post('/sistema/painel/grupos/salvar', [GrupoController::class, 'salvar']);
+    $router->post('/sistema/painel/grupos/excluir', [GrupoController::class, 'excluir']);
+
+    $router->post('/sistema/painel/acessos/listar', [AcessoController::class, 'listar']);
+    $router->post('/sistema/painel/acessos/salvar', [AcessoController::class, 'salvar']);
+    $router->post('/sistema/painel/acessos/excluir', [AcessoController::class, 'excluir']);
 
     // CRUD Categorias
     $router->post('/sistema/painel/categorias/listar', [CategoriaController::class, 'listar']);
@@ -197,6 +214,7 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/vendas/excluir', [VendaController::class, 'excluir']);
 
     $router->post('/sistema/painel/pedidos/listar', [PedidoController::class, 'listar']);
+    $router->post('/sistema/painel/pedidos/listar-pedido', [PedidoController::class, 'listarPedido']);
     $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
     $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);
     $router->post('/sistema/painel/pedidos/mudar-status', [PedidoController::class, 'mudarStatus']);

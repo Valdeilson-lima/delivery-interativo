@@ -276,11 +276,16 @@ final class RelatorioController extends BasePainelController
             $tipoPgto = 'Débito';
         }
 
+        $impParam = trim($this->parametroRelatorio('imp', ''));
+        $imprimirAutomaticamente = $impParam !== 'Não';
+
         $this->view->render('sistema/painel/rel/comprovante', [
             'configSistema' => $config,
             'pedido' => $pedido,
             'itens' => $itens,
             'tipoPgtoExibicao' => $tipoPgto,
+            'imprimirAutomaticamente' => $imprimirAutomaticamente,
+            'fonteComprovante' => (int) ($config['fonte_comprovante'] ?? 11),
             'dataFormatada' => $this->formatarDataBr((string) ($pedido['data'] ?? '')),
             'valorFormatado' => $this->formatarMoeda($valor),
             'totalPagoFormatado' => $this->formatarMoeda($totalPago),

@@ -155,6 +155,38 @@
 	</div>
 </div>
 
+<!-- Modal Permissões -->
+<div class="modal fade" id="modalPermissoes" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">
+					Usuário: <span id="nome-usuario"></span>
+
+					<span style="position:absolute; right:35px">
+						<input class="form-check-input" type="checkbox" id="input-todos" onchange="marcarTodos()">
+						<label class="">Marcar Todos</label>
+					</span>
+				</h4>
+
+				<button id="btn-fechar-permissoes" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+
+			<div class="modal-body">
+				<div class="row" id="listar-permissoes">
+
+				</div>
+
+				<br>
+				<input type="hidden" name="id" id="id-usuario">
+				<small><div id="mensagem-permissao" align="center" class="mt-3"></div></small>
+			</div>
+		</div>
+	</div>
+</div>
+
 <script type="text/javascript">var pag = "<?= $e($pag) ?>";</script>
 <script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
 
@@ -173,5 +205,65 @@
 		} else {
 			target.src = "";
 		}
+	}
+
+	function listarPermissoes(id) {
+		$.ajax({
+			url: basePainelUrl + '/' + pag + '/listar-permissoes',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function (result) {
+				$('#listar-permissoes').html(result);
+				$('#mensagem-permissao').text('');
+			}
+		});
+	}
+
+	function marcarTodos() {
+		var checkbox = document.getElementById('input-todos');
+		var usuario = $('#id-usuario').val();
+
+		if (checkbox.checked) {
+			adicionarPermissoes(usuario);
+		} else {
+			limparPermissoes(usuario);
+		}
+	}
+
+	function adicionarPermissoes(id) {
+		$.ajax({
+			url: basePainelUrl + '/' + pag + '/add-permissoes',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function () {
+				listarPermissoes(id);
+			}
+		});
+	}
+
+	function limparPermissoes(id) {
+		$.ajax({
+			url: basePainelUrl + '/' + pag + '/limpar-permissoes',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function () {
+				listarPermissoes(id);
+			}
+		});
+	}
+
+	function adicionarPermissao(idpermissao, idusuario) {
+		$.ajax({
+			url: basePainelUrl + '/' + pag + '/add-permissao',
+			method: 'POST',
+			data: {idpermissao: idpermissao, idusuario: idusuario},
+			dataType: 'html',
+			success: function () {
+				listarPermissoes(idusuario);
+			}
+		});
 	}
 </script>

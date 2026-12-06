@@ -18,7 +18,7 @@ final class ProdutoController extends Controller
 {
     public function itens(): void
     {
-        $slug = $this->request->routeOrQuery('url');
+        [$slug, $sabores] = $this->extrairUrlESabores();
         $categoriaModel = new Categoria();
 
         $categoria = $slug !== ''
@@ -37,12 +37,43 @@ final class ProdutoController extends Controller
             'categoria' => $categoria,
             'categoriaTitulo' => mb_strtoupper((string) ($categoria['nome'] ?? ''), 'UTF-8'),
             'produtos' => $produtos,
+            'modoDoisSabores' => false,
+            'sabores' => $sabores,
+        ]);
+    }
+
+    public function itensDoisSabores(): void
+    {
+        [$slug, $sabores] = $this->extrairUrlESabores();
+        if ($sabores !== 2) {
+            $sabores = 1;
+        }
+
+        $categoriaModel = new Categoria();
+        $categoria = $slug !== ''
+            ? $categoriaModel->buscarPorUrl($slug)
+            : $categoriaModel->buscarPrimeiraAtiva();
+
+        if ($categoria === null) {
+            $this->redirect('');
+            return;
+        }
+
+        $produtoModel = new Produto();
+        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id']);
+
+        $this->render('produtos/itens', [
+            'categoria' => $categoria,
+            'categoriaTitulo' => mb_strtoupper((string) ($categoria['nome'] ?? ''), 'UTF-8'),
+            'produtos' => $produtos,
+            'modoDoisSabores' => true,
+            'sabores' => $sabores,
         ]);
     }
 
     public function variacoes(): void
     {
-        $slug = $this->request->routeOrQuery('url');
+        [$slug, $sabores] = $this->extrairUrlESabores();
         $produtoModel = new Produto();
 
         $produto = $slug !== ''
@@ -66,6 +97,8 @@ final class ProdutoController extends Controller
             'urlCategoria' => (string) ($produto['url_categoria'] ?? ''),
             'variacoes' => $variacoes,
             'temAdicionaisOuIngredientes' => $temAdicionaisOuIngredientes,
+            'sabores' => $sabores,
+            'textoSabor' => $this->textoSabor($sabores),
         ]);
     }
 
@@ -73,7 +106,7 @@ final class ProdutoController extends Controller
     {
         (new Carrinho())->obterOuCriarSessao();
 
-        [$produto, $itemVariacao, $urlCompletaLink, $valorBase] = $this->resolverProdutoEVariacao();
+        [$produto, $itemVariacao, $urlCompletaLink, $valorBase, $sabores] = $this->resolverProdutoEVariacao();
         if ($produto === null) {
             $this->redirect('');
             return;
@@ -84,6 +117,8 @@ final class ProdutoController extends Controller
             'itemVariacao' => $itemVariacao,
             'urlCompletaLink' => $urlCompletaLink,
             'valorItem' => $valorBase,
+            'sabores' => $sabores,
+            'textoSabor' => $this->textoSabor($sabores),
         ]);
     }
 
@@ -190,7 +225,7 @@ final class ProdutoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
 
-        [$produto, $itemVariacao, $urlCompletaLink, $valorBase] = $this->resolverProdutoEVariacao();
+        [$produto, $itemVariacao, $urlCompletaLink, $valorBase, $sabores, $variacaoId] = $this->resolverProdutoEVariacao();
         if ($produto === null) {
             $this->redirect('');
             return;
@@ -203,29 +238,36 @@ final class ProdutoController extends Controller
             || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0;
 
         $clienteSessao = $carrinhoModel->buscarClienteDaSessao($sessao);
+        $urlCategoria = (string) ($produto['url_categoria'] ?? '');
+        $urlSegundoSabor = $urlCategoria !== ''
+            ? $this->request->url('2sabores-' . rawurlencode($urlCategoria) . '?sabores=2')
+            : $this->request->url('');
 
         $this->render('produtos/observacoes', [
             'produto' => $produto,
             'produtoTitulo' => mb_strtoupper((string) ($produto['nome'] ?? ''), 'UTF-8'),
             'itemVariacao' => $itemVariacao,
+            'variacaoId' => $variacaoId,
             'urlCompletaLink' => $urlCompletaLink,
             'valorItem' => $valorItem,
             'valorItemFormatado' => Variacao::formatarValor($valorItem),
             'nomeCliente' => (string) ($clienteSessao['nome'] ?? ''),
             'telefoneCliente' => (string) ($clienteSessao['telefone'] ?? ''),
             'temAdicionaisOuIngredientes' => $temAdicionaisOuIngredientes,
+            'sabores' => $sabores,
+            'textoSabor' => $this->textoSabor($sabores),
+            'urlSegundoSabor' => $urlSegundoSabor,
         ]);
     }
 
     /**
-     * Resolve o produto e a variação opcional a partir do parâmetro de rota/query `url`
-     * no formato `slug` ou `slug_NomeVariacao`.
+     * Resolve o produto, a variação opcional e o indicador de sabores.
      *
-     * @return array{0: array<string, mixed>|null, 1: string, 2: string, 3: float}
+     * @return array{0: array<string, mixed>|null, 1: string, 2: string, 3: float, 4: int, 5: int}
      */
     private function resolverProdutoEVariacao(): array
     {
-        $urlCompleta = trim($this->request->routeOrQuery('url'));
+        [$urlCompleta, $sabores] = $this->extrairUrlESabores();
         $partes = $urlCompleta !== '' ? explode('_', $urlCompleta, 2) : [''];
         $slug = trim($partes[0] ?? '');
         $itemVariacao = trim($partes[1] ?? '');
@@ -236,23 +278,62 @@ final class ProdutoController extends Controller
             : $produtoModel->buscarPrimeiroAtivo();
 
         if ($produto === null) {
-            return [null, '', '', 0.0];
+            return [null, '', '', 0.0, $sabores, 0];
         }
 
         $produtoId = (int) $produto['id'];
         $produtoUrl = (string) ($produto['url'] ?? '');
         $valorBase = (float) ($produto['valor_venda'] ?? 0);
+        $variacaoId = 0;
 
         if ($itemVariacao !== '') {
             $variacao = (new Variacao())->buscarPorProdutoENome($produtoId, $itemVariacao);
             if ($variacao !== null) {
                 $valorBase = (float) ($variacao['valor'] ?? $valorBase);
+                $variacaoId = (int) ($variacao['id'] ?? 0);
             }
         }
 
         $urlCompletaLink = rawurlencode($produtoUrl)
             . ($itemVariacao !== '' ? '_' . rawurlencode($itemVariacao) : '');
 
-        return [$produto, $itemVariacao, $urlCompletaLink, $valorBase];
+        return [$produto, $itemVariacao, $urlCompletaLink, $valorBase, $sabores, $variacaoId];
+    }
+
+    /**
+     * Extrai `url` e `sabores` tanto via query string (?sabores=1) quanto via formato legado (&sabores=1).
+     *
+     * @return array{0: string, 1: int}
+     */
+    private function extrairUrlESabores(): array
+    {
+        $urlRaw = trim($this->request->routeOrQuery('url'));
+        $sabores = (int) $this->request->queryString('sabores', '0');
+
+        if (str_contains($urlRaw, '&sabores=')) {
+            [$urlRaw, $saboresParte] = explode('&sabores=', $urlRaw, 2);
+            if ($sabores === 0) {
+                $sabores = (int) $saboresParte;
+            }
+        }
+
+        if ($sabores !== 1 && $sabores !== 2) {
+            $sabores = 0;
+        }
+
+        return [trim($urlRaw), $sabores];
+    }
+
+    private function textoSabor(int $sabores): string
+    {
+        if ($sabores === 1) {
+            return ' (1º Sabor)';
+        }
+
+        if ($sabores === 2) {
+            return ' (2º Sabor)';
+        }
+
+        return '';
     }
 }

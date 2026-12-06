@@ -1,5 +1,11 @@
 <?php $partial('layouts/cabecalho'); ?>
-<?php $produtoId = (int) ($produto['id'] ?? 0); ?>
+<?php
+$produtoId = (int) ($produto['id'] ?? 0);
+$saboresAtual = (int) ($sabores ?? 0);
+$textoSaborAtual = (string) ($textoSabor ?? '');
+$querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
+$variacaoIdAtual = (int) ($variacaoId ?? 0);
+?>
 
 <style type="text/css">
 	body{
@@ -13,7 +19,7 @@
 	<nav class="navbar bg-light fixed-top" style="box-shadow: 0px 3px 5px rgba(0, 0, 0, 0.20);">
 		<div class="container-fluid">
 			<div class="navbar-brand">
-				<?php $rotaVoltar = !empty($temAdicionaisOuIngredientes) ? 'adicionais-' . $urlCompletaLink : 'produto-' . rawurlencode((string) ($produto['url'] ?? '')); ?>
+				<?php $rotaVoltar = (!empty($temAdicionaisOuIngredientes) ? 'adicionais-' . $urlCompletaLink : 'produto-' . rawurlencode((string) ($produto['url'] ?? ''))) . $querySabor; ?>
 				<a href="<?= $e($url($rotaVoltar)) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px">Resumo do Item</span>
 			</div>
@@ -25,10 +31,10 @@
 
 
 	<div class="destaque">
-		<b><?= $e($produtoTitulo) ?></b>
+		<b><?= $e($produtoTitulo) ?></b><small><small><?= $e($textoSaborAtual) ?></small></small>
 	</div>
 
-
+	<?php if ($saboresAtual !== 1 && $saboresAtual !== 2): ?>
 	<div class="destaque-qtd">
 		<b>QUANTIDADE</b>
 		<span class="direita">
@@ -39,6 +45,7 @@
 			</big>
 		</span>
 	</div>
+	<?php endif; ?>
 
 	<input type="hidden" id="quantidade" value="1">
 	<input type="hidden" id="total_item_input" value="<?= $e(number_format((float) $valorItem, 2, '.', '')) ?>">
@@ -95,15 +102,23 @@
 							</div>
 						</div>
 
-						<div class="row" align="center">
-							<div class="col-6">
-								<a href="#" onclick="return comprarMais()" class="btn btn-primary" style="width:100%">Comprar Mais</a>
-							</div>
+						<?php if ($saboresAtual !== 1): ?>
+							<div class="row" align="center">
+								<div class="col-6">
+									<a href="#" onclick="return comprarMais()" class="btn btn-primary" style="width:100%">Comprar Mais</a>
+								</div>
 
-							<div class="col-6">
-								<a href="#" onclick="return finalizarPedido()" class="btn btn-success" style="width:100%">Finalizar Pedido</a>
+								<div class="col-6">
+									<a href="#" onclick="return finalizarPedido()" class="btn btn-success" style="width:100%">Finalizar Pedido</a>
+								</div>
 							</div>
-						</div>
+						<?php else: ?>
+							<div class="row" align="center">
+								<div class="col-12">
+									<a href="#" onclick="return selecionarSegundo()" class="btn btn-primary" style="width:100%">Selecionar Segundo Sabor</a>
+								</div>
+							</div>
+						<?php endif; ?>
 
 						<br>
 						<div id="mensagem" align="center"></div>
@@ -125,11 +140,13 @@
 <script type="text/javascript">
 	var valorInicialItem = <?= $json((float) $valorItem) ?>;
 	var produtoId = <?= $json($produtoId) ?>;
-	var itemVariacao = <?= $json($itemVariacao) ?>;
+	var itemVariacao = <?= $json($variacaoIdAtual > 0 ? (string) $variacaoIdAtual : $itemVariacao) ?>;
+	var sabores = <?= $json($saboresAtual) ?>;
 	var urlBuscarNome = <?= $json($url('loja/clientes/buscar-nome')) ?>;
 	var urlAddCarrinho = <?= $json($url('loja/carrinho/adicionar')) ?>;
 	var urlHome = <?= $json($url('')) ?>;
 	var urlCarrinho = <?= $json($url('carrinho')) ?>;
+	var urlSegundoSabor = <?= $json((string) ($urlSegundoSabor ?? $url(''))) ?>;
 
 	$(document).ready(function() {
 		var quant = $("#quantidade").val();
@@ -219,6 +236,23 @@
 		return false;
 	}
 
+	function selecionarSegundo() {
+		var telefone = $('#telefone').val().trim();
+		var nome = $('#nome').val().trim();
+		if (telefone === '') {
+			alert('Preencha o Telefone!');
+			return false;
+		}
+		if (nome === '') {
+			alert('Preencha o Nome!');
+			return false;
+		}
+		addCarrinho(function() {
+			window.location = urlSegundoSabor;
+		});
+		return false;
+	}
+
 	function addCarrinho(onSuccess) {
 		var telefone = $('#telefone').val().trim();
 		var nome = $('#nome').val().trim();
@@ -238,6 +272,7 @@
 				total_item: total_item,
 				produto: produtoId,
 				variacao: itemVariacao,
+				sabores: sabores,
 				obs: obs
 			},
 			dataType: "text",

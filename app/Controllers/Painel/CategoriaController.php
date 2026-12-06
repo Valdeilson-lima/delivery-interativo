@@ -38,6 +38,7 @@ final class CategoriaController extends BasePainelController
         $nome = trim($this->request->postString('nome'));
         $descricao = trim($this->request->postString('descricao'));
         $cor = trim($this->request->postString('cor', 'azul'));
+        $maisSabores = trim($this->request->postString('mais_sabores', 'Não'));
 
         $model = new Categoria();
 
@@ -68,6 +69,7 @@ final class CategoriaController extends BasePainelController
             'cor' => $cor,
             'foto' => $upload['arquivo'],
             'url' => Slug::gerar($nome),
+            'mais_sabores' => $maisSabores,
         ]);
 
         $this->text('Salvo com Sucesso');

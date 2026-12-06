@@ -44,10 +44,19 @@
 					</div>
 
 					<div class="row">
-						<div class="col-md-12">
+						<div class="col-md-8">
 							<div class="form-group">
 								<label for="descricao">Descrição</label>
 								<input maxlength="255" type="text" class="form-control" id="descricao" name="descricao" placeholder="Pequena Descrição">
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="mais_sabores">Mais Sabores</label>
+								<select class="form-control" id="mais_sabores" name="mais_sabores">
+									<option value="Não">Não</option>
+									<option value="Sim">Sim</option>
+								</select>
 							</div>
 						</div>
 					</div>

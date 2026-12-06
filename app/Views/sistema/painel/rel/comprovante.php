@@ -2,7 +2,9 @@
 $nomeSistema = (string) ($configSistema['nome_sistema'] ?? 'Delivery Interativo');
 $enderecoSistema = (string) ($configSistema['endereco_sistema'] ?? '');
 $telefoneSistema = (string) ($configSistema['telefone_sistema'] ?? '');
-$cnpjSistema = trim((string) ($configSistema['cnpj'] ?? ''));
+$cnpjSistema = trim((string) ($configSistema['cnpj_sistema'] ?? $configSistema['cnpj'] ?? ''));
+$fonteComprovante = max(8, (int) ($fonteComprovante ?? $configSistema['fonte_comprovante'] ?? 11));
+$imprimirAuto = !isset($imprimirAutomaticamente) || (bool) $imprimirAutomaticamente;
 
 $id = (int) ($pedido['id'] ?? 0);
 $valor = (float) ($pedido['valor'] ?? 0);
@@ -25,11 +27,14 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 	<meta charset="utf-8">
 	<title>Comprovante Pedido #<?= $id ?></title>
 	<script src="//cdnjs.cloudflare.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
+	<?php if ($imprimirAuto): ?>
 	<script type="text/javascript">
 		$(document).ready(function() {
 			window.print();
+			window.close();
 		});
 	</script>
+	<?php endif; ?>
 	<style type="text/css">
 		* {
 			margin: 0px;
@@ -49,7 +54,7 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 			line-height: 1.3em;
 			padding: 0px;
 			font-family: TimesNewRoman, Geneva, sans-serif;
-			font-size: 10px;
+			font-size: <?= $fonteComprovante ?>px;
 		}
 		th {
 			font-weight: inherit;
@@ -100,15 +105,59 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 			<?php
 			$quantidade = (int) ($item['quantidade'] ?? 1);
 			$nomeProduto = (string) ($item['nome_produto'] ?? 'Produto');
+			$siglaVariacao = (string) ($item['sigla_variacao'] ?? '');
 			$totalItemF = (string) ($item['total_item_formatado'] ?? '0,00');
 			$obsItem = trim((string) ($item['obs'] ?? ''));
 			$adicionais = $item['adicionais'] ?? [];
 			$ingredientesRemovidos = $item['ingredientes_removidos'] ?? [];
+			$subItens = $item['sub_itens'] ?? [];
 			?>
 			<tr>
-				<td colspan="1" width="90%"><?= $quantidade ?> - <?= $e($nomeProduto) ?></td>
+				<td colspan="1" width="90%"><?= $quantidade ?> - <?= $e($nomeProduto) ?><?= $siglaVariacao !== '' ? ' ' . $e($siglaVariacao) : '' ?></td>
 				<td colspan="2" align="right">R$ <?= $e($totalItemF) ?></td>
 			</tr>
+
+			<?php foreach ($subItens as $sub): ?>
+				<?php
+				$nomeSub = (string) ($sub['nome_produto'] ?? '');
+				$subAdc = $sub['adicionais'] ?? [];
+				$subIng = $sub['ingredientes_removidos'] ?? [];
+				$subObs = trim((string) ($sub['obs'] ?? ''));
+				?>
+				<?php if (!empty($subAdc)): ?>
+					<?php
+					$qtdSubAdc = count($subAdc);
+					$txtSubAdc = $nomeSub . ' (' . $qtdSubAdc . ') ' . ($qtdSubAdc > 1 ? 'Adicionais' : 'Adicional');
+					$nomesSubAdc = array_map(static fn (array $a): string => (string) ($a['nome'] ?? ''), $subAdc);
+					?>
+					<tr>
+						<td colspan="3" width="100%">
+							<small><b>&nbsp;&nbsp;&nbsp;<?= $e($txtSubAdc) ?> : </b><?= $e(implode(', ', $nomesSubAdc)) ?></small>
+						</td>
+					</tr>
+				<?php endif; ?>
+
+				<?php if (!empty($subIng)): ?>
+					<?php
+					$qtdSubIng = count($subIng);
+					$txtSubIng = $nomeSub . ' (' . $qtdSubIng . ') ' . ($qtdSubIng > 1 ? 'Retirar Ingredientes' : 'Retirar Ingrediente');
+					$nomesSubIng = array_map(static fn (array $i): string => (string) ($i['nome'] ?? ''), $subIng);
+					?>
+					<tr>
+						<td colspan="3" width="100%">
+							<small><b>&nbsp;&nbsp;&nbsp;<?= $e($txtSubIng) ?> : </b><?= $e(implode(', ', $nomesSubIng)) ?></small>
+						</td>
+					</tr>
+				<?php endif; ?>
+
+				<?php if ($subObs !== ''): ?>
+					<tr>
+						<td colspan="3" width="100%">
+							<small><b>&nbsp;&nbsp;&nbsp;Observação (<?= $e($nomeSub) ?>) : </b><?= $e($subObs) ?></small>
+						</td>
+					</tr>
+				<?php endif; ?>
+			<?php endforeach; ?>
 
 			<?php if (!empty($adicionais)): ?>
 				<?php

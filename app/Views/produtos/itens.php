@@ -15,13 +15,57 @@
 	</nav>
 
 
-	<ol class="list-group " style="margin-top: 65px">
+	<?php
+	$maisSabores = ((string) ($categoria['mais_sabores'] ?? 'Não')) === 'Sim';
+	$urlCat = (string) ($categoria['url'] ?? '');
+	$modoDois = !empty($modoDoisSabores);
+	$saboresAtual = (int) ($sabores ?? 0);
+	?>
+
+	<?php if ($maisSabores): ?>
+		<div class="sabores row" style="margin-top: 65px; margin-bottom: 10px">
+			<div class="col-6">
+				<?php if ($modoDois): ?>
+					<a href="<?= $e($url('categoria-' . rawurlencode($urlCat))) ?>" class="link-neutro">
+						<div class="sabores-itens">
+							<img src="<?= $e($asset('img/1sabor.png')) ?>" width="35px"><br>
+							1 Sabor
+						</div>
+					</a>
+				<?php else: ?>
+					<div class="sabores-itens" style="background-color: #e6f8ff">
+						<img src="<?= $e($asset('img/1sabor.png')) ?>" width="35px"><br>
+						1 Sabor
+					</div>
+				<?php endif; ?>
+			</div>
+			<div class="col-6">
+				<?php if ($modoDois): ?>
+					<div class="sabores-itens" style="background-color: #e6f8ff">
+						<img src="<?= $e($asset('img/2sabor.png')) ?>" width="35px"><br>
+						2 Sabores
+					</div>
+				<?php else: ?>
+					<a href="<?= $e($url('2sabores-' . rawurlencode($urlCat))) ?>" class="link-neutro">
+						<div class="sabores-itens">
+							<img src="<?= $e($asset('img/2sabor.png')) ?>" width="35px"><br>
+							2 Sabores
+						</div>
+					</a>
+				<?php endif; ?>
+			</div>
+		</div>
+		<ol class="list-group ">
+	<?php else: ?>
+		<ol class="list-group " style="margin-top: 65px">
+	<?php endif; ?>
 		<?php foreach ($produtos as $produto): ?>
 			<?php
 			$slug = (string) ($produto['url'] ?? '');
 			$mostrar = (string) ($produto['mostrar'] ?? '');
+			$querySabor = $modoDois && $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 			?>
-			<a href="<?= $e($url('produto-' . rawurlencode($slug))) ?>" class="link-neutro <?= $e($mostrar) ?>">
+			<a href="<?= $e($url('produto-' . rawurlencode($slug) . $querySabor)) ?>" class="link-neutro <?= $e($mostrar) ?>">
 				<li class="list-group-item d-flex justify-content-between align-items-start ">
 					<div class="me-auto">
 						<div class="fw-bold titulo-item"><?= $e((string) ($produto['nome'] ?? '')) ?></div>

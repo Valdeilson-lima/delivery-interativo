@@ -4,6 +4,9 @@ $produtoId = (int) ($produto['id'] ?? 0);
 $produtoUrl = (string) ($produto['url'] ?? '');
 $produtoNome = (string) ($produto['nome'] ?? '');
 $tituloTopo = trim($produtoNome . ($itemVariacao !== '' ? ' ' . $itemVariacao : ''));
+$saboresAtual = (int) ($sabores ?? 0);
+$textoSaborAtual = (string) ($textoSabor ?? '');
+$querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 ?>
 
 <div class="main-container">
@@ -11,8 +14,8 @@ $tituloTopo = trim($produtoNome . ($itemVariacao !== '' ? ' ' . $itemVariacao : 
 	<nav class="navbar bg-light fixed-top" style="box-shadow: 0px 3px 5px rgba(0, 0, 0, 0.20);">
 		<div class="container-fluid">
 			<div class="navbar-brand">
-				<a href="<?= $e($url('produto-' . rawurlencode($produtoUrl))) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
-				<span style="margin-left: 15px"><?= $e($tituloTopo) ?></span>
+				<a href="<?= $e($url('produto-' . rawurlencode($produtoUrl) . $querySabor)) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
+				<span style="margin-left: 15px"><?= $e($tituloTopo) ?><small><small><?= $e($textoSaborAtual) ?></small></small></span>
 			</div>
 
 			<?php $partial('partials/icone-carrinho'); ?>
@@ -31,7 +34,7 @@ $tituloTopo = trim($produtoNome . ($itemVariacao !== '' ? ' ' . $itemVariacao : 
 
 
 	<div class="d-grid gap-2 mt-4">
-		<a href="<?= $e($url('observacoes-' . $urlCompletaLink)) ?>" class="btn btn-primary">Avançar</a>
+		<a href="<?= $e($url('observacoes-' . $urlCompletaLink . $querySabor)) ?>" class="btn btn-primary">Avançar</a>
 	</div>
 
 </div>

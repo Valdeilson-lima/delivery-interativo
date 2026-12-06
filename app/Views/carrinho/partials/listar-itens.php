@@ -3,6 +3,7 @@
 		<?php
 		$id = (int) $item['id'];
 		$nomeProduto = (string) ($item['nome_produto'] ?? 'Produto');
+		$siglaVariacao = (string) ($item['sigla_variacao'] ?? '');
 		$fotoProduto = (string) ($item['foto_produto'] ?? 'sem-foto.jpg');
 		$quantidade = (int) ($item['quantidade'] ?? 1);
 		$totalItemF = (string) ($item['total_item_formatado'] ?? '0,00');
@@ -14,7 +15,7 @@
 		?>
 		<li class="list-group-item">
 			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="">
-			<span class="nome-produto"><b><?= $e($nomeProduto) ?></b></span>
+			<span class="nome-produto"><b><?= $e($nomeProduto) ?><?= $siglaVariacao !== '' ? ' ' . $e($siglaVariacao) : '' ?></b></span>
 
 			<?php if ($totalIngRem > 0): ?>
 				<?php foreach ($ingredientesRemovidos as $idxIng => $ing): ?>

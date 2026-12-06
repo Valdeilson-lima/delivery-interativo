@@ -53,6 +53,8 @@
 						</li>
 					</ul>
 				</li>
+
+				<big><a href="#" onclick="gerarComprovante(<?= $js($id) ?>); return false;" title="Gerar Comprovante"><i class="fa fa-file-pdf-o text-primary"></i></a></big>
 			</td>
 		</tr>
 	<?php endforeach; ?>
@@ -92,5 +94,12 @@
 		$('#usuario_pgto_dados').text(usuario_pgto);
 
 		$('#modalDados').modal('show');
+	}
+
+	function gerarComprovante(id) {
+		var a = document.createElement('a');
+		a.target = '_blank';
+		a.href = <?= $json($url('sistema/painel/rel/comprovante')) ?> + '?id=' + encodeURIComponent(id) + '&imp=' + encodeURIComponent('Não');
+		a.click();
 	}
 </script>

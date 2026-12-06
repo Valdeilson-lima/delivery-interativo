@@ -117,7 +117,7 @@ final class Categoria
     }
 
     /**
-     * @param array{nome: string, descricao: string, cor: string, foto: string, url?: string} $dados
+     * @param array{nome: string, descricao: string, cor: string, foto: string, url?: string, mais_sabores?: string} $dados
      */
     public function salvar(int $id, array $dados): void
     {
@@ -125,11 +125,12 @@ final class Categoria
         $url = isset($dados['url']) && trim($dados['url']) !== ''
             ? trim($dados['url'])
             : Slug::gerar($dados['nome']);
+        $maisSabores = (($dados['mais_sabores'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
-                'INSERT INTO categorias (nome, descricao, cor, ativo, foto, url)
-                 VALUES (:nome, :descricao, :cor, :ativo, :foto, :url)'
+                'INSERT INTO categorias (nome, descricao, cor, ativo, foto, url, mais_sabores)
+                 VALUES (:nome, :descricao, :cor, :ativo, :foto, :url, :mais_sabores)'
             );
             $stmt->execute([
                 ':nome' => $dados['nome'],
@@ -138,6 +139,7 @@ final class Categoria
                 ':ativo' => 'Sim',
                 ':foto' => $dados['foto'],
                 ':url' => $url,
+                ':mais_sabores' => $maisSabores,
             ]);
             return;
         }
@@ -148,7 +150,8 @@ final class Categoria
                 descricao = :descricao,
                 cor = :cor,
                 foto = :foto,
-                url = :url
+                url = :url,
+                mais_sabores = :mais_sabores
              WHERE id = :id'
         );
         $stmt->execute([
@@ -157,6 +160,7 @@ final class Categoria
             ':cor' => $dados['cor'],
             ':foto' => $dados['foto'],
             ':url' => $url,
+            ':mais_sabores' => $maisSabores,
             ':id' => $id,
         ]);
     }

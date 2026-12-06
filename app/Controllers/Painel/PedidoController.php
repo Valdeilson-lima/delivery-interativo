@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Painel;
 
+use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
 use App\Models\Venda;
 use DateTimeImmutable;
@@ -93,6 +94,49 @@ final class PedidoController extends BasePainelController
             'idUltPedido' => $resumo['id_ult_pedido'],
             'tocarAudio' => $tocarAudio,
             'statusWhatsapp' => (string) ($config['status_whatsapp'] ?? 'Sim'),
+            'impressaoAutomatica' => (string) ($config['impressao_automatica'] ?? 'Não'),
+        ]);
+    }
+
+    public function listarPedido(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $pedido = (new Venda())->buscarPorIdComCliente($id);
+        if ($pedido === null) {
+            $this->text('Pedido não encontrado.');
+            return;
+        }
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $itens = (new Carrinho())->listarItensPorPedido($id);
+
+        $valor = (float) ($pedido['valor'] ?? 0);
+        $totalPago = (float) ($pedido['total_pago'] ?? 0);
+        $troco = (float) ($pedido['troco'] ?? 0);
+        $taxaEntrega = (float) ($pedido['taxa_entrega'] ?? 0);
+        $valorDosItens = max(0.0, $valor - $taxaEntrega);
+
+        $entregaExibicao = (string) ($pedido['entrega'] ?? 'Delivery');
+        if ($entregaExibicao === 'Retirar') {
+            $entregaExibicao = 'Retirar no Local';
+        } elseif ($entregaExibicao === 'Consumir Local') {
+            $entregaExibicao = 'Consumir no Local';
+        }
+
+        $this->view->render('sistema/painel/paginas/pedidos/listar-pedido', [
+            'pedido' => $pedido,
+            'itens' => $itens,
+            'entregaExibicao' => $entregaExibicao,
+            'fonteComprovante' => (int) ($config['fonte_comprovante'] ?? 11),
+            'valorFormatado' => $this->formatarMoeda($valor),
+            'totalPagoFormatado' => $this->formatarMoeda($totalPago),
+            'trocoFormatado' => $this->formatarMoeda($troco),
+            'taxaEntregaFormatada' => $this->formatarMoeda($taxaEntrega),
+            'valorDosItensFormatado' => $this->formatarMoeda($valorDosItens),
         ]);
     }
 
@@ -104,8 +148,9 @@ final class PedidoController extends BasePainelController
         }
 
         $id = (int) $this->request->postString('id', '0');
+        $pgto = trim($this->request->postString('pgto'));
         if ($id > 0) {
-            (new Venda())->baixar($id, (int) $usuario['id']);
+            (new Venda())->baixar($id, (int) $usuario['id'], $pgto !== '' ? $pgto : null);
         }
 
         $this->text('Baixado com Sucesso');

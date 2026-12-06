@@ -104,6 +104,7 @@
 
 <script type="text/javascript">
 	var statusWhatsappPedidos = <?= $json((string) ($statusWhatsapp ?? 'Sim')) ?>;
+	var impressaoAutomaticaPedidos = <?= $json((string) ($impressaoAutomatica ?? 'Não')) ?>;
 	var urlComprovanteBase = <?= $json($url('sistema/painel/rel/comprovante')) ?>;
 
 	$(document).ready(function () {
@@ -147,6 +148,13 @@
 			texto = 'Seu Pedido ficou pronto, pode vir retirá-lo';
 		}
 
+		if (impressaoAutomaticaPedidos === 'Sim' && acao === 'Preparando') {
+			var impLink = document.createElement('a');
+			impLink.target = '_blank';
+			impLink.href = urlComprovanteBase + '?id=' + encodeURIComponent(id);
+			impLink.click();
+		}
+
 		$.ajax({
 			url: PAINEL_BASE_URL + '/' + pag + '/mudar-status',
 			method: 'POST',
@@ -173,7 +181,7 @@
 	function gerarComprovante(id) {
 		var a = document.createElement('a');
 		a.target = '_blank';
-		a.href = urlComprovanteBase + '?id=' + encodeURIComponent(id);
+		a.href = urlComprovanteBase + '?id=' + encodeURIComponent(id) + '&imp=' + encodeURIComponent('Não');
 		a.click();
 	}
 </script>

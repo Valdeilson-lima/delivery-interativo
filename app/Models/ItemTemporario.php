@@ -29,8 +29,8 @@ final class ItemTemporario
 
             if ($check->fetch() === false) {
                 $stmt = $pdo->prepare(
-                    "INSERT INTO temp (sessao, tabela, id_item, carrinho)
-                     VALUES (:sessao, 'adicionais', :id_item, 0)"
+                    "INSERT INTO temp (sessao, tabela, id_item, carrinho, data)
+                     VALUES (:sessao, 'adicionais', :id_item, 0, CURRENT_DATE)"
                 );
                 $stmt->execute([
                     ':sessao' => $sessao,
@@ -72,8 +72,8 @@ final class ItemTemporario
 
             if ($check->fetch() === false) {
                 $stmt = $pdo->prepare(
-                    "INSERT INTO temp (sessao, tabela, id_item, carrinho)
-                     VALUES (:sessao, 'ingredientes', :id_item, 0)"
+                    "INSERT INTO temp (sessao, tabela, id_item, carrinho, data)
+                     VALUES (:sessao, 'ingredientes', :id_item, 0, CURRENT_DATE)"
                 );
                 $stmt->execute([
                     ':sessao' => $sessao,
@@ -299,5 +299,17 @@ final class ItemTemporario
         $del->execute([':id' => $tempId]);
 
         return (float) ($row['valor'] ?? 0);
+    }
+
+    public function limparAntigos(int $diasApagar): void
+    {
+        if ($diasApagar <= 0) {
+            return;
+        }
+
+        $dataLimite = date('Y-m-d', strtotime("-{$diasApagar} days"));
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('DELETE FROM temp WHERE data IS NOT NULL AND data < :limite');
+        $stmt->execute([':limite' => $dataLimite]);
     }
 }

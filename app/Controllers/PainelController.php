@@ -14,8 +14,10 @@ use App\Models\ConfiguracaoSistema;
 use App\Models\ContaPagar;
 use App\Models\ContaReceber;
 use App\Models\Fornecedor;
+use App\Models\GrupoAcesso;
 use App\Models\Produto;
 use App\Models\Usuario;
+use App\Models\UsuarioPermissao;
 use App\Models\Venda;
 
 final class PainelController extends BasePainelController
@@ -35,6 +37,8 @@ final class PainelController extends BasePainelController
         'bairros',
         'cargos',
         'dias',
+        'grupos',
+        'acessos',
         'produtos',
         'categorias',
         'estoque',
@@ -54,8 +58,26 @@ final class PainelController extends BasePainelController
             return;
         }
 
-        $paginaSolicitada = $this->request->queryString('pagina', 'home');
-        $pagina = in_array($paginaSolicitada, self::PAGINAS_PERMITIDAS, true) ? $paginaSolicitada : 'home';
+        $visibilidade = (new UsuarioPermissao())->resolverVisibilidadePainel($usuario);
+        $classesPerm = $visibilidade['classes'];
+        $menusPerm = $visibilidade['menus'];
+        $pagInicial = $visibilidade['pag_inicial'];
+
+        $paginaSolicitada = trim($this->request->queryString('pagina', ''));
+        if ($paginaSolicitada === '') {
+            $pagina = $pagInicial;
+        } else {
+            $pagina = in_array($paginaSolicitada, self::PAGINAS_PERMITIDAS, true) ? $paginaSolicitada : $pagInicial;
+        }
+
+        if (($classesPerm[$pagina] ?? 'ocultar') === 'ocultar') {
+            if (($classesPerm[$pagInicial] ?? 'ocultar') === 'ocultar') {
+                $this->redirect('sistema');
+                return;
+            }
+            $this->redirect('sistema/painel?pagina=' . rawurlencode($pagInicial));
+            return;
+        }
 
         $dataAtual = date('Y-m-d');
         $dataOntem = date('Y-m-d', strtotime('-1 day'));
@@ -74,6 +96,9 @@ final class PainelController extends BasePainelController
         $dadosPagina = [
             'usuario' => $usuario,
             'pagina' => $pagina,
+            'permissoesClasses' => $classesPerm,
+            'permissoesMenus' => $menusPerm,
+            'ehAdmin' => $visibilidade['eh_admin'],
             'dataAtual' => $dataAtual,
             'dataOntem' => $dataOntem,
             'dataInicioMes' => $dataInicioMes,
@@ -118,6 +143,8 @@ final class PainelController extends BasePainelController
         } elseif ($pagina === 'pedidos') {
             $configSistema = (new ConfiguracaoSistema())->obter();
             $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
+        } elseif ($pagina === 'acessos') {
+            $dadosPagina['gruposAcessos'] = (new GrupoAcesso())->listarOrdenadoPorId();
         }
 
         $this->render('sistema/painel/index', $dadosPagina);
@@ -253,6 +280,9 @@ final class PainelController extends BasePainelController
             'tipo_chave' => trim($this->request->postString('tipo_chave')),
             'chave_pix' => trim($this->request->postString('chave_pix')),
             'cnpj' => trim($this->request->postString('cnpj_sistema')),
+            'dias_apagar' => (int) $this->request->postString('dias_apagar', '30'),
+            'impressao_automatica' => trim($this->request->postString('impressao_automatica', 'Não')),
+            'fonte_comprovante' => (int) $this->request->postString('fonte_comprovante', '11'),
         ]);
 
         $this->text('Editado com Sucesso');

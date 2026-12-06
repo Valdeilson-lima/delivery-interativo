@@ -47,7 +47,10 @@ final class ConfiguracaoSistema
                     tempo_atualizar,
                     tipo_chave,
                     chave_pix,
-                    cnpj
+                    cnpj,
+                    dias_apagar,
+                    impressao_automatica,
+                    fonte_comprovante
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -70,7 +73,10 @@ final class ConfiguracaoSistema
                     :tempo_atualizar,
                     :tipo_chave,
                     :chave_pix,
-                    :cnpj
+                    :cnpj,
+                    :dias_apagar,
+                    :impressao_automatica,
+                    :fonte_comprovante
                 )'
             );
 
@@ -97,6 +103,9 @@ final class ConfiguracaoSistema
                 ':tipo_chave' => 'CNPJ',
                 ':chave_pix' => '',
                 ':cnpj' => '',
+                ':dias_apagar' => 30,
+                ':impressao_automatica' => 'Não',
+                ':fonte_comprovante' => 11,
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -142,11 +151,18 @@ final class ConfiguracaoSistema
                 tempo_atualizar = :tempo_atualizar,
                 tipo_chave = :tipo_chave,
                 chave_pix = :chave_pix,
-                cnpj = :cnpj
+                cnpj = :cnpj,
+                dias_apagar = :dias_apagar,
+                impressao_automatica = :impressao_automatica,
+                fonte_comprovante = :fonte_comprovante
             WHERE id = :id'
         );
 
         $tempoAtualizar = max(5, (int) ($dados['tempo_atualizar'] ?? $atual['tempo_atualizar']));
+        $diasApagar = max(1, (int) ($dados['dias_apagar'] ?? $atual['dias_apagar']));
+        $fonteComprovante = max(8, (int) ($dados['fonte_comprovante'] ?? $atual['fonte_comprovante']));
+        $impressaoAuto = (($dados['impressao_automatica'] ?? $atual['impressao_automatica']) === 'Sim') ? 'Sim' : 'Não';
+        $cnpjValor = trim((string) ($dados['cnpj'] ?? $dados['cnpj_sistema'] ?? $atual['cnpj_sistema']));
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -172,7 +188,10 @@ final class ConfiguracaoSistema
                 ? (string) $dados['tipo_chave']
                 : (string) $atual['tipo_chave'],
             ':chave_pix' => trim((string) ($dados['chave_pix'] ?? $atual['chave_pix'])),
-            ':cnpj' => trim((string) ($dados['cnpj_sistema'] ?? $atual['cnpj_sistema'])),
+            ':cnpj' => $cnpjValor,
+            ':dias_apagar' => $diasApagar,
+            ':impressao_automatica' => $impressaoAuto,
+            ':fonte_comprovante' => $fonteComprovante,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -211,6 +230,9 @@ final class ConfiguracaoSistema
             'tipo_chave' => (string) ($row['tipo_chave'] ?? 'CNPJ'),
             'chave_pix' => (string) ($row['chave_pix'] ?? ''),
             'cnpj_sistema' => (string) ($row['cnpj'] ?? ''),
+            'dias_apagar' => max(1, (int) ($row['dias_apagar'] ?? 30)),
+            'impressao_automatica' => (string) ($row['impressao_automatica'] ?? 'Não'),
+            'fonte_comprovante' => max(8, (int) ($row['fonte_comprovante'] ?? 11)),
         ];
     }
 }

@@ -20,7 +20,15 @@ $logoRel = (string) ($configSistema['logo_rel'] ?? 'logo_rel.jpg');
 $tempoAtualizar = (int) ($configSistema['tempo_atualizar'] ?? 30);
 $tipoChave = (string) ($configSistema['tipo_chave'] ?? '');
 $chavePix = (string) ($configSistema['chave_pix'] ?? '');
-$cnpjSistema = (string) ($configSistema['cnpj'] ?? '');
+$cnpjSistema = (string) ($configSistema['cnpj_sistema'] ?? $configSistema['cnpj'] ?? '');
+$diasApagar = (int) ($configSistema['dias_apagar'] ?? 30);
+$impressaoAutomatica = (string) ($configSistema['impressao_automatica'] ?? 'Não');
+$fonteComprovante = (int) ($configSistema['fonte_comprovante'] ?? 11);
+
+$permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
+$permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
+$pCls = static fn (string $k): string => (string) ($permClasses[$k] ?? '');
+$mCls = static fn (string $k): string => (string) ($permMenus[$k] ?? '');
 
 $idUsuario = (int) ($usuario['id'] ?? 0);
 $nomeUsuario = (string) ($usuario['nome'] ?? '');
@@ -178,85 +186,87 @@ if ($totalPedidosIniciados > 1) {
 					<div class="collapse navbar-collapse" id="bs-example-navbar-collapse-1">
 						<ul class="sidebar-menu">
 							<li class="header">MENU NAVEGAÇÃO</li>
-							<li class="treeview">
+							<li class="treeview <?= $e($pCls('home')) ?>">
 								<a href="<?= $e($url('sistema/painel')) ?>">
 									<i class="fa fa-dashboard"></i> <span>Home</span>
 								</a>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($pCls('pedidos')) ?>">
 								<a href="<?= $e($url('sistema/painel?pagina=pedidos')) ?>">
 									<i class="fa fa-motorcycle"></i> <span>Pedidos</span>
 								</a>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($mCls('menu_pessoas')) ?>">
 								<a href="#">
 									<i class="fa fa-users"></i>
 									<span>Pessoas</span>
 									<i class="fa fa-angle-left pull-right"></i>
 								</a>
 								<ul class="treeview-menu">
-									<li><a href="<?= $e($url('sistema/painel?pagina=usuarios')) ?>"><i class="fa fa-angle-right"></i> Usuários</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=funcionarios')) ?>"><i class="fa fa-angle-right"></i> Funcionários</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=clientes')) ?>"><i class="fa fa-angle-right"></i> Clientes</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=fornecedores')) ?>"><i class="fa fa-angle-right"></i> Fornecedores</a></li>
+									<li class="<?= $e($pCls('usuarios')) ?>"><a href="<?= $e($url('sistema/painel?pagina=usuarios')) ?>"><i class="fa fa-angle-right"></i> Usuários</a></li>
+									<li class="<?= $e($pCls('funcionarios')) ?>"><a href="<?= $e($url('sistema/painel?pagina=funcionarios')) ?>"><i class="fa fa-angle-right"></i> Funcionários</a></li>
+									<li class="<?= $e($pCls('clientes')) ?>"><a href="<?= $e($url('sistema/painel?pagina=clientes')) ?>"><i class="fa fa-angle-right"></i> Clientes</a></li>
+									<li class="<?= $e($pCls('fornecedores')) ?>"><a href="<?= $e($url('sistema/painel?pagina=fornecedores')) ?>"><i class="fa fa-angle-right"></i> Fornecedores</a></li>
 								</ul>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($mCls('menu_cadastros')) ?>">
 								<a href="#">
 									<i class="fa fa-plus"></i>
 									<span>Cadastros</span>
 									<i class="fa fa-angle-left pull-right"></i>
 								</a>
 								<ul class="treeview-menu">
-									<li><a href="<?= $e($url('sistema/painel?pagina=bairros')) ?>"><i class="fa fa-angle-right"></i> Bairros / Locais</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=cargos')) ?>"><i class="fa fa-angle-right"></i> Cargos</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=dias')) ?>"><i class="fa fa-angle-right"></i> Dias Fechados</a></li>
+									<li class="<?= $e($pCls('bairros')) ?>"><a href="<?= $e($url('sistema/painel?pagina=bairros')) ?>"><i class="fa fa-angle-right"></i> Bairros / Locais</a></li>
+									<li class="<?= $e($pCls('cargos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cargos')) ?>"><i class="fa fa-angle-right"></i> Cargos</a></li>
+									<li class="<?= $e($pCls('dias')) ?>"><a href="<?= $e($url('sistema/painel?pagina=dias')) ?>"><i class="fa fa-angle-right"></i> Dias Fechados</a></li>
+									<li class="<?= $e($pCls('grupos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=grupos')) ?>"><i class="fa fa-angle-right"></i> Grupo Acessos</a></li>
+									<li class="<?= $e($pCls('acessos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=acessos')) ?>"><i class="fa fa-angle-right"></i> Acessos</a></li>
 								</ul>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($mCls('menu_produtos')) ?>">
 								<a href="#">
 									<i class="fa fa-cutlery"></i>
 									<span>Produtos</span>
 									<i class="fa fa-angle-left pull-right"></i>
 								</a>
 								<ul class="treeview-menu">
-									<li><a href="<?= $e($url('sistema/painel?pagina=produtos')) ?>"><i class="fa fa-angle-right"></i> Produtos</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=categorias')) ?>"><i class="fa fa-angle-right"></i> Categorias</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=estoque')) ?>"><i class="fa fa-angle-right"></i> Estoque</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=entradas')) ?>"><i class="fa fa-angle-right"></i> Entradas</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=saidas')) ?>"><i class="fa fa-angle-right"></i> Saídas</a></li>
+									<li class="<?= $e($pCls('produtos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=produtos')) ?>"><i class="fa fa-angle-right"></i> Produtos</a></li>
+									<li class="<?= $e($pCls('categorias')) ?>"><a href="<?= $e($url('sistema/painel?pagina=categorias')) ?>"><i class="fa fa-angle-right"></i> Categorias</a></li>
+									<li class="<?= $e($pCls('estoque')) ?>"><a href="<?= $e($url('sistema/painel?pagina=estoque')) ?>"><i class="fa fa-angle-right"></i> Estoque</a></li>
+									<li class="<?= $e($pCls('entradas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=entradas')) ?>"><i class="fa fa-angle-right"></i> Entradas</a></li>
+									<li class="<?= $e($pCls('saidas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=saidas')) ?>"><i class="fa fa-angle-right"></i> Saídas</a></li>
 								</ul>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($mCls('menu_financeiro')) ?>">
 								<a href="#">
 									<i class="fa fa-dollar"></i>
 									<span>Financeiro</span>
 									<i class="fa fa-angle-left pull-right"></i>
 								</a>
 								<ul class="treeview-menu">
-									<li><a href="<?= $e($url('sistema/painel?pagina=vendas')) ?>"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=pagar')) ?>"><i class="fa fa-angle-right"></i> Contas à Pagar</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=receber')) ?>"><i class="fa fa-angle-right"></i> Contas à Receber</a></li>
-									<li><a href="<?= $e($url('sistema/painel?pagina=compras')) ?>"><i class="fa fa-angle-right"></i> Compras</a></li>
+									<li class="<?= $e($pCls('vendas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=vendas')) ?>"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
+									<li class="<?= $e($pCls('pagar')) ?>"><a href="<?= $e($url('sistema/painel?pagina=pagar')) ?>"><i class="fa fa-angle-right"></i> Contas à Pagar</a></li>
+									<li class="<?= $e($pCls('receber')) ?>"><a href="<?= $e($url('sistema/painel?pagina=receber')) ?>"><i class="fa fa-angle-right"></i> Contas à Receber</a></li>
+									<li class="<?= $e($pCls('compras')) ?>"><a href="<?= $e($url('sistema/painel?pagina=compras')) ?>"><i class="fa fa-angle-right"></i> Compras</a></li>
 								</ul>
 							</li>
 
-							<li class="treeview">
+							<li class="treeview <?= $e($mCls('menu_relatorio')) ?>">
 								<a href="#">
 									<i class="fa fa-file-pdf-o"></i>
 									<span>Relatórios</span>
 									<i class="fa fa-angle-left pull-right"></i>
 								</a>
 								<ul class="treeview-menu">
-									<li><a href="<?= $e($url('sistema/painel/rel/produtos')) ?>" target="_blank"><i class="fa fa-angle-right"></i> Produtos</a></li>
-									<li><a href="" data-toggle="modal" data-target="#RelCon"><i class="fa fa-angle-right"></i> Relatório de Contas</a></li>
-									<li><a href="" data-toggle="modal" data-target="#RelLucro"><i class="fa fa-angle-right"></i> Demonstrativo de Lucro</a></li>
-									<li><a href="" data-toggle="modal" data-target="#RelVen"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
+									<li class="<?= $e($pCls('rel_produtos')) ?>"><a href="<?= $e($url('sistema/painel/rel/produtos')) ?>" target="_blank"><i class="fa fa-angle-right"></i> Produtos</a></li>
+									<li class="<?= $e($pCls('rel_contas')) ?>"><a href="" data-toggle="modal" data-target="#RelCon"><i class="fa fa-angle-right"></i> Relatório de Contas</a></li>
+									<li class="<?= $e($pCls('rel_lucro')) ?>"><a href="" data-toggle="modal" data-target="#RelLucro"><i class="fa fa-angle-right"></i> Demonstrativo de Lucro</a></li>
+									<li class="<?= $e($pCls('rel_vendas')) ?>"><a href="" data-toggle="modal" data-target="#RelVen"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
 								</ul>
 							</li>
 
@@ -607,6 +617,26 @@ if ($totalPedidosIniciados > 1) {
 						<div class="col-md-3">
 								<label>Chave Pix</label>
 								<input type="text" name="chave_pix" class="form-control" value="<?= $e($chavePix) ?>" placeholder="Chave Pix">
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-4">
+								<label>Dias Limpar Banco</label>
+								<input type="number" name="dias_apagar" id="dias_apagar" class="form-control" value="<?= $diasApagar ?>" placeholder="Limpar Banco de Dados" min="1">
+						</div>
+
+						<div class="col-md-4">
+								<label>Impressão Automática</label>
+								<select class="form-control" name="impressao_automatica">
+									<option value="Sim" <?= $impressaoAutomatica === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $impressaoAutomatica === 'Não' ? 'selected' : '' ?>>Não</option>
+								</select>
+						</div>
+
+						<div class="col-md-4">
+								<label>Fonte Comprovante</label>
+								<input type="number" name="fonte_comprovante" id="fonte_comprovante" class="form-control" value="<?= $fonteComprovante ?>" placeholder="Tamanho Letra" min="8">
 						</div>
 					</div>
 

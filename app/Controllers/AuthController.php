@@ -6,7 +6,9 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Session;
+use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
+use App\Models\ItemTemporario;
 use App\Models\PasswordReset;
 use App\Models\Usuario;
 
@@ -22,6 +24,10 @@ final class AuthController extends Controller
             (string) $config['email_sistema'],
             (string) $config['telefone_sistema']
         );
+
+        $diasApagar = max(1, (int) ($config['dias_apagar'] ?? 30));
+        (new ItemTemporario())->limparAntigos($diasApagar);
+        (new Carrinho())->limparAntigos($diasApagar);
 
         $this->render('sistema/login');
     }

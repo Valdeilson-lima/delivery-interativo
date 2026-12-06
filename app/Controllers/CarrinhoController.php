@@ -47,7 +47,8 @@ final class CarrinhoController extends Controller
         $nome = trim($this->request->postString('nome'));
         $quantidade = max(1, (int) $this->request->postString('quantidade', '1'));
         $obs = trim($this->request->postString('obs'));
-        $itemVariacao = trim($this->request->postString('variacao'));
+        $sabores = (int) $this->request->postString('sabores', '0');
+        $variacaoParam = trim($this->request->postString('variacao'));
         $totalInformado = (float) str_replace(',', '.', $this->request->postString('total_item', '0'));
 
         if ($telefone === '') {
@@ -68,24 +69,43 @@ final class CarrinhoController extends Controller
 
         // Calcula o valor autoritativo no servidor (produto/variação + adicionais selecionados)
         $valorBase = (float) ($produto['valor_venda'] ?? 0);
-        if ($itemVariacao !== '') {
-            $variacao = (new Variacao())->buscarPorProdutoENome($produtoId, $itemVariacao);
+        $variacaoId = 0;
+        if ($variacaoParam !== '') {
+            $variacaoModel = new Variacao();
+            if (ctype_digit($variacaoParam) && (int) $variacaoParam > 0) {
+                $variacaoId = (int) $variacaoParam;
+                $variacao = $variacaoModel->buscarPorId($variacaoId);
+            } else {
+                $variacao = $variacaoModel->buscarPorProdutoENome($produtoId, $variacaoParam);
+                $variacaoId = $variacao !== null ? (int) ($variacao['id'] ?? 0) : 0;
+            }
             if ($variacao !== null) {
                 $valorBase = (float) ($variacao['valor'] ?? $valorBase);
             }
         } elseif ($valorBase <= 0 && $totalInformado > 0) {
-            // Compatibilidade caso uma chamada legada não envie o parâmetro `variacao`
             $valorBase = $totalInformado / $quantidade;
         }
 
         $valorAdicionais = (new ItemTemporario())->somarAdicionaisSelecionados($sessao, $produtoId, 0);
-        $valorUnitario = ($itemVariacao !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
+        $valorUnitario = ($variacaoParam !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
             ? ($valorBase + $valorAdicionais)
             : $valorBase;
         $totalItem = round($valorUnitario * $quantidade, 2);
 
         $clienteId = (new Cliente())->obterOuCriarPorTelefone($telefone, $nome);
-        $carrinhoModel->adicionar($sessao, $clienteId, $produtoId, $quantidade, $totalItem, $obs);
+        $categoriaId = (int) ($produto['categoria'] ?? 0);
+        $carrinhoModel->adicionar(
+            $sessao,
+            $clienteId,
+            $produtoId,
+            $quantidade,
+            $totalItem,
+            $obs,
+            $sabores,
+            $variacaoId,
+            $categoriaId,
+            $valorBase
+        );
 
         $this->text('Inserido com Sucesso');
     }

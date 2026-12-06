@@ -72,6 +72,7 @@
 
 				<?php if (!$modoFuncionarios): ?>
 					<big><a href="#" onclick="ativar(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
+					<big><a href="#" onclick="permissoes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Definir Permissões"><i class="fa fa-lock" style="color:blue; margin-left:3px"></i></a></big>
 				<?php endif; ?>
 			</td>
 		</tr>
@@ -147,5 +148,14 @@
 			$('#chave_pix').val('');
 		}
 		$('#target').attr('src', basePainelAssets + '/images/perfil/sem-foto.jpg');
+	}
+
+	function permissoes(id, nome) {
+		$('#id-usuario').val(id);
+		$('#nome-usuario').text(nome);
+		$('#input-todos').prop('checked', false);
+		$('#modalPermissoes').modal('show');
+		$('#mensagem-permissao').text('');
+		listarPermissoes(id);
 	}
 </script>

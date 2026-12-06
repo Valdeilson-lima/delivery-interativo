@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controllers\Painel;
 
+use App\Models\Acesso;
+use App\Models\GrupoAcesso;
 use App\Models\Usuario;
+use App\Models\UsuarioPermissao;
 
 final class UsuarioController extends BasePainelController
 {
@@ -143,6 +146,83 @@ final class UsuarioController extends BasePainelController
 
         if ($id > 0) {
             (new Usuario())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function listarPermissoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $idUsuario = (int) $this->request->postString('id', '0');
+        $acessoModel = new Acesso();
+        $grupoModel = new GrupoAcesso();
+        $permissaoModel = new UsuarioPermissao();
+
+        $permissoesUsuario = $permissaoModel->listarIdsPorUsuario($idUsuario);
+        $acessosSemGrupo = $acessoModel->listarPorGrupo(0);
+        $grupos = $grupoModel->listarOrdenadoPorId();
+
+        $gruposComAcessos = [];
+        foreach ($grupos as $grupo) {
+            $grupoId = (int) $grupo['id'];
+            $gruposComAcessos[] = [
+                'id' => $grupoId,
+                'nome' => (string) $grupo['nome'],
+                'acessos' => $acessoModel->listarPorGrupo($grupoId),
+            ];
+        }
+
+        $this->view->render('sistema/painel/paginas/usuarios/listar-permissoes', [
+            'idUsuario' => $idUsuario,
+            'permissoesUsuario' => $permissoesUsuario,
+            'acessosSemGrupo' => $acessosSemGrupo,
+            'gruposComAcessos' => $gruposComAcessos,
+        ]);
+    }
+
+    public function alternarPermissao(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $idUsuario = (int) $this->request->postString('idusuario', '0');
+        $idPermissao = (int) $this->request->postString('idpermissao', '0');
+
+        if ($idUsuario > 0 && $idPermissao > 0) {
+            (new UsuarioPermissao())->alternar($idUsuario, $idPermissao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function concederTodasPermissoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $idUsuario = (int) $this->request->postString('id', '0');
+        if ($idUsuario > 0) {
+            (new UsuarioPermissao())->concederTodas($idUsuario);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function limparPermissoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $idUsuario = (int) $this->request->postString('id', '0');
+        if ($idUsuario > 0) {
+            (new UsuarioPermissao())->limparTodas($idUsuario);
         }
 
         $this->text('Alterado com Sucesso');

@@ -5,7 +5,12 @@ $produtoNome = (string) ($produto['nome'] ?? '');
 $produtoDescricao = (string) ($produto['descricao'] ?? '');
 $produtoFoto = (string) ($produto['foto'] ?? 'sem-foto.jpg');
 $produtoValorF = (string) ($produto['valor_venda_formatado'] ?? '0,00');
-$voltarRota = $urlCategoria !== '' ? 'categoria-' . rawurlencode($urlCategoria) : '';
+$saboresAtual = (int) ($sabores ?? 0);
+$textoSaborAtual = (string) ($textoSabor ?? '');
+$querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
+$voltarRota = $urlCategoria !== ''
+	? ($saboresAtual === 2 ? '2sabores-' . rawurlencode($urlCategoria) . '?sabores=2' : 'categoria-' . rawurlencode($urlCategoria))
+	: '';
 $prefixoDestino = !empty($temAdicionaisOuIngredientes) ? 'adicionais-' : 'observacoes-';
 ?>
 
@@ -15,7 +20,7 @@ $prefixoDestino = !empty($temAdicionaisOuIngredientes) ? 'adicionais-' : 'observ
 		<div class="container-fluid">
 			<div class="navbar-brand">
 				<a href="<?= $e($url($voltarRota)) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
-				<span style="margin-left: 15px"><?= $e($produtoTitulo) ?></span>
+				<span style="margin-left: 15px"><?= $e($produtoTitulo) ?><small><small><?= $e($textoSaborAtual) ?></small></small></span>
 			</div>
 
 			<?php $partial('partials/icone-carrinho'); ?>
@@ -31,7 +36,7 @@ $prefixoDestino = !empty($temAdicionaisOuIngredientes) ? 'adicionais-' : 'observ
 				$nomeVar = (string) ($variacao['nome'] ?? '');
 				$descricaoVar = (string) ($variacao['descricao'] ?? '');
 				$valorVarF = (string) ($variacao['valor_formatado'] ?? '0,00');
-				$destinoRota = $prefixoDestino . rawurlencode($produtoUrl) . '_' . rawurlencode($nomeVar);
+				$destinoRota = $prefixoDestino . rawurlencode($produtoUrl) . '_' . rawurlencode($nomeVar) . $querySabor;
 				?>
 				<a href="<?= $e($url($destinoRota)) ?>" class="link-neutro">
 					<li class="list-group-item d-flex justify-content-between align-items-start">
@@ -48,7 +53,7 @@ $prefixoDestino = !empty($temAdicionaisOuIngredientes) ? 'adicionais-' : 'observ
 				</a>
 			<?php endforeach; ?>
 		<?php else: ?>
-			<a href="<?= $e($url($prefixoDestino . rawurlencode($produtoUrl))) ?>" class="link-neutro">
+			<a href="<?= $e($url($prefixoDestino . rawurlencode($produtoUrl) . $querySabor)) ?>" class="link-neutro">
 				<li class="list-group-item">
 					<i class="bi bi-circle"></i>
 					<?= $e($produtoNome) ?> <span class="valor-item">(R$ <?= $e($produtoValorF) ?>)</span>
