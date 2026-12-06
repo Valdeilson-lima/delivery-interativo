@@ -10,6 +10,8 @@ $id = (int) ($pedido['id'] ?? 0);
 $valor = (float) ($pedido['valor'] ?? 0);
 $totalPago = (float) ($pedido['total_pago'] ?? 0);
 $troco = (float) ($pedido['troco'] ?? 0);
+$cupomValor = (float) ($pedido['cupom'] ?? 0);
+$cupomFormatado = number_format($cupomValor, 2, ',', '.');
 $hora = (string) ($pedido['hora'] ?? '');
 $pago = (string) ($pedido['pago'] ?? 'Não');
 $entrega = (string) ($pedido['entrega'] ?? 'Delivery');
@@ -110,6 +112,7 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 			$obsItem = trim((string) ($item['obs'] ?? ''));
 			$adicionais = $item['adicionais'] ?? [];
 			$ingredientesRemovidos = $item['ingredientes_removidos'] ?? [];
+			$guarnicoesItem = $item['guarnicoes'] ?? [];
 			$subItens = $item['sub_itens'] ?? [];
 			?>
 			<tr>
@@ -185,6 +188,19 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 				</tr>
 			<?php endif; ?>
 
+			<?php if (!empty($guarnicoesItem)): ?>
+				<?php
+				$qtdGuar = count($guarnicoesItem);
+				$textoGuar = '(' . $qtdGuar . ') ' . ($qtdGuar > 1 ? 'Guarnições' : 'Guarnição');
+				$nomesGuar = array_map(static fn (array $g): string => (string) ($g['nome'] ?? ''), $guarnicoesItem);
+				?>
+				<tr>
+					<td colspan="3" width="100%">
+						<small><b>&nbsp;&nbsp;&nbsp;<?= $e($textoGuar) ?> : </b><?= $e(implode(', ', $nomesGuar)) ?></small>
+					</td>
+				</tr>
+			<?php endif; ?>
+
 			<?php if ($obsItem !== ''): ?>
 				<tr>
 					<td colspan="2" width="100%">
@@ -210,6 +226,13 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 			<tr>
 				<td colspan="1" width="60%">Frete</td>
 				<td colspan="2" align="right">R$ <?= $e($taxaEntregaFormatada) ?></td>
+			</tr>
+		<?php endif; ?>
+
+		<?php if ($cupomValor > 0): ?>
+			<tr>
+				<td colspan="1" width="60%">Desconto Cupom</td>
+				<td colspan="2" align="right">- R$ <?= $e($cupomFormatado) ?></td>
 			</tr>
 		<?php endif; ?>
 

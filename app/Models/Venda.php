@@ -212,8 +212,57 @@ final class Venda
     public function excluir(int $id): void
     {
         $pdo = Database::connection();
+
+        // Devolve estoque dos itens do pedido ao cancelar/excluir (Módulo 10)
+        $stmtItens = $pdo->prepare('SELECT produto, quantidade FROM carrinho WHERE pedido = :pedido AND produto > 0');
+        $stmtItens->execute([':pedido' => $id]);
+        foreach ($stmtItens->fetchAll() as $item) {
+            $prodId = (int) ($item['produto'] ?? 0);
+            $qtd = max(1, (int) ($item['quantidade'] ?? 1));
+            if ($prodId > 0) {
+                $upd = $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'");
+                $upd->execute([':qtd' => $qtd, ':id' => $prodId]);
+            }
+        }
+
         $stmt = $pdo->prepare('DELETE FROM vendas WHERE id = :id');
         $stmt->execute([':id' => $id]);
+    }
+
+    public function definirEntregador(int $pedidoId, int $entregadorId): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE vendas SET entregador = :entregador WHERE id = :id');
+        $stmt->execute([
+            ':entregador' => $entregadorId,
+            ':id' => $pedidoId,
+        ]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarEntregasPendentes(int $entregadorId): array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT * FROM vendas
+             WHERE entregador = :entregador AND pago_entregador = 'Não'
+             ORDER BY id ASC"
+        );
+        $stmt->execute([':entregador' => $entregadorId]);
+
+        return $stmt->fetchAll();
+    }
+
+    public function marcarEntregasPagas(int $entregadorId): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "UPDATE vendas SET pago_entregador = 'Sim'
+             WHERE entregador = :entregador AND pago_entregador = 'Não'"
+        );
+        $stmt->execute([':entregador' => $entregadorId]);
     }
 
     public function totalVendasNoDia(): float
@@ -380,7 +429,8 @@ final class Venda
      *     tipo_pgto: string,
      *     entrega: string,
      *     mesa?: string,
-     *     nome_cliente?: string
+     *     nome_cliente?: string,
+     *     cupom?: float
      * } $dados
      */
     public function criarPedido(array $dados): int
@@ -402,7 +452,10 @@ final class Venda
                 usuario_baixa,
                 entrega,
                 mesa,
-                nome_cliente
+                nome_cliente,
+                cupom,
+                entregador,
+                pago_entregador
              ) VALUES (
                 :cliente,
                 :valor,
@@ -418,7 +471,10 @@ final class Venda
                 0,
                 :entrega,
                 :mesa,
-                :nome_cliente
+                :nome_cliente,
+                :cupom,
+                0,
+                'Não'
              )
              RETURNING id"
         );
@@ -433,6 +489,7 @@ final class Venda
             ':entrega' => trim($dados['entrega']),
             ':mesa' => mb_substr(trim((string) ($dados['mesa'] ?? '')), 0, 15),
             ':nome_cliente' => mb_substr(trim((string) ($dados['nome_cliente'] ?? '')), 0, 50),
+            ':cupom' => round((float) ($dados['cupom'] ?? 0), 2),
         ]);
 
         return (int) $stmt->fetchColumn();

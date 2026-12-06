@@ -12,6 +12,7 @@ use App\Controllers\Painel\CargoController;
 use App\Controllers\Painel\CategoriaController;
 use App\Controllers\Painel\ClienteController;
 use App\Controllers\Painel\CompraController;
+use App\Controllers\Painel\CupomController;
 use App\Controllers\Painel\DiaController;
 use App\Controllers\Painel\EstoqueController;
 use App\Controllers\Painel\FornecedorController;
@@ -54,6 +55,14 @@ return static function (Router $router): void {
     $router->post('/js/ajax/listar-ing.php', [ProdutoController::class, 'listarIngredientesAjax']);
     $router->post('/loja/ingredientes/alternar', [ProdutoController::class, 'alternarIngredienteAjax']);
     $router->post('/js/ajax/adicionar-ing.php', [ProdutoController::class, 'alternarIngredienteAjax']);
+
+    $router->post('/loja/guarnicoes/listar', [ProdutoController::class, 'listarGuarnicoesAjax']);
+    $router->post('/js/ajax/listar-guarnicoes.php', [ProdutoController::class, 'listarGuarnicoesAjax']);
+    $router->post('/loja/guarnicoes/alternar', [ProdutoController::class, 'alternarGuarnicaoAjax']);
+    $router->post('/js/ajax/adicionar-guar.php', [ProdutoController::class, 'alternarGuarnicaoAjax']);
+
+    $router->post('/loja/cupom/aplicar', [CarrinhoController::class, 'aplicarCupomAjax']);
+    $router->post('/js/ajax/cupom.php', [CarrinhoController::class, 'aplicarCupomAjax']);
 
     $router->post('/loja/clientes/buscar-nome', [CarrinhoController::class, 'buscarNomeClienteAjax']);
     $router->post('/js/ajax/listar-nome.php', [CarrinhoController::class, 'buscarNomeClienteAjax']);
@@ -126,6 +135,8 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/funcionarios/salvar', [UsuarioController::class, 'salvar']);
     $router->post('/sistema/painel/funcionarios/excluir', [UsuarioController::class, 'excluir']);
     $router->post('/sistema/painel/funcionarios/mudar-status', [UsuarioController::class, 'mudarStatus']);
+    $router->post('/sistema/painel/funcionarios/listar-entregas', [UsuarioController::class, 'listarEntregas']);
+    $router->post('/sistema/painel/funcionarios/pagar', [UsuarioController::class, 'pagarEntregador']);
 
     // CRUD Clientes
     $router->post('/sistema/painel/clientes/listar', [ClienteController::class, 'listar']);
@@ -170,6 +181,11 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/mesas/salvar', [MesaController::class, 'salvar']);
     $router->post('/sistema/painel/mesas/excluir', [MesaController::class, 'excluir']);
 
+    // CRUD Cupons (Módulo 10)
+    $router->post('/sistema/painel/cupons/listar', [CupomController::class, 'listar']);
+    $router->post('/sistema/painel/cupons/salvar', [CupomController::class, 'salvar']);
+    $router->post('/sistema/painel/cupons/excluir', [CupomController::class, 'excluir']);
+
     // CRUD Categorias
     $router->post('/sistema/painel/categorias/listar', [CategoriaController::class, 'listar']);
     $router->post('/sistema/painel/categorias/salvar', [CategoriaController::class, 'salvar']);
@@ -198,6 +214,11 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/produtos/inserir-adicionais', [PainelProdutoController::class, 'inserirAdicionais']);
     $router->post('/sistema/painel/produtos/excluir-adicionais', [PainelProdutoController::class, 'excluirAdicionais']);
     $router->post('/sistema/painel/produtos/mudar-status-adc', [PainelProdutoController::class, 'mudarStatusAdicionais']);
+
+    $router->post('/sistema/painel/produtos/listar-guarnicoes', [PainelProdutoController::class, 'listarGuarnicoes']);
+    $router->post('/sistema/painel/produtos/inserir-guarnicoes', [PainelProdutoController::class, 'inserirGuarnicoes']);
+    $router->post('/sistema/painel/produtos/excluir-guarnicoes', [PainelProdutoController::class, 'excluirGuarnicoes']);
+    $router->post('/sistema/painel/produtos/mudar-status-guar', [PainelProdutoController::class, 'mudarStatusGuarnicoes']);
 
     // Estoque, Entradas e Saídas
     $router->post('/sistema/painel/estoque/listar', [EstoqueController::class, 'listarEstoque']);
@@ -229,6 +250,7 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
     $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);
     $router->post('/sistema/painel/pedidos/mudar-status', [PedidoController::class, 'mudarStatus']);
+    $router->post('/sistema/painel/pedidos/entregador', [PedidoController::class, 'definirEntregador']);
 
     // Relatórios (PDF / HTML)
     $router->match(['GET', 'POST'], '/sistema/painel/rel/produtos', [RelatorioController::class, 'produtos']);

@@ -42,6 +42,7 @@ final class PainelController extends BasePainelController
         'acessos',
         'banner_rotativo',
         'mesas',
+        'cupons',
         'produtos',
         'categorias',
         'estoque',
@@ -291,6 +292,8 @@ final class PainelController extends BasePainelController
             'impressao_automatica' => trim($this->request->postString('impressao_automatica', 'Não')),
             'fonte_comprovante' => (int) $this->request->postString('fonte_comprovante', '11'),
             'banner_rotativo' => trim($this->request->postString('banner_rotativo', 'Sim')),
+            'token' => trim($this->request->postString('token')),
+            'instancia' => trim($this->request->postString('instancia')),
         ]);
 
         $this->text('Editado com Sucesso');

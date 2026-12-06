@@ -10,6 +10,7 @@ use App\Models\Adicional;
 use App\Models\Carrinho;
 use App\Models\Categoria;
 use App\Models\Funcionamento;
+use App\Models\Guarnicao;
 use App\Models\Ingrediente;
 use App\Models\ItemTemporario;
 use App\Models\Mesa;
@@ -91,7 +92,8 @@ final class ProdutoController extends Controller
         $variacaoModel = new Variacao();
         $variacoes = $variacaoModel->listarAtivasPorProduto($produtoId);
         $temAdicionaisOuIngredientes = count((new Adicional())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0;
+            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0
+            || count((new Guarnicao())->listarAtivasPorProduto($produtoId)) > 0;
 
         $this->render('produtos/variacoes', [
             'produto' => $produto,
@@ -214,6 +216,49 @@ final class ProdutoController extends Controller
         $this->text('Alterado com Sucesso');
     }
 
+    public function listarGuarnicoesAjax(): void
+    {
+        $sessao = (new Carrinho())->obterOuCriarSessao();
+        $produtoId = (int) $this->request->postString('id', '0');
+
+        $produto = $produtoId > 0 ? (new Produto())->buscarPorId($produtoId) : null;
+        $limiteGuarnicoes = (int) ($produto['guarnicoes'] ?? 0);
+        $guarnicoes = $produtoId > 0
+            ? (new Guarnicao())->listarAtivasPorProduto($produtoId)
+            : [];
+
+        $selecionadas = (new ItemTemporario())->listarIdsSelecionados($sessao, 'guarnicoes', 0);
+
+        foreach ($guarnicoes as &$g) {
+            $gId = (int) $g['id'];
+            if (isset($selecionadas[$gId])) {
+                $g['icone'] = 'bi-check-square-fill';
+                $g['titulo_link'] = 'Remover Guarnição';
+                $g['acao'] = 'Não';
+            } else {
+                $g['icone'] = 'bi-square';
+                $g['titulo_link'] = 'Adicionar Guarnição';
+                $g['acao'] = 'Sim';
+            }
+        }
+        unset($g);
+
+        $this->view->render('produtos/partials/listar-guarnicoes', [
+            'guarnicoes' => $guarnicoes,
+            'limiteGuarnicoes' => $limiteGuarnicoes,
+        ]);
+    }
+
+    public function alternarGuarnicaoAjax(): void
+    {
+        $sessao = (new Carrinho())->obterOuCriarSessao();
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        $mensagem = (new ItemTemporario())->alternarGuarnicao($sessao, $id, $acao);
+        $this->text($mensagem);
+    }
+
     public function observacoes(): void
     {
         $situacao = (new Funcionamento())->situacao();
@@ -237,7 +282,8 @@ final class ProdutoController extends Controller
         $totalAdicionais = (new ItemTemporario())->somarAdicionaisSelecionados($sessao, $produtoId, 0);
         $valorItem = $valorBase + $totalAdicionais;
         $temAdicionaisOuIngredientes = count((new Adicional())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0;
+            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0
+            || count((new Guarnicao())->listarAtivasPorProduto($produtoId)) > 0;
 
         $clienteSessao = $carrinhoModel->buscarClienteDaSessao($sessao);
         $dadosSessaoCarrinho = $carrinhoModel->buscarDadosMesaENomeDaSessao($sessao);

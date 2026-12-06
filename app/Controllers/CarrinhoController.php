@@ -10,6 +10,7 @@ use App\Models\Bairro;
 use App\Models\Carrinho;
 use App\Models\Cliente;
 use App\Models\ConfiguracaoSistema;
+use App\Models\Cupom;
 use App\Models\ItemTemporario;
 use App\Models\Mesa;
 use App\Models\Produto;
@@ -327,6 +328,26 @@ final class CarrinhoController extends Controller
         );
     }
 
+    public function aplicarCupomAjax(): void
+    {
+        $totalFinal = (float) str_replace(',', '.', trim($this->request->postString('total_final', '0')));
+        $codigo = trim($this->request->postString('codigo_cupom'));
+
+        if ($codigo === '') {
+            $this->text('0');
+            return;
+        }
+
+        $valorCupom = (new Cupom())->consumirPorCodigo($codigo);
+        if ($valorCupom === null) {
+            $this->text('0');
+            return;
+        }
+
+        $valorTotal = max(0.0, round($totalFinal - $valorCupom, 2));
+        $this->text(Variacao::formatarValor($valorTotal) . '**' . $valorCupom);
+    }
+
     public function inserirPedidoAjax(): void
     {
         $carrinhoModel = new Carrinho();
@@ -349,6 +370,7 @@ final class CarrinhoController extends Controller
         $nomeClientePost = trim($this->request->postString('nome_cliente'));
         $telClientePost = trim($this->request->postString('tel_cliente'));
         $mesaPost = trim($this->request->postString('mesa'));
+        $cupomValor = max(0.0, (float) str_replace(',', '.', trim($this->request->postString('cupom', '0'))));
 
         $taxaEntrega = $entrega === 'Delivery'
             ? (new Bairro())->obterValorPorNome($bairro)
@@ -374,7 +396,7 @@ final class CarrinhoController extends Controller
             (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
         }
 
-        $totalComFrete = round($totalCarrinho + $taxaEntrega, 2);
+        $totalComFrete = max(0.0, round($totalCarrinho + $taxaEntrega - $cupomValor, 2));
         $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
         $troco = max(0.0, round($totalPago - $totalComFrete, 2));
 
@@ -389,6 +411,7 @@ final class CarrinhoController extends Controller
             'entrega' => $entrega,
             'mesa' => $mesaPedido,
             'nome_cliente' => $nomeClientePedido,
+            'cupom' => $cupomValor,
         ]);
 
         $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);

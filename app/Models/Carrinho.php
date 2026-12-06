@@ -109,6 +109,7 @@ final class Carrinho
             $row['total_item_formatado'] = Variacao::formatarValor($totalItem);
             $row['valor_unit_formatado'] = Variacao::formatarValor($valorUnit);
             $row['ingredientes_removidos'] = $ingredientes;
+            $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
             $row['adicionais'] = $adicionais;
             $row['tem_adicionais'] = $temAdicionais;
         }
@@ -519,6 +520,7 @@ final class Carrinho
             $row['sigla_variacao'] = $siglaRaw !== '' ? "({$siglaRaw})" : '';
             $row['adicionais'] = $tempModel->listarAdicionaisDoCarrinho($id);
             $row['ingredientes_removidos'] = $tempModel->listarIngredientesDoCarrinho($id);
+            $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
             $row['sub_itens'] = [];
 
             if ($produtoId <= 0 && $itemGrupo > 0) {
@@ -597,6 +599,7 @@ final class Carrinho
                 'obs' => trim((string) ($sub['obs'] ?? '')),
                 'adicionais' => $tempModel->listarAdicionaisDoCarrinho($subId),
                 'ingredientes_removidos' => $tempModel->listarIngredientesDoCarrinho($subId),
+                'guarnicoes' => $tempModel->listarGuarnicoesDoCarrinho($subId),
             ];
         }
 

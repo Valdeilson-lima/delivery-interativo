@@ -51,7 +51,9 @@ final class ConfiguracaoSistema
                     dias_apagar,
                     impressao_automatica,
                     fonte_comprovante,
-                    banner_rotativo
+                    banner_rotativo,
+                    token,
+                    instancia
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -78,7 +80,9 @@ final class ConfiguracaoSistema
                     :dias_apagar,
                     :impressao_automatica,
                     :fonte_comprovante,
-                    :banner_rotativo
+                    :banner_rotativo,
+                    :token,
+                    :instancia
                 )'
             );
 
@@ -109,6 +113,8 @@ final class ConfiguracaoSistema
                 ':impressao_automatica' => 'Não',
                 ':fonte_comprovante' => 11,
                 ':banner_rotativo' => 'Sim',
+                ':token' => '',
+                ':instancia' => '',
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -158,7 +164,9 @@ final class ConfiguracaoSistema
                 dias_apagar = :dias_apagar,
                 impressao_automatica = :impressao_automatica,
                 fonte_comprovante = :fonte_comprovante,
-                banner_rotativo = :banner_rotativo
+                banner_rotativo = :banner_rotativo,
+                token = :token,
+                instancia = :instancia
             WHERE id = :id'
         );
 
@@ -198,6 +206,8 @@ final class ConfiguracaoSistema
             ':impressao_automatica' => $impressaoAuto,
             ':fonte_comprovante' => $fonteComprovante,
             ':banner_rotativo' => $bannerRotativo,
+            ':token' => trim((string) ($dados['token'] ?? $atual['token'])),
+            ':instancia' => trim((string) ($dados['instancia'] ?? $atual['instancia'])),
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -240,6 +250,8 @@ final class ConfiguracaoSistema
             'impressao_automatica' => (string) ($row['impressao_automatica'] ?? 'Não'),
             'fonte_comprovante' => max(8, (int) ($row['fonte_comprovante'] ?? 11)),
             'banner_rotativo' => (string) ($row['banner_rotativo'] ?? 'Sim'),
+            'token' => (string) ($row['token'] ?? ''),
+            'instancia' => (string) ($row['instancia'] ?? ''),
         ];
     }
 }

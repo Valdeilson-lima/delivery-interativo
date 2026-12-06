@@ -53,6 +53,12 @@ final class Produto
         $stmtIng->execute($ids);
         $comIngredientes = array_flip(array_map('intval', $stmtIng->fetchAll(\PDO::FETCH_COLUMN)));
 
+        $stmtGuar = $pdo->prepare(
+            "SELECT DISTINCT produto FROM guarnicoes WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtGuar->execute($ids);
+        $comGuarnicoes = array_flip(array_map('intval', $stmtGuar->fetchAll(\PDO::FETCH_COLUMN)));
+
         foreach ($produtos as &$p) {
             $prodId = (int) $p['id'];
             $temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
@@ -72,6 +78,7 @@ final class Produto
             $p['tem_variacoes'] = !empty($vars);
             $p['tem_adicionais'] = isset($comAdicionais[$prodId]);
             $p['tem_ingredientes'] = isset($comIngredientes[$prodId]);
+            $p['tem_guarnicoes'] = isset($comGuarnicoes[$prodId]);
             if (!empty($vars)) {
                 $partes = [];
                 foreach ($vars as $var) {
@@ -279,15 +286,16 @@ final class Produto
         $url = isset($dados['url']) && trim($dados['url']) !== ''
             ? trim($dados['url'])
             : Slug::gerar($dados['nome']);
+        $guarnicoes = max(0, (int) ($dados['guarnicoes'] ?? 0));
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
                 'INSERT INTO produtos (
                     nome, categoria, valor_compra, valor_venda, descricao,
-                    foto, estoque, nivel_estoque, tem_estoque, ativo, url
+                    foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes
                 ) VALUES (
                     :nome, :categoria, :valor_compra, :valor_venda, :descricao,
-                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url
+                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes
                 )'
             );
             $stmt->execute([
@@ -301,6 +309,7 @@ final class Produto
                 ':tem_estoque' => $dados['tem_estoque'],
                 ':ativo' => 'Sim',
                 ':url' => $url,
+                ':guarnicoes' => $guarnicoes,
             ]);
             return;
         }
@@ -315,7 +324,8 @@ final class Produto
                 foto = :foto,
                 nivel_estoque = :nivel_estoque,
                 tem_estoque = :tem_estoque,
-                url = :url
+                url = :url,
+                guarnicoes = :guarnicoes
              WHERE id = :id'
         );
         $stmt->execute([
@@ -328,6 +338,7 @@ final class Produto
             ':nivel_estoque' => $dados['nivel_estoque'],
             ':tem_estoque' => $dados['tem_estoque'],
             ':url' => $url,
+            ':guarnicoes' => $guarnicoes,
             ':id' => $id,
         ]);
     }

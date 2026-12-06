@@ -29,6 +29,7 @@ final class UsuarioPermissao
         'acessos',
         'banner_rotativo',
         'mesas',
+        'cupons',
         'produtos',
         'categorias',
         'estoque',
@@ -196,7 +197,7 @@ final class UsuarioPermissao
             'classes' => $classes,
             'menus' => [
                 'menu_pessoas' => $oculto(['usuarios', 'funcionarios', 'clientes', 'fornecedores']),
-                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos', 'banner_rotativo', 'mesas']),
+                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos', 'banner_rotativo', 'mesas', 'cupons']),
                 'menu_produtos' => $oculto(['produtos', 'categorias', 'estoque', 'saidas', 'entradas']),
                 'menu_financeiro' => $oculto(['compras', 'vendas', 'pagar', 'receber']),
                 'menu_relatorio' => $oculto(['rel_produtos', 'rel_lucro', 'rel_contas', 'rel_vendas']),

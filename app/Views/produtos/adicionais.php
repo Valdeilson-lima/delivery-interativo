@@ -32,6 +32,10 @@ $querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 
 	</div>
 
+	<div id="listar-guarnicoes">
+
+	</div>
+
 
 	<div class="d-grid gap-2 mt-4">
 		<a href="<?= $e($url('observacoes-' . $urlCompletaLink . $querySabor)) ?>" class="btn btn-primary">Avançar</a>
@@ -46,10 +50,13 @@ $querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 	var urlAlternarAdicional = <?= $json($url('loja/adicionais/alternar')) ?>;
 	var urlListarIng = <?= $json($url('loja/ingredientes/listar')) ?>;
 	var urlAlternarIng = <?= $json($url('loja/ingredientes/alternar')) ?>;
+	var urlListarGuarnicoes = <?= $json($url('loja/guarnicoes/listar')) ?>;
+	var urlAlternarGuarnicao = <?= $json($url('loja/guarnicoes/alternar')) ?>;
 
 	$(document).ready(function() {
 		listarAdicionais();
 		listarIng();
+		listarGuarnicoes();
 	});
 
 	function adicionar(id, acao) {
@@ -104,6 +111,35 @@ $querySabor = $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 				$("#listar-ing").html(result);
 			}
 		});
+	}
+
+	function listarGuarnicoes() {
+		$.ajax({
+			url: urlListarGuarnicoes,
+			method: 'POST',
+			data: { id: produtoId },
+			dataType: "html",
+			success: function(result) {
+				$("#listar-guarnicoes").html(result);
+			}
+		});
+	}
+
+	function adicionarGuar(id, acao) {
+		$.ajax({
+			url: urlAlternarGuarnicao,
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function(mensagem) {
+				if (mensagem.trim() == "Alterado com Sucesso") {
+					listarGuarnicoes();
+				} else {
+					alert(mensagem.trim());
+				}
+			}
+		});
+		return false;
 	}
 </script>
 

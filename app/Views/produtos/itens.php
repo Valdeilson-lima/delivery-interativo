@@ -66,7 +66,7 @@
 			$descricaoProd = (string) ($produto['descricao'] ?? '');
 			$esgotado = ((string) ($produto['mostrar'] ?? '')) === 'ocultar';
 			$temVariacoes = !isset($produto['tem_variacoes']) || !empty($produto['tem_variacoes']);
-			$temAdcOuIng = !empty($produto['tem_adicionais']) || !empty($produto['tem_ingredientes']);
+			$temAdcOuIng = !empty($produto['tem_adicionais']) || !empty($produto['tem_ingredientes']) || !empty($produto['tem_guarnicoes']);
 			$querySabor = $modoDois && $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 			if ($esgotado) {
 				$hrefProduto = '#';

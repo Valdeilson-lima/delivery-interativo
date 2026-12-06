@@ -7,6 +7,7 @@ namespace App\Controllers\Painel;
 use App\Core\Slug;
 use App\Models\Adicional;
 use App\Models\EstoqueMovimentacao;
+use App\Models\Guarnicao;
 use App\Models\Ingrediente;
 use App\Models\Produto;
 use App\Models\Variacao;
@@ -50,6 +51,7 @@ final class ProdutoController extends BasePainelController
         $descricao = trim($this->request->postString('descricao'));
         $nivelEstoque = (int) $this->request->postString('nivel_estoque', '0');
         $temEstoque = trim($this->request->postString('tem_estoque', 'Não'));
+        $guarnicoes = (int) $this->request->postString('guarnicoes', '0');
 
         if ($categoria <= 0) {
             $this->text('Cadastre uma Categoria de Produtos para o Produto');
@@ -88,6 +90,7 @@ final class ProdutoController extends BasePainelController
             'foto' => $upload['arquivo'],
             'nivel_estoque' => $nivelEstoque,
             'tem_estoque' => $temEstoque === 'Sim' ? 'Sim' : 'Não',
+            'guarnicoes' => $guarnicoes,
             'url' => Slug::gerar($nome),
         ]);
 
@@ -382,6 +385,76 @@ final class ProdutoController extends BasePainelController
 
         if ($id > 0) {
             (new Adicional())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    // ==================== GUARNIÇÕES (Módulo 10) ====================
+
+    public function listarGuarnicoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $guarnicoes = (new Guarnicao())->listarAdminPorProduto($produtoId);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-guarnicoes', [
+            'guarnicoes' => $guarnicoes,
+        ]);
+    }
+
+    public function inserirGuarnicoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $nome = trim($this->request->postString('nome'));
+
+        if ($nome === '') {
+            $this->text('Digite o Nome da Guarnição!');
+            return;
+        }
+
+        $model = new Guarnicao();
+        if ($model->nomeEmUso($produtoId, $nome)) {
+            $this->text('Guarnição já Cadastrada, escolha outra!!');
+            return;
+        }
+
+        $model->inserir($produtoId, $nome);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirGuarnicoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Guarnicao())->excluir($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusGuarnicoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Guarnicao())->alterarStatus($id, $acao);
         }
 
         $this->text('Alterado com Sucesso');

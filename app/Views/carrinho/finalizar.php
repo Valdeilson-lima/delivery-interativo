@@ -250,6 +250,15 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 					<span class="bar"></span>
 					<label class="label">Observações do Pedido</label>
 				</div>
+
+				<div class="row mt-3 mx-3 mb-3" id="area-cupom">
+					<div class="col-8">
+						<input type="text" class="form-control form-control-sm" id="cupom" name="cupom" placeholder="Código do Cupom">
+					</div>
+					<div class="col-4">
+						<button type="button" onclick="aplicarCupom()" class="btn btn-sm btn-outline-primary w-100">Aplicar</button>
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -259,6 +268,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 <input type="hidden" id="entrega">
 <input type="hidden" id="pagamento">
 <input type="hidden" id="taxa-entrega-input" value="0">
+<input type="hidden" id="cupom-valor-input" value="0">
 
 <div class="total-finalizar">
 	<div class="total-pedido">
@@ -410,6 +420,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		var nomeClienteForm = ($('#nome').val() || '').trim();
 		var telClienteForm = ($('#telefone').val() || '').trim();
 		var mesaForm = ($('#mesa').val() || '').trim();
+		var cupomValor = parseFloat($('#cupom-valor-input').val() || '0') || 0;
 		var taxaEntrega = parseValorBr($('#taxa-entrega-input').val());
 
 		var dataAtual = new Date();
@@ -451,7 +462,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			return false;
 		}
 
-		var totalCompraFinal = parseFloat(totalCompraBase) + (entrega === "Delivery" ? taxaEntrega : 0);
+		var totalCompraFinal = Math.max(0, parseFloat(totalCompraBase) + (entrega === "Delivery" ? taxaEntrega : 0) - cupomValor);
 		var totalCompraFinalF = totalCompraFinal.toFixed(2);
 
 		if (pagamento === "Dinheiro" && parseFloat(troco) < totalCompraFinal) {
@@ -473,7 +484,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				obs: obs,
 				nome_cliente: nomeClienteForm,
 				tel_cliente: telClienteForm,
-				mesa: mesaForm
+				mesa: mesaForm,
+				cupom: cupomValor
 			},
 			dataType: "text",
 			success: function(result) {
@@ -543,6 +555,35 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				if (partes[2]) { $('#numero').val(partes[2]); }
 				if (partes[3]) { $('#bairro').val(partes[3]).change(); }
 				if (partes[4]) { $('#complemento').val(partes[4]); }
+			}
+		});
+	}
+
+	function aplicarCupom() {
+		var codigo = ($('#cupom').val() || '').trim();
+		if (codigo === '') {
+			alert('Digite o código do cupom!');
+			return;
+		}
+		var entregaAtual = $('#entrega').val();
+		var taxaAtual = entregaAtual === 'Delivery' ? parseValorBr($('#taxa-entrega-input').val()) : 0;
+		var totalAtual = parseFloat(totalCompraBase) + taxaAtual;
+
+		$.ajax({
+			url: <?= $json($url('loja/cupom/aplicar')) ?>,
+			method: 'POST',
+			data: { codigo_cupom: codigo, total_final: totalAtual },
+			dataType: 'text',
+			success: function(result) {
+				if (result.trim() === '0') {
+					alert('Cupom inválido ou já utilizado!');
+				} else {
+					var partes = result.trim().split('**');
+					$('#total-carrinho-finalizar').text(partes[0]);
+					$('#cupom-valor-input').val(partes[1] || '0');
+					$('#cupom').prop('disabled', true);
+					alert('Cupom aplicado com sucesso!');
+				}
 			}
 		});
 	}

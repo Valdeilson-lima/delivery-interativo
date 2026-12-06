@@ -172,6 +172,22 @@ final class PedidoController extends BasePainelController
         $this->text('Alterado com Sucesso');
     }
 
+    public function definirEntregador(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $entregador = (int) $this->request->postString('entregador', '0');
+
+        if ($id > 0) {
+            (new Venda())->definirEntregador($id, $entregador);
+        }
+
+        $this->text('Salvo com Sucesso');
+    }
+
     public function excluir(): void
     {
         if ($this->exigirAutenticacao() === null) {

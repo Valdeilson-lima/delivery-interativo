@@ -2,6 +2,8 @@
 $valor = (float) ($pedido['valor'] ?? 0);
 $totalPago = (float) ($pedido['total_pago'] ?? 0);
 $troco = (float) ($pedido['troco'] ?? 0);
+$cupomValor = (float) ($pedido['cupom'] ?? 0);
+$cupomFormatado = number_format($cupomValor, 2, ',', '.');
 $pago = (string) ($pedido['pago'] ?? 'Não');
 $obs = trim((string) ($pedido['obs'] ?? ''));
 $tipoPgto = (string) ($pedido['tipo_pgto'] ?? '');
@@ -23,6 +25,7 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 		$obsItem = trim((string) ($item['obs'] ?? ''));
 		$adicionais = $item['adicionais'] ?? [];
 		$ingredientesRemovidos = $item['ingredientes_removidos'] ?? [];
+		$guarnicoesItem = $item['guarnicoes'] ?? [];
 		$subItens = $item['sub_itens'] ?? [];
 		?>
 		<div class="row itens" style="margin-bottom:4px;">
@@ -65,6 +68,12 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 				</div>
 			<?php endif; ?>
 
+			<?php if (!empty($guarnicoesItem)): ?>
+				<div align="left" class="col-md-12" style="margin-left: 15px">
+					<small><b>(<?= count($guarnicoesItem) ?>) <?= count($guarnicoesItem) > 1 ? 'Guarnições' : 'Guarnição' ?> : </b><?= $e(implode(', ', array_map(static fn (array $g): string => (string) ($g['nome'] ?? ''), $guarnicoesItem))) ?></small>
+				</div>
+			<?php endif; ?>
+
 			<?php if ($obsItem !== ''): ?>
 				<div align="left" class="col-md-12" style="margin-left: 15px">
 					<small><b>Observação : </b><?= $e($obsItem) ?></small>
@@ -83,6 +92,13 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 		<div class="row">
 			<div class="col-md-6">Frete</div>
 			<div class="col-md-6" align="right">R$ <?= $e($taxaEntregaFormatada) ?></div>
+		</div>
+	<?php endif; ?>
+
+	<?php if ($cupomValor > 0): ?>
+		<div class="row">
+			<div class="col-md-6">Desconto Cupom</div>
+			<div class="col-md-6" align="right">- R$ <?= $e($cupomFormatado) ?></div>
 		</div>
 	<?php endif; ?>
 

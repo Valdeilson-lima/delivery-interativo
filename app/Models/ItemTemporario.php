@@ -93,6 +93,60 @@ final class ItemTemporario
         ]);
     }
 
+    public function alternarGuarnicao(string $sessao, int $guarnicaoId, string $acao): string
+    {
+        if ($sessao === '' || $guarnicaoId <= 0) {
+            return 'Alterado com Sucesso';
+        }
+
+        $pdo = Database::connection();
+
+        if ($acao !== 'Não') {
+            $guarnicao = (new Guarnicao())->buscarPorId($guarnicaoId);
+            if ($guarnicao === null) {
+                return 'Guarnição não encontrada!';
+            }
+
+            $produtoId = (int) ($guarnicao['produto'] ?? 0);
+            $produto = (new Produto())->buscarPorId($produtoId);
+            $limite = max(0, (int) ($produto['guarnicoes'] ?? 0));
+
+            $cntStmt = $pdo->prepare(
+                "SELECT COUNT(*) FROM temp WHERE sessao = :sessao AND tabela = 'guarnicoes' AND carrinho = 0"
+            );
+            $cntStmt->execute([':sessao' => $sessao]);
+            $totalAtual = (int) $cntStmt->fetchColumn();
+
+            if ($limite > 0 && $totalAtual >= $limite) {
+                return "Você não pode escolher mais de {$limite} Guarnições!";
+            }
+
+            $check = $pdo->prepare(
+                "SELECT id FROM temp
+                 WHERE sessao = :sessao AND tabela = 'guarnicoes' AND id_item = :id_item AND carrinho = 0
+                 LIMIT 1"
+            );
+            $check->execute([':sessao' => $sessao, ':id_item' => $guarnicaoId]);
+            if ($check->fetch() === false) {
+                $ins = $pdo->prepare(
+                    "INSERT INTO temp (sessao, tabela, id_item, carrinho, data)
+                     VALUES (:sessao, 'guarnicoes', :id_item, 0, CURRENT_DATE)"
+                );
+                $ins->execute([':sessao' => $sessao, ':id_item' => $guarnicaoId]);
+            }
+
+            return 'Alterado com Sucesso';
+        }
+
+        $del = $pdo->prepare(
+            "DELETE FROM temp
+             WHERE id_item = :id_item AND sessao = :sessao AND tabela = 'guarnicoes' AND carrinho = 0"
+        );
+        $del->execute([':id_item' => $guarnicaoId, ':sessao' => $sessao]);
+
+        return 'Alterado com Sucesso';
+    }
+
     /**
      * Retorna um mapa [id_item => true] dos itens registrados na tabela temp para a sessão.
      *
@@ -181,6 +235,19 @@ final class ItemTemporario
             ':produto' => $produtoId,
         ]);
 
+        $updateGuar = $pdo->prepare(
+            "UPDATE temp SET carrinho = :carrinho
+             WHERE sessao = :sessao
+               AND carrinho = 0
+               AND tabela = 'guarnicoes'
+               AND id_item IN (SELECT id FROM guarnicoes WHERE produto = :produto)"
+        );
+        $updateGuar->execute([
+            ':carrinho' => $carrinhoId,
+            ':sessao' => $sessao,
+            ':produto' => $produtoId,
+        ]);
+
         // Limpa eventuais seleções pendentes órfãs de outros produtos abandonados
         $cleanup = $pdo->prepare('DELETE FROM temp WHERE sessao = :sessao AND carrinho = 0');
         $cleanup->execute([':sessao' => $sessao]);
@@ -260,6 +327,32 @@ final class ItemTemporario
              INNER JOIN ingredientes i ON i.id = t.id_item
              WHERE t.carrinho = :carrinho
                AND t.tabela = 'ingredientes'
+             ORDER BY t.id ASC"
+        );
+        $stmt->execute([':carrinho' => $carrinhoId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarGuarnicoesDoCarrinho(int $carrinhoId): array
+    {
+        if ($carrinhoId <= 0) {
+            return [];
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                t.id AS id_temp,
+                t.id_item,
+                COALESCE(g.nome, '') AS nome
+             FROM temp t
+             INNER JOIN guarnicoes g ON g.id = t.id_item
+             WHERE t.carrinho = :carrinho
+               AND t.tabela = 'guarnicoes'
              ORDER BY t.id ASC"
         );
         $stmt->execute([':carrinho' => $carrinhoId]);

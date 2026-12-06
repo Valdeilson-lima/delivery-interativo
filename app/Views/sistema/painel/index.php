@@ -25,6 +25,8 @@ $diasApagar = (int) ($configSistema['dias_apagar'] ?? 30);
 $impressaoAutomatica = (string) ($configSistema['impressao_automatica'] ?? 'Não');
 $fonteComprovante = (int) ($configSistema['fonte_comprovante'] ?? 11);
 $bannerRotativo = (string) ($configSistema['banner_rotativo'] ?? 'Sim');
+$tokenWhatsapp = (string) ($configSistema['token'] ?? '');
+$instanciaWhatsapp = (string) ($configSistema['instancia'] ?? '');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -227,6 +229,7 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('acessos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=acessos')) ?>"><i class="fa fa-angle-right"></i> Acessos</a></li>
 									<li class="<?= $e($pCls('banner_rotativo')) ?>"><a href="<?= $e($url('sistema/painel?pagina=banner_rotativo')) ?>"><i class="fa fa-angle-right"></i> Banner Rotativo</a></li>
 									<li class="<?= $e($pCls('mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=mesas')) ?>"><i class="fa fa-angle-right"></i> Mesas</a></li>
+									<li class="<?= $e($pCls('cupons')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cupons')) ?>"><i class="fa fa-angle-right"></i> Cupons de Desconto</a></li>
 								</ul>
 							</li>
 
@@ -655,6 +658,17 @@ if ($totalPedidosIniciados > 1) {
 									<option value="Sim" <?= $bannerRotativo === 'Sim' ? 'selected' : '' ?>>Sim</option>
 									<option value="Não" <?= $bannerRotativo === 'Não' ? 'selected' : '' ?>>Não</option>
 								</select>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-6">
+								<label>Token API WhatsApp</label>
+								<input type="text" name="token" id="token" class="form-control" value="<?= $e($tokenWhatsapp) ?>" placeholder="Token da API (opcional)">
+						</div>
+						<div class="col-md-6">
+								<label>Instância API WhatsApp</label>
+								<input type="text" name="instancia" id="instancia" class="form-control" value="<?= $e($instanciaWhatsapp) ?>" placeholder="Instância da API (opcional)">
 						</div>
 					</div>
 
