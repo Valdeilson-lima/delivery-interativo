@@ -27,10 +27,19 @@ abstract class Controller
     {
         $carrinhoModel = new Carrinho();
         $configModel = new ConfiguracaoSistema();
+        $configSistema = $configModel->obter();
+
+        $ativoSistema = (string) ($configSistema['ativo'] ?? 'Sim');
+        if ($ativoSistema !== 'Sim' && $ativoSistema !== '') {
+            $imgUrl = htmlspecialchars($this->request->asset('img/bloqueio.png'), ENT_QUOTES, 'UTF-8');
+            echo '<style type="text/css">@media only screen and (max-width: 700px) { .imgsistema_mobile { width: 300px; } }</style>';
+            echo '<div style="text-align: center; margin-top: 100px"><img src="' . $imgUrl . '" class="imgsistema_mobile"></div>';
+            return;
+        }
 
         $dadosGlobais = [
             'app' => Config::all(),
-            'configSistema' => $configModel->obter(),
+            'configSistema' => $configSistema,
             'carrinhoResumo' => $carrinhoModel->resumoPopup(),
         ];
 

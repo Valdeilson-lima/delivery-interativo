@@ -79,6 +79,34 @@ final class ContaPagar
     }
 
     /**
+     * Busca conta a pagar com o nome do destinatário (funcionário ou fornecedor) para recibo.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function buscarParaRecibo(int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                p.*,
+                COALESCE(NULLIF(u.nome, ''), NULLIF(f.nome, ''), '') AS nome_pessoa
+             FROM pagar p
+             LEFT JOIN fornecedores f ON f.id = p.pessoa
+             LEFT JOIN usuarios u ON u.id = p.funcionario
+             WHERE p.id = :id
+             LIMIT 1"
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
      * Insere ou atualiza uma conta a pagar (tipo 'Conta').
      *
      * @param array{

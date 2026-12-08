@@ -20,6 +20,12 @@ $dadosMesesVendas = array_map(static fn(mixed $valor): float => (float) $valor, 
 
 <div class="main-page">
 
+	<?php if (($configSistema['ativo'] ?? 'Sim') === ''): ?>
+	<div style="background: #ffc341; color:#3e3e3e; padding:10px; font-size:14px; margin-bottom:10px">
+		<div><i class="fa fa-info-circle"></i> <b>Aviso: </b> Prezado Cliente, não identificamos o pagamento de sua última mensalidade, entre em contato conosco o mais rápido possivel para regularizar o pagamento, caso contrário seu acesso ao sistema será desativado.</div>
+	</div>
+	<?php endif; ?>
+
 	<div class="col_3">
 
 		<a href="<?= $e($url('sistema/painel?pagina=clientes')) ?>">

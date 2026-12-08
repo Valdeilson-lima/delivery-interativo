@@ -418,6 +418,21 @@ final class Venda
         return is_array($row) ? $row : null;
     }
 
+    public function proximoNumeroPedidoHoje(): int
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->query('SELECT COALESCE(MAX(pedido), 0) FROM vendas WHERE data = CURRENT_DATE');
+
+        return ((int) $stmt->fetchColumn()) + 1;
+    }
+
+    public function marcarImpresso(int $id): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare("UPDATE vendas SET impressao = 'Sim' WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+    }
+
     /**
      * @param array{
      *     cliente: int,
@@ -430,12 +445,21 @@ final class Venda
      *     entrega: string,
      *     mesa?: string,
      *     nome_cliente?: string,
-     *     cupom?: float
+     *     cupom?: float,
+     *     pago?: string,
+     *     ref_api?: string,
+     *     pedido?: int
      * } $dados
      */
     public function criarPedido(array $dados): int
     {
         $pdo = Database::connection();
+        $numeroPedido = isset($dados['pedido']) && (int) $dados['pedido'] > 0
+            ? (int) $dados['pedido']
+            : $this->proximoNumeroPedidoHoje();
+        $pago = (($dados['pago'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
+        $refApi = mb_substr(trim((string) ($dados['ref_api'] ?? '')), 0, 50);
+
         $stmt = $pdo->prepare(
             "INSERT INTO vendas (
                 cliente,
@@ -455,7 +479,9 @@ final class Venda
                 nome_cliente,
                 cupom,
                 entregador,
-                pago_entregador
+                pago_entregador,
+                pedido,
+                ref_api
              ) VALUES (
                 :cliente,
                 :valor,
@@ -464,7 +490,7 @@ final class Venda
                 CURRENT_DATE,
                 CURRENT_TIME(0),
                 'Iniciado',
-                'Não',
+                :pago,
                 :obs,
                 :taxa_entrega,
                 :tipo_pgto,
@@ -474,7 +500,9 @@ final class Venda
                 :nome_cliente,
                 :cupom,
                 0,
-                'Não'
+                'Não',
+                :pedido,
+                :ref_api
              )
              RETURNING id"
         );
@@ -483,6 +511,7 @@ final class Venda
             ':valor' => round($dados['valor'], 2),
             ':total_pago' => round($dados['total_pago'], 2),
             ':troco' => round($dados['troco'], 2),
+            ':pago' => $pago,
             ':obs' => mb_substr(trim($dados['obs']), 0, 255),
             ':taxa_entrega' => round($dados['taxa_entrega'], 2),
             ':tipo_pgto' => trim($dados['tipo_pgto']),
@@ -490,6 +519,8 @@ final class Venda
             ':mesa' => mb_substr(trim((string) ($dados['mesa'] ?? '')), 0, 15),
             ':nome_cliente' => mb_substr(trim((string) ($dados['nome_cliente'] ?? '')), 0, 50),
             ':cupom' => round((float) ($dados['cupom'] ?? 0), 2),
+            ':pedido' => $numeroPedido,
+            ':ref_api' => $refApi !== '' ? $refApi : null,
         ]);
 
         return (int) $stmt->fetchColumn();

@@ -267,7 +267,8 @@ final class RelatorioController extends BasePainelController
         $totalPago = (float) ($pedido['total_pago'] ?? 0);
         $troco = (float) ($pedido['troco'] ?? 0);
         $taxaEntrega = (float) ($pedido['taxa_entrega'] ?? 0);
-        $valorDosItens = max(0.0, $valor - $taxaEntrega);
+        $cupom = (float) ($pedido['cupom'] ?? 0);
+        $valorDosItens = max(0.0, $valor - $taxaEntrega + $cupom);
 
         $tipoPgto = (string) ($pedido['tipo_pgto'] ?? '');
         if ($tipoPgto === 'Cartão de Crédito') {
@@ -295,12 +296,54 @@ final class RelatorioController extends BasePainelController
         ]);
     }
 
+    public function reciboConta(): void
+    {
+        if ($this->exigirAutenticacao(false) === null) {
+            return;
+        }
+
+        $id = (int) $this->parametroRelatorio('id', '0');
+        $conta = (new ContaPagar())->buscarParaRecibo($id);
+        if ($conta === null) {
+            http_response_code(404);
+            $this->text('Conta não encontrada.');
+            return;
+        }
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $dataPgtoRaw = trim((string) ($conta['data_pgto'] ?? ''));
+        $dataPgtoF = ($dataPgtoRaw !== '' && $dataPgtoRaw !== '0000-00-00')
+            ? $this->formatarDataBr($dataPgtoRaw)
+            : date('d/m/Y');
+
+        $this->renderizarRelatorio(
+            'sistema/painel/rel/recibo-conta',
+            [
+                'configSistema' => $config,
+                'conta' => $conta,
+                'valorFormatado' => $this->formatarMoeda((float) ($conta['valor'] ?? 0)),
+                'dataPgtoFormatada' => $dataPgtoF,
+                'numeroRecibo' => date('Y/m'),
+                'logoRelSrc' => $this->imagemRaizParaRelatorio((string) ($config['logo_rel'] ?? 'logo_rel.jpg')),
+            ],
+            $config,
+            'reciboConta.pdf',
+            [0, 0, 595.28, 320.89]
+        );
+    }
+
     /**
      * @param array<string, mixed> $dados
      * @param array<string, mixed> $config
+     * @param string|list<float|int> $paper
      */
-    private function renderizarRelatorio(string $template, array $dados, array $config, string $nomePdf): void
-    {
+    private function renderizarRelatorio(
+        string $template,
+        array $dados,
+        array $config,
+        string $nomePdf,
+        string|array $paper = 'A4'
+    ): void {
         $html = $this->view->capture($template, $dados);
 
         if (strtoupper((string) ($config['tipo_rel'] ?? 'PDF')) !== 'PDF') {
@@ -323,7 +366,11 @@ final class RelatorioController extends BasePainelController
             $options->set('isRemoteEnabled', false);
 
             $pdf = new Dompdf($options);
-            $pdf->setPaper('A4', 'portrait');
+            if (is_array($paper)) {
+                $pdf->setPaper($paper);
+            } else {
+                $pdf->setPaper($paper, 'portrait');
+            }
             $pdf->loadHtml($html);
             $pdf->render();
             $pdfBytes = $pdf->output();

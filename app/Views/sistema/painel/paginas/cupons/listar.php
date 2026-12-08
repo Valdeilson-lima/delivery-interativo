@@ -5,6 +5,9 @@
 	<tr>
 	<th>Código</th>
 	<th>Valor</th>
+	<th>Data</th>
+	<th>Quantidade</th>
+	<th>Valor Mínimo</th>
 	<th>Ações</th>
 	</tr>
 	</thead>
@@ -15,12 +18,20 @@
 		$codigo = (string) ($c['codigo'] ?? '');
 		$valor = (string) ($c['valor'] ?? '0.00');
 		$valorF = (string) ($c['valor_formatado'] ?? '0,00');
+		$data = (string) ($c['data'] ?? '');
+		$dataF = (string) ($c['data_formatada'] ?? '');
+		$quantidade = (int) ($c['quantidade'] ?? 0);
+		$valorMinimo = (string) ($c['valor_minimo'] ?? '0.00');
+		$valorMinimoF = (string) ($c['valor_minimo_formatado'] ?? '0,00');
 		?>
 		<tr>
 			<td><?= $e($codigo) ?></td>
 			<td>R$ <?= $e($valorF) ?></td>
+			<td><?= $e($dataF) ?></td>
+			<td><?= $quantidade ?></td>
+			<td>R$ <?= $e($valorMinimoF) ?></td>
 			<td>
-				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($codigo) ?>, <?= $js($valor) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($codigo) ?>, <?= $js($valor) ?>, <?= $js($data) ?>, <?= $js($quantidade) ?>, <?= $js($valorMinimo) ?>); return false;" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
 				<li class="dropdown head-dpdn2" style="display: inline-block;">
 					<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -52,10 +63,13 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, codigo, valor) {
+	function editar(id, codigo, valor, data, quantidade, valor_minimo) {
 		$('#id').val(id);
 		$('#codigo').val(codigo);
 		$('#valor').val(valor);
+		$('#data').val(data || '');
+		$('#quantidade').val(quantidade !== undefined ? quantidade : '1');
+		$('#valor_minimo').val(valor_minimo || '');
 
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
@@ -65,5 +79,8 @@
 		$('#id').val('');
 		$('#codigo').val('');
 		$('#valor').val('');
+		$('#data').val('');
+		$('#quantidade').val('1');
+		$('#valor_minimo').val('');
 	}
 </script>

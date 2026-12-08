@@ -7,6 +7,7 @@ $fonteComprovante = max(8, (int) ($fonteComprovante ?? $configSistema['fonte_com
 $imprimirAuto = !isset($imprimirAutomaticamente) || (bool) $imprimirAutomaticamente;
 
 $id = (int) ($pedido['id'] ?? 0);
+$numeroPedido = (int) ($pedido['pedido'] ?? 0) > 0 ? (int) $pedido['pedido'] : $id;
 $valor = (float) ($pedido['valor'] ?? 0);
 $totalPago = (float) ($pedido['total_pago'] ?? 0);
 $troco = (float) ($pedido['troco'] ?? 0);
@@ -92,7 +93,7 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 		<th colspan="3">
 			Cliente <?= $e($nomeCliente) ?> Tel: <?= $e($telefoneCliente) ?>
 			<br>
-			Venda: <b><?= $id ?></b> - Data: <?= $e($dataFormatada) ?> Hora: <?= $e($hora) ?>
+			Pedido: <b><?= $numeroPedido ?></b> - Data: <?= $e($dataFormatada) ?> Hora: <?= $e($hora) ?>
 		</th>
 	</tr>
 	<tr>

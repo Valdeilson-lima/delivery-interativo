@@ -23,6 +23,7 @@
 	<?php foreach ($pedidos as $p): ?>
 		<?php
 		$id = (int) $p['id'];
+		$numeroPedido = (int) ($p['numero_pedido'] ?? $p['pedido'] ?? $id);
 		$nomeCliente = (string) ($p['nome_cliente'] ?? 'Nenhum!');
 		$whatsappCliente = (string) ($p['whatsapp_cliente'] ?? '');
 		$valorF = (string) ($p['valor_formatado'] ?? '0,00');
@@ -46,12 +47,14 @@
 		$acaoLink = (string) ($p['acao_link'] ?? '');
 		$classeExcluir = (string) ($p['classe_excluir'] ?? '');
 		$visivel = (string) ($p['visivel_baixa'] ?? '');
+		$classePago = (string) ($p['classe_pago'] ?? '');
+		$textoPago = (string) ($p['texto_pago'] ?? '');
 		$classeInfo = (string) ($p['classe_info'] ?? 'text-secondary');
 		?>
 		<tr>
-			<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $id ?>)</b> / <?= $e($nomeCliente) ?> <span class="<?= $e($classeEntrega) ?>"><small>(<?= $e($entrega) ?>)</small></span></td>
+			<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $numeroPedido ?>)</b> / <?= $e($nomeCliente) ?> <span class="<?= $e($classeEntrega) ?>"><small>(<?= $e($entrega) ?>)</small></span></td>
 			<td class="esc">R$ <?= $e($valorF) ?></td>
-			<td class="esc">R$ <?= $e($totalPagoF) ?></td>
+			<td class="esc <?= $e($classePago) ?>">R$ <?= $e($totalPagoF) ?> <small><?= $e($textoPago) ?></small></td>
 			<td class="esc">R$ <?= $e($trocoF) ?></td>
 			<td class="esc"><?= $e($tipoPgto) ?></td>
 			<td class="esc">
@@ -106,13 +109,27 @@
 	var statusWhatsappPedidos = <?= $json((string) ($statusWhatsapp ?? 'Sim')) ?>;
 	var impressaoAutomaticaPedidos = <?= $json((string) ($impressaoAutomatica ?? 'Não')) ?>;
 	var urlComprovanteBase = <?= $json($url('sistema/painel/rel/comprovante')) ?>;
+	var idsImpressaoAuto = <?= $json((string) ($idsImpressao ?? '')) ?>;
 
 	$(document).ready(function () {
+		if (idsImpressaoAuto) {
+			var id_imp = idsImpressaoAuto.split("-");
+			for (var i = 0; i < id_imp.length - 1; i++) {
+				if (id_imp[i]) {
+					var a = document.createElement('a');
+					a.target = '_blank';
+					a.href = urlComprovanteBase + '?id=' + encodeURIComponent(id_imp[i]);
+					a.click();
+				}
+			}
+		}
+
 		$('#todos_pedidos').text(<?= $json((int) $totalPedidos) ?>);
 		$('#ini_pedidos').text(<?= $json((int) $totalIni) ?>);
 		$('#prep_pedidos').text(<?= $json((int) $totalPrep) ?>);
 		$('#ent_pedidos').text(<?= $json((int) $totalEnt) ?>);
 		$('#id_pedido').val(<?= $json((int) $idUltPedido) ?>);
+		$('#total-dos-pedidos').text(<?= $json((int) ($totalDosItensPedidos ?? $totalIni)) ?>);
 
 		if ($('#tabela').length) {
 			$('#tabela').DataTable({

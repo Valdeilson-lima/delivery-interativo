@@ -302,6 +302,21 @@ final class Usuario
         ]);
     }
 
+    /**
+     * Lista usuários com nível de entregador/motoboy para seleção na tela de pedidos.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarEntregadores(): array
+    {
+        $pdo = Database::connection();
+        return $pdo->query(
+            "SELECT id, nome FROM usuarios
+             WHERE nivel IN ('Entregador', 'Motoboy', 'Motoboys', 'Entregadores')
+             ORDER BY id ASC"
+        )->fetchAll();
+    }
+
     public function atualizarSenha(int $id, string $novaSenha): void
     {
         $this->atualizarHashSenha($id, self::gerarHashSenha($novaSenha));

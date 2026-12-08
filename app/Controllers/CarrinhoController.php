@@ -16,6 +16,8 @@ use App\Models\Mesa;
 use App\Models\Produto;
 use App\Models\Variacao;
 use App\Models\Venda;
+use App\Services\MercadoPagoPixService;
+use App\Services\WhatsAppService;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -328,6 +330,26 @@ final class CarrinhoController extends Controller
         );
     }
 
+    public function gerarPixAjax(): void
+    {
+        $valor = (float) str_replace(',', '.', trim($this->request->postString('valor', '0')));
+        $pixService = new MercadoPagoPixService();
+        $res = $pixService->gerarPix($valor);
+
+        if (!$res['ok']) {
+            $this->text((string) ($res['message'] ?? 'Configure o Token da Api Pix no arquivo ApiConfig'));
+            return;
+        }
+
+        $qrBase64 = htmlspecialchars((string) ($res['qr_code_base64'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $codigoPix = htmlspecialchars((string) ($res['qr_code'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $idRef = htmlspecialchars((string) ($res['id_ref'] ?? ''), ENT_QUOTES, 'UTF-8');
+
+        echo "<img style='display:block;' width='200px' id='base64image' src='data:image/jpeg;base64, {$qrBase64}'/>";
+        echo ' <a style="margin-left:15px" class="link-neutro" href="#" onClick="copiar()"><i class="bi bi-clipboard text-primary"></i> <span><small><small>Copiar Chave Pix <br><input type="text" id="chave_pix_copia" value="' . $codigoPix . '" style="background: transparent; border:none; width:1px" readonly></small></small></span> </a>';
+        echo '<input type="hidden" id="codigo_pix" value="' . $idRef . '">';
+    }
+
     public function aplicarCupomAjax(): void
     {
         $totalFinal = (float) str_replace(',', '.', trim($this->request->postString('total_final', '0')));
@@ -338,12 +360,28 @@ final class CarrinhoController extends Controller
             return;
         }
 
-        $valorCupom = (new Cupom())->consumirPorCodigo($codigo);
-        if ($valorCupom === null) {
+        $resultado = (new Cupom())->aplicarPorCodigo($codigo, $totalFinal);
+        $status = (string) ($resultado['status'] ?? 'invalido');
+
+        if ($status === 'invalido') {
             $this->text('0');
             return;
         }
+        if ($status === 'vencido') {
+            $this->text('1');
+            return;
+        }
+        if ($status === 'esgotado') {
+            $this->text('2');
+            return;
+        }
+        if ($status === 'valor_minimo') {
+            $minimo = (float) ($resultado['valor_minimo'] ?? 0);
+            $this->text('3**' . number_format($minimo, 2, ',', '.'));
+            return;
+        }
 
+        $valorCupom = (float) ($resultado['valor'] ?? 0);
         $valorTotal = max(0.0, round($totalFinal - $valorCupom, 2));
         $this->text(Variacao::formatarValor($valorTotal) . '**' . $valorCupom);
     }
@@ -355,7 +393,7 @@ final class CarrinhoController extends Controller
         $itens = $carrinhoModel->listarItens($sessao);
 
         if ($itens === []) {
-            $this->text('');
+            $this->text('0');
             return;
         }
 
@@ -371,6 +409,15 @@ final class CarrinhoController extends Controller
         $telClientePost = trim($this->request->postString('tel_cliente'));
         $mesaPost = trim($this->request->postString('mesa'));
         $cupomValor = max(0.0, (float) str_replace(',', '.', trim($this->request->postString('cupom', '0'))));
+        $codigoPix = trim($this->request->postString('codigo_pix'));
+
+        $pago = 'Não';
+        if ($codigoPix !== '') {
+            $statusApi = (new MercadoPagoPixService())->verificarStatus($codigoPix);
+            if ($statusApi === 'approved') {
+                $pago = 'Sim';
+            }
+        }
 
         $taxaEntrega = $entrega === 'Delivery'
             ? (new Bairro())->obterValorPorNome($bairro)
@@ -400,7 +447,9 @@ final class CarrinhoController extends Controller
         $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
         $troco = max(0.0, round($totalPago - $totalComFrete, 2));
 
-        $pedidoId = (new Venda())->criarPedido([
+        $vendaModel = new Venda();
+        $numeroPedido = $vendaModel->proximoNumeroPedidoHoje();
+        $pedidoId = $vendaModel->criarPedido([
             'cliente' => $clienteId,
             'valor' => $totalComFrete,
             'total_pago' => $totalPago,
@@ -412,6 +461,9 @@ final class CarrinhoController extends Controller
             'mesa' => $mesaPedido,
             'nome_cliente' => $nomeClientePedido,
             'cupom' => $cupomValor,
+            'pago' => $pago,
+            'ref_api' => $codigoPix,
+            'pedido' => $numeroPedido,
         ]);
 
         $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);
@@ -422,6 +474,45 @@ final class CarrinhoController extends Controller
         $horaPedido = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))
             ->modify("+{$previsaoMinutos} minutes")
             ->format('H:i');
+
+        if ((string) ($config['status_whatsapp'] ?? '') === 'Api' && $telClientePost !== '') {
+            $telWhats = WhatsAppService::formatarTelefoneWhats($telClientePost);
+            $totalComFreteF = Variacao::formatarValor($totalComFrete);
+            $mensagem = '*Pedido:* ' . $numeroPedido . '%0A';
+            $mensagem .= '*Cliente:* ' . $nomeClientePedido . '%0A';
+            $mensagem .= '*Telefone:* ' . $telClientePost . '%0A';
+            $mensagem .= '*Valor:* R$ ' . $totalComFreteF . '%0A';
+            $mensagem .= '*Pagamento:* ' . $pagamento . '%0A';
+            $mensagem .= '*Pago:* ' . $pago . '%0A';
+            $mensagem .= '*Previsão Entrega:* ' . $horaPedido . '%0A';
+            $mensagem .= '%0A________________________________%0A%0A';
+            $mensagem .= '*_Detalhes do Pedido_* %0A %0A';
+
+            $itensPedido = $carrinhoModel->listarItensPorPedido($pedidoId);
+            foreach ($itensPedido as $it) {
+                $sigla = trim((string) ($it['sigla_variacao'] ?? ''));
+                $siglaStr = $sigla !== '' ? "({$sigla})" : '';
+                $mensagem .= '%0A✅' . (int) ($it['quantidade'] ?? 1) . ' - ' . (string) ($it['nome_produto'] ?? '') . ' ' . $siglaStr . '%0A';
+                if (!empty($it['obs'])) {
+                    $mensagem .= ' ```Observações: ' . (string) $it['obs'] . '```%0A';
+                }
+            }
+
+            if ($obs !== '') {
+                $mensagem .= '%0A*Observações do Pedido*%0A_' . $obs . '_%0A%0A';
+            }
+            if ($entrega === 'Delivery') {
+                $mensagem .= '%0A*Endereço do Cliente*%0A_' . trim("{$rua} {$numero} {$complemento} {$bairro}") . '_';
+            }
+            $mensagem .= '%0A%0A```Obrigado pela preferência```%0A';
+
+            (new WhatsAppService())->enviarTexto(
+                (string) ($config['instancia'] ?? ''),
+                (string) ($config['token'] ?? ''),
+                $telWhats,
+                $mensagem
+            );
+        }
 
         $this->text($horaPedido);
     }

@@ -77,6 +77,8 @@
 				</li>
 
 				<big><a href="http://api.whatsapp.com/send?1=pt_BR&phone=<?= $e($whats) ?>&text=" target="_blank" title="Abrir Whatsapp" class="<?= $e($classeWhats) ?>"><i class="fa fa-whatsapp text-verde"></i></a></big>
+
+				<big><a href="<?= $e($url('sistema/painel/rel/recibo-conta?id=' . $id)) ?>" target="_blank" title="Recibo" class="text-success"><i class="fa fa-file-pdf-o text-verde"></i></a></big>
 			</td>
 		</tr>
 	<?php endforeach; ?>

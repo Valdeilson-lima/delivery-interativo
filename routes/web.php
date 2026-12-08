@@ -64,6 +64,9 @@ return static function (Router $router): void {
     $router->post('/loja/cupom/aplicar', [CarrinhoController::class, 'aplicarCupomAjax']);
     $router->post('/js/ajax/cupom.php', [CarrinhoController::class, 'aplicarCupomAjax']);
 
+    $router->post('/loja/pix/gerar', [CarrinhoController::class, 'gerarPixAjax']);
+    $router->post('/js/ajax/pix.php', [CarrinhoController::class, 'gerarPixAjax']);
+
     $router->post('/loja/clientes/buscar-nome', [CarrinhoController::class, 'buscarNomeClienteAjax']);
     $router->post('/js/ajax/listar-nome.php', [CarrinhoController::class, 'buscarNomeClienteAjax']);
 
@@ -246,6 +249,8 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/vendas/excluir', [VendaController::class, 'excluir']);
 
     $router->post('/sistema/painel/pedidos/listar', [PedidoController::class, 'listar']);
+    $router->post('/sistema/painel/pedidos/listar-esteira', [PedidoController::class, 'listarEsteira']);
+    $router->post('/sistema/painel/pedidos/listar_esteira.php', [PedidoController::class, 'listarEsteira']);
     $router->post('/sistema/painel/pedidos/listar-pedido', [PedidoController::class, 'listarPedido']);
     $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
     $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);
@@ -267,4 +272,8 @@ return static function (Router $router): void {
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante', [RelatorioController::class, 'comprovante']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante.php', [RelatorioController::class, 'comprovante']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo-conta', [RelatorioController::class, 'reciboConta']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta_class.php', [RelatorioController::class, 'reciboConta']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta.php', [RelatorioController::class, 'reciboConta']);
 };

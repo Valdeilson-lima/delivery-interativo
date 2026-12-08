@@ -27,6 +27,7 @@ $fonteComprovante = (int) ($configSistema['fonte_comprovante'] ?? 11);
 $bannerRotativo = (string) ($configSistema['banner_rotativo'] ?? 'Sim');
 $tokenWhatsapp = (string) ($configSistema['token'] ?? '');
 $instanciaWhatsapp = (string) ($configSistema['instancia'] ?? '');
+$pedidoMinimo = number_format((float) ($configSistema['pedido_minimo'] ?? 0), 2, '.', '');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -198,6 +199,12 @@ if ($totalPedidosIniciados > 1) {
 							<li class="treeview <?= $e($pCls('pedidos')) ?>">
 								<a href="<?= $e($url('sistema/painel?pagina=pedidos')) ?>">
 									<i class="fa fa-motorcycle"></i> <span>Pedidos</span>
+								</a>
+							</li>
+
+							<li class="treeview <?= $e($pCls('pedidos_esteira')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=pedidos_esteira')) ?>">
+									<i class="fa fa-motorcycle"></i> <span>Pedidos Esteira</span>
 								</a>
 							</li>
 
@@ -642,7 +649,8 @@ if ($totalPedidosIniciados > 1) {
 						<div class="col-md-3">
 								<label>Impressão Automática</label>
 								<select class="form-control" name="impressao_automatica">
-									<option value="Sim" <?= $impressaoAutomatica === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Sim" <?= $impressaoAutomatica === 'Sim' ? 'selected' : '' ?>>Sim (Painel Pedidos)</option>
+									<option value="Site" <?= $impressaoAutomatica === 'Site' ? 'selected' : '' ?>>Sim (Pedido Cliente Site)</option>
 									<option value="Não" <?= $impressaoAutomatica === 'Não' ? 'selected' : '' ?>>Não</option>
 								</select>
 						</div>
@@ -662,13 +670,17 @@ if ($totalPedidosIniciados > 1) {
 					</div>
 
 					<div class="row">
-						<div class="col-md-6">
+						<div class="col-md-4">
 								<label>Token API WhatsApp</label>
 								<input type="text" name="token" id="token" class="form-control" value="<?= $e($tokenWhatsapp) ?>" placeholder="Token da API (opcional)">
 						</div>
-						<div class="col-md-6">
+						<div class="col-md-4">
 								<label>Instância API WhatsApp</label>
 								<input type="text" name="instancia" id="instancia" class="form-control" value="<?= $e($instanciaWhatsapp) ?>" placeholder="Instância da API (opcional)">
+						</div>
+						<div class="col-md-4">
+								<label>Pedido Mínimo</label>
+								<input type="text" name="pedido_minimo" id="pedido_minimo" class="form-control" value="<?= $e($pedidoMinimo) ?>" placeholder="Valor Mínimo Pedido">
 						</div>
 					</div>
 

@@ -210,9 +210,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 					</div>
 
 					<div id="pagar_pix" style="margin-top: 15px">
-						<b>Pagar com Pix </b><br>
-						Chave <?= $e($configSistema['tipo_chave'] ?? '') ?> : <?= $e($configSistema['chave_pix'] ?? '') ?><br>
-						<small>Ao efetuar o pagamento nos encaminhar o comprovante no whatsapp <span style="margin-left: 15px"><a target="_blank" href="http://api.whatsapp.com/send?1=pt_BR&phone=<?= $e($configSistema['whatsapp_sistema'] ?? '') ?>" class="link-neutro"><i class="bi bi-whatsapp text-success"></i> <?= $e($configSistema['telefone_sistema'] ?? '') ?></a></span></small>
+						<div id="listar_pix"></div>
 					</div>
 
 					<div id="pagar_dinheiro" style="margin-top: 15px">
@@ -291,10 +289,12 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 
 <script type="text/javascript">
 	var totalCompraBase = <?= $json((float) $totalCarrinho) ?>;
+	var pedidoMinimoLoja = <?= $json((float) ($configSistema['pedido_minimo'] ?? 0)) ?>;
 	var statusWhatsappLoja = <?= $json((string) ($configSistema['status_whatsapp'] ?? 'Sim')) ?>;
 	var whatsappSistema = <?= $json((string) ($configSistema['whatsapp_sistema'] ?? '')) ?>;
 	var nomeClientePedido = <?= $json($nomeCliente) ?>;
 	var urlCalcularFrete = <?= $json($url('loja/frete/calcular')) ?>;
+	var urlGerarPix = <?= $json($url('loja/pix/gerar')) ?>;
 	var urlInserirPedido = <?= $json($url('loja/pedido/inserir')) ?>;
 	var urlHomeFinalizar = <?= $json($url('')) ?>;
 
@@ -351,6 +351,20 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 	}
 
 	function pix() {
+		var taxaEntregaPix = $('#entrega').val() === 'Delivery' ? parseValorBr($('#taxa-entrega-input').val()) : 0;
+		var cupomPix = parseFloat($('#cupom-valor-input').val() || '0') || 0;
+		var valorPix = Math.max(0, parseFloat(totalCompraBase) + taxaEntregaPix - cupomPix).toFixed(2);
+
+		$.ajax({
+			url: urlGerarPix,
+			method: 'POST',
+			data: { valor: valorPix },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar_pix').html(result);
+			}
+		});
+
 		document.getElementById('radio_credito').checked = false;
 		document.getElementById('radio_debito').checked = false;
 		document.getElementById('radio_dinheiro').checked = false;
@@ -361,6 +375,18 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		document.getElementById('pagar_credito').style.display = "none";
 		document.getElementById('pagar_dinheiro').style.display = "none";
 		document.getElementById('area-obs').style.display = "block";
+	}
+
+	function copiar() {
+		var el = document.querySelector("#chave_pix_copia");
+		if (!el) {
+			return;
+		}
+		el.select();
+		el.setSelectionRange(0, 99999);
+		document.execCommand("copy");
+		$("#chave_pix_copia").hide();
+		alert('Chave Pix Copiada! Use a opção Copie e Cole para Pagar');
 	}
 
 	function dinheiro() {
@@ -422,6 +448,12 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		var mesaForm = ($('#mesa').val() || '').trim();
 		var cupomValor = parseFloat($('#cupom-valor-input').val() || '0') || 0;
 		var taxaEntrega = parseValorBr($('#taxa-entrega-input').val());
+		var codigoPix = ($('#codigo_pix').val() || '').trim();
+
+		if (pedidoMinimoLoja > 0 && parseFloat(totalCompraBase) < parseFloat(pedidoMinimoLoja)) {
+			alert('Seu pedido precisa ser superior a R$ ' + parseFloat(pedidoMinimoLoja).toFixed(2).replace('.', ','));
+			return false;
+		}
 
 		var dataAtual = new Date();
 		var horas = String(dataAtual.getHours()).padStart(2, '0');
@@ -485,10 +517,16 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				nome_cliente: nomeClienteForm,
 				tel_cliente: telClienteForm,
 				mesa: mesaForm,
-				cupom: cupomValor
+				cupom: cupomValor,
+				codigo_pix: codigoPix
 			},
 			dataType: "text",
 			success: function(result) {
+				if (result.trim() === '0') {
+					alert('Sem Itens no Carrinho!');
+					window.location = urlHomeFinalizar;
+					return;
+				}
 				alert('Pedido Finalizado!');
 
 				if (statusWhatsappLoja === 'Sim' && whatsappSistema !== '') {
@@ -575,14 +613,20 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			data: { codigo_cupom: codigo, total_final: totalAtual },
 			dataType: 'text',
 			success: function(result) {
-				if (result.trim() === '0') {
-					alert('Cupom inválido ou já utilizado!');
+				var partes = result.trim().split('**');
+				if (partes[0] === '0') {
+					alert('Código do Cupom Inválido');
+				} else if (partes[0] === '1') {
+					alert('Este cupom está vencido!');
+				} else if (partes[0] === '2') {
+					alert('Este cupom não é mais válido!');
+				} else if (partes[0] === '3') {
+					alert('Este cupom só é válido para compras acima de R$ ' + (partes[1] || '0,00'));
 				} else {
-					var partes = result.trim().split('**');
 					$('#total-carrinho-finalizar').text(partes[0]);
 					$('#cupom-valor-input').val(partes[1] || '0');
-					$('#cupom').prop('disabled', true);
-					alert('Cupom aplicado com sucesso!');
+					$('#area-cupom').hide();
+					alert('Cupom Inserido!');
 				}
 			}
 		});

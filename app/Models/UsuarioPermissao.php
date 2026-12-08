@@ -16,6 +16,7 @@ final class UsuarioPermissao
     public const CHAVES = [
         'home',
         'pedidos',
+        'pedidos_esteira',
         'novo_pedido',
         'configuracoes',
         'usuarios',

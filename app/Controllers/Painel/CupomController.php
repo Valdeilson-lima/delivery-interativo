@@ -17,6 +17,12 @@ final class CupomController extends BasePainelController
         $cupons = (new Cupom())->listarTodos();
         foreach ($cupons as &$c) {
             $c['valor_formatado'] = $this->formatarMoeda((float) ($c['valor'] ?? 0));
+            $c['valor_minimo_formatado'] = $this->formatarMoeda((float) ($c['valor_minimo'] ?? 0));
+            $dataRaw = trim((string) ($c['data'] ?? ''));
+            $c['data_formatada'] = ($dataRaw !== '' && $dataRaw !== '0000-00-00')
+                ? $this->formatarDataBr($dataRaw)
+                : '';
+            $c['quantidade'] = (int) ($c['quantidade'] ?? 0);
         }
         unset($c);
 
@@ -34,6 +40,10 @@ final class CupomController extends BasePainelController
         $id = (int) $this->request->postString('id', '0');
         $codigo = trim($this->request->postString('codigo'));
         $valor = (float) str_replace(',', '.', trim($this->request->postString('valor', '0')));
+        $data = trim($this->request->postString('data'));
+        $quantidadeRaw = trim($this->request->postString('quantidade', '1'));
+        $quantidade = $quantidadeRaw === '' ? 1 : max(0, (int) $quantidadeRaw);
+        $valorMinimo = (float) str_replace(',', '.', trim($this->request->postString('valor_minimo', '0')));
 
         if ($codigo === '') {
             $this->text('Digite o Código do Cupom!');
@@ -46,7 +56,7 @@ final class CupomController extends BasePainelController
             return;
         }
 
-        $model->salvar($id, $codigo, $valor);
+        $model->salvar($id, $codigo, $valor, $data !== '' ? $data : null, $quantidade, $valorMinimo);
         $this->text('Salvo com Sucesso');
     }
 

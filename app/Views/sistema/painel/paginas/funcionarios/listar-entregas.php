@@ -13,8 +13,9 @@
 	</thead>
 	<tbody>
 	<?php foreach ($entregas as $ent): ?>
+		<?php $numPedEnt = (int) ($ent['pedido'] ?? 0) > 0 ? (int) $ent['pedido'] : (int) $ent['id']; ?>
 		<tr>
-			<td><b><?= (int) $ent['id'] ?></b></td>
+			<td><b><?= $numPedEnt ?></b></td>
 			<td>R$ <?= $e((string) $ent['valor_formatado']) ?></td>
 			<td><?= $e((string) ($ent['tipo_pgto'] ?? '')) ?></td>
 			<td><?= $e((string) $ent['data_formatada']) ?></td>

@@ -7,6 +7,7 @@ namespace App\Controllers\Painel;
 use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
 use App\Models\Venda;
+use App\Services\WhatsAppService;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -14,8 +15,31 @@ final class PedidoController extends BasePainelController
 {
     public function listar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        $dados = $this->prepararListagemPedidos();
+        if ($dados === null) {
             return;
+        }
+
+        $this->view->render('sistema/painel/paginas/pedidos/listar', $dados);
+    }
+
+    public function listarEsteira(): void
+    {
+        $dados = $this->prepararListagemPedidos();
+        if ($dados === null) {
+            return;
+        }
+
+        $this->view->render('sistema/painel/paginas/pedidos/listar-esteira', $dados);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function prepararListagemPedidos(): ?array
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return null;
         }
 
         $statusFiltro = trim($this->request->postString('status'));
@@ -26,23 +50,32 @@ final class PedidoController extends BasePainelController
         $pedidos = $model->listarPedidosHoje($statusFiltro);
         $config = (new ConfiguracaoSistema())->obter();
         $previsaoEntrega = max(0, (int) ($config['previsao_entrega'] ?? 50));
+        $impressaoAutomatica = (string) ($config['impressao_automatica'] ?? 'Não');
         $horaAtual = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('H:i');
 
         $tocarAudio = ($ultPedido !== '' && (int) $ultPedido < $resumo['id_ult_pedido']);
+        $idsImpressao = '';
 
         foreach ($pedidos as &$p) {
+            $id = (int) ($p['id'] ?? 0);
             $statusAtual = (string) ($p['status'] ?? '');
             $pago = (string) ($p['pago'] ?? 'Não');
             $obs = trim((string) ($p['obs'] ?? ''));
             $entrega = trim((string) ($p['entrega'] ?? 'Delivery'));
             $hora = (string) ($p['hora'] ?? '00:00:00');
             $telefoneCliente = (string) ($p['telefone_cliente'] ?? '');
+            $impressao = (string) ($p['impressao'] ?? '');
+            $troco = (float) ($p['troco'] ?? 0);
 
+            $p['numero_pedido'] = (int) ($p['pedido'] ?? 0) > 0 ? (int) $p['pedido'] : $id;
             $p['valor_formatado'] = $this->formatarMoeda((float) ($p['valor'] ?? 0));
             $p['total_pago_formatado'] = $this->formatarMoeda((float) ($p['total_pago'] ?? 0));
-            $p['troco_formatado'] = $this->formatarMoeda((float) ($p['troco'] ?? 0));
+            $p['troco_formatado'] = $this->formatarMoeda($troco);
             $p['taxa_entrega_formatada'] = $this->formatarMoeda((float) ($p['taxa_entrega'] ?? 0));
             $p['data_formatada'] = $this->formatarDataBr((string) ($p['data'] ?? ''));
+            $p['hora_curta'] = substr($hora, 0, 5);
+            $p['nome_cliente_curto'] = mb_strimwidth((string) ($p['nome_cliente'] ?? ''), 0, 16, '...', 'UTF-8');
+            $p['classe_troco'] = $troco <= 0 ? 'ocultar' : '';
 
             $horaTs = strtotime($hora);
             $horaPedido = $horaTs !== false
@@ -81,21 +114,30 @@ final class PedidoController extends BasePainelController
 
             $p['classe_excluir'] = $pago === 'Sim' ? 'ocultar' : '';
             $p['visivel_baixa'] = $pago === 'Sim' ? 'ocultar' : '';
+            $p['classe_pago'] = $pago === 'Sim' ? 'text-verde' : 'text-danger';
+            $p['texto_pago'] = $pago === 'Sim' ? '(Pago)' : '';
             $p['classe_info'] = $obs !== '' ? 'text-laranja' : 'text-secondary';
+
+            if ($statusAtual === 'Iniciado' && $impressaoAutomatica === 'Site' && $impressao !== 'Sim' && $id > 0) {
+                $idsImpressao .= $id . '-';
+                $model->marcarImpresso($id);
+            }
         }
         unset($p);
 
-        $this->view->render('sistema/painel/paginas/pedidos/listar', [
+        return [
             'pedidos' => $pedidos,
             'totalPedidos' => $resumo['total_pedidos'],
             'totalIni' => $resumo['total_ini'],
             'totalPrep' => $resumo['total_prep'],
             'totalEnt' => $resumo['total_ent'],
             'idUltPedido' => $resumo['id_ult_pedido'],
+            'totalDosItensPedidos' => $model->contarPedidosIniciadosHoje(),
+            'idsImpressao' => $idsImpressao,
             'tocarAudio' => $tocarAudio,
             'statusWhatsapp' => (string) ($config['status_whatsapp'] ?? 'Sim'),
-            'impressaoAutomatica' => (string) ($config['impressao_automatica'] ?? 'Não'),
-        ]);
+            'impressaoAutomatica' => $impressaoAutomatica,
+        ];
     }
 
     public function listarPedido(): void
@@ -118,7 +160,8 @@ final class PedidoController extends BasePainelController
         $totalPago = (float) ($pedido['total_pago'] ?? 0);
         $troco = (float) ($pedido['troco'] ?? 0);
         $taxaEntrega = (float) ($pedido['taxa_entrega'] ?? 0);
-        $valorDosItens = max(0.0, $valor - $taxaEntrega);
+        $cupom = (float) ($pedido['cupom'] ?? 0);
+        $valorDosItens = max(0.0, $valor - $taxaEntrega + $cupom);
 
         $entregaExibicao = (string) ($pedido['entrega'] ?? 'Delivery');
         if ($entregaExibicao === 'Retirar') {
@@ -182,7 +225,38 @@ final class PedidoController extends BasePainelController
         $entregador = (int) $this->request->postString('entregador', '0');
 
         if ($id > 0) {
-            (new Venda())->definirEntregador($id, $entregador);
+            $vendaModel = new Venda();
+            $vendaModel->definirEntregador($id, $entregador);
+
+            $config = (new ConfiguracaoSistema())->obter();
+            if ((string) ($config['status_whatsapp'] ?? '') === 'Api') {
+                $pedido = $vendaModel->buscarPorIdComCliente($id);
+                if ($pedido !== null && !empty($pedido['telefone_cliente'])) {
+                    $nPedido = (int) ($pedido['pedido'] ?? 0) > 0 ? (int) $pedido['pedido'] : $id;
+                    $telWhats = WhatsAppService::formatarTelefoneWhats((string) $pedido['telefone_cliente']);
+                    $valorF = $this->formatarMoeda((float) ($pedido['valor'] ?? 0));
+                    $mensagem = '*Pedido:* ' . $nPedido . '%0A';
+                    $mensagem .= '*Cliente:* ' . (string) ($pedido['nome_cliente'] ?? '') . '%0A';
+                    $mensagem .= '*Telefone:* ' . (string) ($pedido['telefone_cliente'] ?? '') . '%0A';
+                    $mensagem .= '*Valor:* R$ ' . $valorF . '%0A';
+                    $mensagem .= '*Pagamento:* ' . (string) ($pedido['tipo_pgto'] ?? '') . '%0A';
+                    if ((string) ($pedido['entrega'] ?? '') === 'Delivery') {
+                        $end = trim(
+                            (string) ($pedido['rua_cliente'] ?? '') . ' ' .
+                            (string) ($pedido['numero_cliente'] ?? '') . ' ' .
+                            (string) ($pedido['complemento_cliente'] ?? '') . ' ' .
+                            (string) ($pedido['bairro_cliente'] ?? '')
+                        );
+                        $mensagem .= '%0A*Endereço do Cliente*%0A_' . $end . '_';
+                    }
+                    (new WhatsAppService())->enviarTexto(
+                        (string) ($config['instancia'] ?? ''),
+                        (string) ($config['token'] ?? ''),
+                        $telWhats,
+                        $mensagem
+                    );
+                }
+            }
         }
 
         $this->text('Salvo com Sucesso');

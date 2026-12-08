@@ -14,6 +14,12 @@
 				<a href="<?= $e($url('')) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px">RESUMO DO PEDIDO</span>
 			</div>
+
+			<a class="text-dark" href="<?= $e($url('')) ?>">
+				<div class="d-flex carrinho" style="color:blue">
+					<small><small>Comprar Mais?</small></small>
+				</div>
+			</a>
 		</div>
 	</nav>
 

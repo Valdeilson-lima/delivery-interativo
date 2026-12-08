@@ -41,23 +41,45 @@ final class Cupom
         return $row !== false && (int) $row['id'] !== $ignorarId;
     }
 
-    public function salvar(int $id, string $codigo, float $valor): void
-    {
+    public function salvar(
+        int $id,
+        string $codigo,
+        float $valor,
+        ?string $data = null,
+        int $quantidade = 1,
+        float $valorMinimo = 0.0
+    ): void {
         $pdo = Database::connection();
+        $dataVal = ($data !== null && trim($data) !== '' && trim($data) !== '0000-00-00') ? trim($data) : null;
+        $qtdVal = max(0, $quantidade);
+        $minVal = max(0.0, round($valorMinimo, 2));
 
         if ($id <= 0) {
-            $stmt = $pdo->prepare('INSERT INTO cupons (codigo, valor) VALUES (:codigo, :valor)');
+            $stmt = $pdo->prepare(
+                'INSERT INTO cupons (codigo, valor, data, quantidade, valor_minimo)
+                 VALUES (:codigo, :valor, :data, :quantidade, :valor_minimo)'
+            );
             $stmt->execute([
                 ':codigo' => trim($codigo),
                 ':valor' => round($valor, 2),
+                ':data' => $dataVal,
+                ':quantidade' => $qtdVal,
+                ':valor_minimo' => $minVal,
             ]);
             return;
         }
 
-        $stmt = $pdo->prepare('UPDATE cupons SET codigo = :codigo, valor = :valor WHERE id = :id');
+        $stmt = $pdo->prepare(
+            'UPDATE cupons
+             SET codigo = :codigo, valor = :valor, data = :data, quantidade = :quantidade, valor_minimo = :valor_minimo
+             WHERE id = :id'
+        );
         $stmt->execute([
             ':codigo' => trim($codigo),
             ':valor' => round($valor, 2),
+            ':data' => $dataVal,
+            ':quantidade' => $qtdVal,
+            ':valor_minimo' => $minVal,
             ':id' => $id,
         ]);
     }
@@ -69,16 +91,49 @@ final class Cupom
         $stmt->execute([':id' => $id]);
     }
 
-    public function consumirPorCodigo(string $codigo): ?float
+    public function decrementarQuantidade(int $id): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE cupons SET quantidade = GREATEST(0, COALESCE(quantidade, 1) - 1) WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    /**
+     * Valida um cupom (existência, data de validade, quantidade e valor mínimo) e, se válido,
+     * abate 1 unidade da quantidade disponível.
+     *
+     * @return array{status: string, valor?: float, valor_minimo?: float}
+     */
+    public function aplicarPorCodigo(string $codigo, float $totalFinal): array
     {
         $cupom = $this->buscarPorCodigo($codigo);
         if ($cupom === null) {
-            return null;
+            return ['status' => 'invalido'];
         }
 
-        $valor = (float) ($cupom['valor'] ?? 0);
-        $this->excluir((int) $cupom['id']);
+        $dataAtual = date('Y-m-d');
+        $dataCupom = trim((string) ($cupom['data'] ?? ''));
+        if ($dataCupom !== '' && $dataCupom !== '0000-00-00') {
+            if (strtotime($dataCupom) < strtotime($dataAtual)) {
+                return ['status' => 'vencido'];
+            }
+        }
 
-        return $valor;
+        $quantidade = (int) ($cupom['quantidade'] ?? 0);
+        if ($quantidade < 1) {
+            return ['status' => 'esgotado'];
+        }
+
+        $valorMinimo = (float) ($cupom['valor_minimo'] ?? 0);
+        if ($valorMinimo > 0 && $totalFinal <= $valorMinimo) {
+            return ['status' => 'valor_minimo', 'valor_minimo' => $valorMinimo];
+        }
+
+        $this->decrementarQuantidade((int) $cupom['id']);
+
+        return [
+            'status' => 'ok',
+            'valor' => (float) ($cupom['valor'] ?? 0),
+        ];
     }
 }

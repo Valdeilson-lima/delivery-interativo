@@ -53,7 +53,9 @@ final class ConfiguracaoSistema
                     fonte_comprovante,
                     banner_rotativo,
                     token,
-                    instancia
+                    instancia,
+                    ativo,
+                    pedido_minimo
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -82,7 +84,9 @@ final class ConfiguracaoSistema
                     :fonte_comprovante,
                     :banner_rotativo,
                     :token,
-                    :instancia
+                    :instancia,
+                    :ativo,
+                    :pedido_minimo
                 )'
             );
 
@@ -115,6 +119,8 @@ final class ConfiguracaoSistema
                 ':banner_rotativo' => 'Sim',
                 ':token' => '',
                 ':instancia' => '',
+                ':ativo' => 'Sim',
+                ':pedido_minimo' => 0.00,
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -166,16 +172,20 @@ final class ConfiguracaoSistema
                 fonte_comprovante = :fonte_comprovante,
                 banner_rotativo = :banner_rotativo,
                 token = :token,
-                instancia = :instancia
+                instancia = :instancia,
+                pedido_minimo = :pedido_minimo
             WHERE id = :id'
         );
 
         $tempoAtualizar = max(5, (int) ($dados['tempo_atualizar'] ?? $atual['tempo_atualizar']));
         $diasApagar = max(1, (int) ($dados['dias_apagar'] ?? $atual['dias_apagar']));
         $fonteComprovante = max(8, (int) ($dados['fonte_comprovante'] ?? $atual['fonte_comprovante']));
-        $impressaoAuto = (($dados['impressao_automatica'] ?? $atual['impressao_automatica']) === 'Sim') ? 'Sim' : 'Não';
+        $impressaoRaw = (string) ($dados['impressao_automatica'] ?? $atual['impressao_automatica']);
+        $impressaoAuto = in_array($impressaoRaw, ['Sim', 'Site', 'Não'], true) ? $impressaoRaw : 'Não';
         $bannerRotativo = (($dados['banner_rotativo'] ?? $atual['banner_rotativo']) === 'Não') ? 'Não' : 'Sim';
         $cnpjValor = trim((string) ($dados['cnpj'] ?? $dados['cnpj_sistema'] ?? $atual['cnpj_sistema']));
+        $pedidoMinimoRaw = str_replace(',', '.', trim((string) ($dados['pedido_minimo'] ?? $atual['pedido_minimo'])));
+        $pedidoMinimo = max(0.0, (float) $pedidoMinimoRaw);
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -208,6 +218,7 @@ final class ConfiguracaoSistema
             ':banner_rotativo' => $bannerRotativo,
             ':token' => trim((string) ($dados['token'] ?? $atual['token'])),
             ':instancia' => trim((string) ($dados['instancia'] ?? $atual['instancia'])),
+            ':pedido_minimo' => round($pedidoMinimo, 2),
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -252,6 +263,8 @@ final class ConfiguracaoSistema
             'banner_rotativo' => (string) ($row['banner_rotativo'] ?? 'Sim'),
             'token' => (string) ($row['token'] ?? ''),
             'instancia' => (string) ($row['instancia'] ?? ''),
+            'ativo' => array_key_exists('ativo', $row) ? (string) ($row['ativo'] ?? '') : 'Sim',
+            'pedido_minimo' => round((float) ($row['pedido_minimo'] ?? 0), 2),
         ];
     }
 }

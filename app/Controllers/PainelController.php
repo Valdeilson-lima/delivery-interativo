@@ -30,6 +30,7 @@ final class PainelController extends BasePainelController
     private const PAGINAS_PERMITIDAS = [
         'home',
         'pedidos',
+        'pedidos_esteira',
         'novo_pedido',
         'usuarios',
         'funcionarios',
@@ -144,9 +145,10 @@ final class PainelController extends BasePainelController
         } elseif ($pagina === 'compras') {
             $dadosPagina['produtosComEstoque'] = (new Produto())->listarComEstoqueOrdenadoPorNome();
             $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
-        } elseif ($pagina === 'pedidos') {
+        } elseif ($pagina === 'pedidos' || $pagina === 'pedidos_esteira') {
             $configSistema = (new ConfiguracaoSistema())->obter();
             $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
+            $dadosPagina['entregadores'] = (new Usuario())->listarEntregadores();
         } elseif ($pagina === 'acessos') {
             $dadosPagina['gruposAcessos'] = (new GrupoAcesso())->listarOrdenadoPorId();
         } elseif ($pagina === 'banner_rotativo') {
@@ -294,6 +296,7 @@ final class PainelController extends BasePainelController
             'banner_rotativo' => trim($this->request->postString('banner_rotativo', 'Sim')),
             'token' => trim($this->request->postString('token')),
             'instancia' => trim($this->request->postString('instancia')),
+            'pedido_minimo' => trim($this->request->postString('pedido_minimo', '0')),
         ]);
 
         $this->text('Editado com Sucesso');

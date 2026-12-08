@@ -17,6 +17,7 @@
 	<?php foreach ($vendas as $v): ?>
 		<?php
 		$id = (int) $v['id'];
+		$numeroPedido = (int) ($v['pedido'] ?? 0) > 0 ? (int) $v['pedido'] : $id;
 		$nomeCliente = (string) ($v['nome_cliente'] ?? 'Nenhum!');
 		$valorF = (string) ($v['valor_formatado'] ?? '0,00');
 		$totalPagoF = (string) ($v['total_pago_formatado'] ?? '0,00');
@@ -33,7 +34,7 @@
 		$classeLinha = (string) ($v['classe_linha'] ?? '');
 		?>
 		<tr class="<?= $e($classeLinha) ?>">
-			<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $id ?>)</b> / <?= $e($nomeCliente) ?></td>
+			<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $numeroPedido ?>)</b> / <?= $e($nomeCliente) ?></td>
 			<td class="esc">R$ <?= $e($valorF) ?></td>
 			<td class="esc">R$ <?= $e($totalPagoF) ?></td>
 			<td class="esc">R$ <?= $e($trocoF) ?></td>
