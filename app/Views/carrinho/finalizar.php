@@ -112,7 +112,27 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 						</a>
 					</div>
 
+					<?php
+					$entregaDistancia = ((string) ($configSistema['entrega_distancia'] ?? 'Não')) === 'Sim';
+					$chaveApiMaps = trim((string) ($configSistema['chave_api_maps'] ?? ''));
+					$usaFreteDistancia = $entregaDistancia && $chaveApiMaps !== '';
+					$cepCliente = (string) ($cliente['cep'] ?? '');
+					$cidadeCliente = (string) ($cliente['cidade'] ?? '');
+					?>
 					<div id="area-endereco">
+						<?php if ($usaFreteDistancia): ?>
+						<div class="row">
+							<div class="col-4">
+								<div class="group">
+									<input type="text" class="input" name="cep" id="cep" value="<?= $e($cepCliente) ?>" required onblur="calcularFreteDistancia()">
+									<span class="highlight"></span>
+									<span class="bar"></span>
+									<label class="label">CEP*</label>
+								</div>
+							</div>
+						</div>
+						<?php endif; ?>
+
 						<div class="row">
 							<div class="col-8">
 								<div class="group">
@@ -143,6 +163,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 								</div>
 							</div>
 
+							<?php if (!$usaFreteDistancia): ?>
 							<div class="col-7">
 								<div class="group">
 									<select class="input" name="bairro" id="bairro" required style="background: transparent;" onchange="calcularFrete()">
@@ -165,6 +186,24 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 									<span class="bar"></span>
 								</div>
 							</div>
+							<?php else: ?>
+							<div class="col-7">
+								<div class="group">
+									<input type="text" class="input" name="bairro" id="bairro" value="<?= $e($bairroCliente) ?>" required>
+									<span class="highlight"></span>
+									<span class="bar"></span>
+									<label class="label">Bairro*</label>
+								</div>
+							</div>
+							<div class="col-12">
+								<div class="group">
+									<input type="text" class="input" name="cidade" id="cidade" value="<?= $e($cidadeCliente) ?>">
+									<span class="highlight"></span>
+									<span class="bar"></span>
+									<label class="label">Cidade*</label>
+								</div>
+							</div>
+							<?php endif; ?>
 
 							<div align="center" class="avancar-pgto"><a href="#" data-bs-toggle="collapse" data-bs-target="#collapse4">Avançar para Pagamento</a></div>
 						</div>
@@ -282,7 +321,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 	</div>
 
 	<div class="d-grid gap-2 mt-4 abaixo">
-		<a href="#" onclick="return finalizarPedido()" class="btn btn-primary botao-carrinho">Concluir Pedido</a>
+		<a href="#" id="botao_finalizar" onclick="return finalizarPedido()" class="btn btn-primary botao-carrinho">Concluir Pedido</a>
+		<div align="center" id="div_img" style="display:none"><img src="<?= $e($asset('img/loading.gif')) ?>" width="100%" height="40px" alt="Carregando..."></div>
 	</div>
 </div>
 
@@ -449,6 +489,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		var cupomValor = parseFloat($('#cupom-valor-input').val() || '0') || 0;
 		var taxaEntrega = parseValorBr($('#taxa-entrega-input').val());
 		var codigoPix = ($('#codigo_pix').val() || '').trim();
+		var cep = ($('#cep').val() || '').trim();
+		var cidade = ($('#cidade').val() || '').trim();
 
 		if (pedidoMinimoLoja > 0 && parseFloat(totalCompraBase) < parseFloat(pedidoMinimoLoja)) {
 			alert('Seu pedido precisa ser superior a R$ ' + parseFloat(pedidoMinimoLoja).toFixed(2).replace('.', ','));
@@ -502,6 +544,9 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			return false;
 		}
 
+		$('#botao_finalizar').hide();
+		$('#div_img').show();
+
 		$.ajax({
 			url: urlInserirPedido,
 			method: 'POST',
@@ -518,10 +563,15 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				tel_cliente: telClienteForm,
 				mesa: mesaForm,
 				cupom: cupomValor,
-				codigo_pix: codigoPix
+				codigo_pix: codigoPix,
+				cep: cep,
+				cidade: cidade,
+				taxa_entrega: taxaEntrega
 			},
 			dataType: "text",
 			success: function(result) {
+				$('#botao_finalizar').show();
+				$('#div_img').hide();
 				if (result.trim() === '0') {
 					alert('Sem Itens no Carrinho!');
 					window.location = urlHomeFinalizar;
@@ -593,6 +643,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				if (partes[2]) { $('#numero').val(partes[2]); }
 				if (partes[3]) { $('#bairro').val(partes[3]).change(); }
 				if (partes[4]) { $('#complemento').val(partes[4]); }
+				if (partes[8] && $('#cep').length) { $('#cep').val(partes[8]); }
+				if (partes[9] && $('#cidade').length) { $('#cidade').val(partes[9]); }
 			}
 		});
 	}
@@ -652,6 +704,85 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				$('#taxa-entrega-input').val(split[0] || '0,00');
 			}
 		});
+	}
+	var restaurantCoords = {
+		latitude: parseFloat(<?= $json((string) ($configSistema['latitude_rest'] ?? '0')) ?>) || 0,
+		longitude: parseFloat(<?= $json((string) ($configSistema['longitude_rest'] ?? '0')) ?>) || 0
+	};
+	var chaveApiMapsLoja = <?= $json((string) ($configSistema['chave_api_maps'] ?? '')) ?>;
+	var distanciaMaxKmLoja = <?= $json((int) ($configSistema['distancia_entrega_km'] ?? 0)) ?>;
+	var valorKmLoja = <?= $json((int) ($configSistema['valor_km'] ?? 0)) ?>;
+
+	(function() {
+		var cepInput = document.getElementById('cep');
+		if (cepInput) {
+			cepInput.addEventListener('input', function(event) {
+				var cepVal = event.target.value.replace(/\D/g, '');
+				if (cepVal.length === 8) {
+					fetchAddressData(cepVal);
+				}
+			});
+		}
+	})();
+
+	function fetchAddressData(cep) {
+		fetch('https://viacep.com.br/ws/' + cep + '/json/')
+			.then(function(response) { return response.json(); })
+			.then(function(data) {
+				if (!data.erro) {
+					$('#rua').val(data.logradouro || '');
+					$('#bairro').val(data.bairro || '');
+					if ($('#cidade').length) { $('#cidade').val(data.localidade || ''); }
+					$('#numero').focus();
+				}
+			})
+			.catch(function(err) { console.error(err); });
+	}
+
+	function calcularFreteDistancia() {
+		var cep = ($('#cep').val() || '').trim();
+		if (cep === '' || chaveApiMapsLoja === '') {
+			return;
+		}
+		var encodedAddress = encodeURIComponent(
+			($('#rua').val() || '') + ', ' + ($('#numero').val() || '') + ', ' +
+			($('#bairro').val() || '') + ', ' + ($('#cidade').val() || '') + ', ' + ($('#complemento').val() || '')
+		);
+		fetch('https://maps.googleapis.com/maps/api/geocode/json?address=' + encodedAddress + '&key=' + encodeURIComponent(chaveApiMapsLoja))
+			.then(function(response) { return response.json(); })
+			.then(function(data) {
+				if (data.status === 'OK' && data.results && data.results.length > 0) {
+					var deliveryCoords = {
+						latitude: data.results[0].geometry.location.lat,
+						longitude: data.results[0].geometry.location.lng
+					};
+					var distance = calculateDistance(restaurantCoords, deliveryCoords);
+					if (distanciaMaxKmLoja <= 0 || distance <= distanciaMaxKmLoja) {
+						var kmValor = valorKmLoja > 0 ? valorKmLoja : 1;
+						var deliveryCost = Math.ceil(distance) * kmValor;
+						$('#taxa-entrega').text(deliveryCost.toFixed(2).replace('.', ','));
+						$('#taxa-entrega-input').val(deliveryCost.toFixed(2));
+						var totalFinal = parseFloat(totalCompraBase) + deliveryCost;
+						$('#total-carrinho-finalizar').text(totalFinal.toLocaleString('pt-br', { minimumFractionDigits: 2 }));
+					} else {
+						alert('Endereço fora da área de entrega.');
+					}
+				} else {
+					alert('Endereço inválido ou Chave API Inexistente.');
+				}
+			})
+			.catch(function(err) { console.error(err); });
+	}
+
+	function calculateDistance(coord1, coord2) {
+		var toRad = function(deg) { return deg * (Math.PI / 180); };
+		var lat1 = toRad(coord1.latitude), lon1 = toRad(coord1.longitude);
+		var lat2 = toRad(coord2.latitude), lon2 = toRad(coord2.longitude);
+		var R = 6371;
+		var dLat = lat2 - lat1, dLon = lon2 - lon1;
+		var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+			Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+		return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 	}
 </script>
 

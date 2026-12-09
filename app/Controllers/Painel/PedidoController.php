@@ -207,12 +207,29 @@ final class PedidoController extends BasePainelController
 
         $id = (int) $this->request->postString('id', '0');
         $acao = trim($this->request->postString('acao'));
+        $telefone = trim($this->request->postString('telefone'));
+        $total = trim($this->request->postString('total'));
+        $pagamento = trim($this->request->postString('pagamento'));
+        $texto = trim($this->request->postString('texto'));
 
         if ($id > 0 && $acao !== '') {
             (new Venda())->mudarStatus($id, $acao);
+
+            $config = (new ConfiguracaoSistema())->obter();
+            if ((string) ($config['status_whatsapp'] ?? '') === 'Api' && $acao === 'Entrega' && $telefone !== '') {
+                $mensagem = '*Atenção:* ' . $texto . '%0A';
+                $mensagem .= '*Total:* R$ ' . $total . '%0A';
+                $mensagem .= '*Pagamento:* ' . $pagamento . '%0A';
+                (new WhatsAppService())->enviarTexto(
+                    (string) ($config['instancia'] ?? ''),
+                    (string) ($config['token'] ?? ''),
+                    $telefone,
+                    $mensagem
+                );
+            }
         }
 
-        $this->text('Alterado com Sucesso');
+        $this->text('Alterado com Sucesso***');
     }
 
     public function definirEntregador(): void

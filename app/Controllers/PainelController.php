@@ -297,6 +297,13 @@ final class PainelController extends BasePainelController
             'token' => trim($this->request->postString('token')),
             'instancia' => trim($this->request->postString('instancia')),
             'pedido_minimo' => trim($this->request->postString('pedido_minimo', '0')),
+            'mostrar_aberto' => trim($this->request->postString('mostrar_aberto', 'Sim')),
+            'entrega_distancia' => trim($this->request->postString('entrega_distancia', 'Não')),
+            'chave_api_maps' => trim($this->request->postString('chave_api_maps')),
+            'latitude_rest' => trim($this->request->postString('latitude_rest')),
+            'longitude_rest' => trim($this->request->postString('longitude_rest')),
+            'distancia_entrega_km' => (int) $this->request->postString('distancia_entrega_km', '0'),
+            'valor_km' => (int) $this->request->postString('valor_km', '0'),
         ]);
 
         $this->text('Editado com Sucesso');

@@ -55,7 +55,14 @@ final class ConfiguracaoSistema
                     token,
                     instancia,
                     ativo,
-                    pedido_minimo
+                    pedido_minimo,
+                    mostrar_aberto,
+                    entrega_distancia,
+                    chave_api_maps,
+                    latitude_rest,
+                    longitude_rest,
+                    distancia_entrega_km,
+                    valor_km
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -86,7 +93,14 @@ final class ConfiguracaoSistema
                     :token,
                     :instancia,
                     :ativo,
-                    :pedido_minimo
+                    :pedido_minimo,
+                    :mostrar_aberto,
+                    :entrega_distancia,
+                    :chave_api_maps,
+                    :latitude_rest,
+                    :longitude_rest,
+                    :distancia_entrega_km,
+                    :valor_km
                 )'
             );
 
@@ -121,6 +135,13 @@ final class ConfiguracaoSistema
                 ':instancia' => '',
                 ':ativo' => 'Sim',
                 ':pedido_minimo' => 0.00,
+                ':mostrar_aberto' => 'Sim',
+                ':entrega_distancia' => 'Não',
+                ':chave_api_maps' => '',
+                ':latitude_rest' => '',
+                ':longitude_rest' => '',
+                ':distancia_entrega_km' => 0,
+                ':valor_km' => 0,
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -173,7 +194,14 @@ final class ConfiguracaoSistema
                 banner_rotativo = :banner_rotativo,
                 token = :token,
                 instancia = :instancia,
-                pedido_minimo = :pedido_minimo
+                pedido_minimo = :pedido_minimo,
+                mostrar_aberto = :mostrar_aberto,
+                entrega_distancia = :entrega_distancia,
+                chave_api_maps = :chave_api_maps,
+                latitude_rest = :latitude_rest,
+                longitude_rest = :longitude_rest,
+                distancia_entrega_km = :distancia_entrega_km,
+                valor_km = :valor_km
             WHERE id = :id'
         );
 
@@ -186,6 +214,10 @@ final class ConfiguracaoSistema
         $cnpjValor = trim((string) ($dados['cnpj'] ?? $dados['cnpj_sistema'] ?? $atual['cnpj_sistema']));
         $pedidoMinimoRaw = str_replace(',', '.', trim((string) ($dados['pedido_minimo'] ?? $atual['pedido_minimo'])));
         $pedidoMinimo = max(0.0, (float) $pedidoMinimoRaw);
+        $mostrarAberto = (($dados['mostrar_aberto'] ?? $atual['mostrar_aberto']) === 'Não') ? 'Não' : 'Sim';
+        $entregaDistancia = (($dados['entrega_distancia'] ?? $atual['entrega_distancia']) === 'Sim') ? 'Sim' : 'Não';
+        $distanciaEntregaKm = max(0, (int) ($dados['distancia_entrega_km'] ?? $atual['distancia_entrega_km']));
+        $valorKm = max(0, (int) ($dados['valor_km'] ?? $atual['valor_km']));
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -219,6 +251,13 @@ final class ConfiguracaoSistema
             ':token' => trim((string) ($dados['token'] ?? $atual['token'])),
             ':instancia' => trim((string) ($dados['instancia'] ?? $atual['instancia'])),
             ':pedido_minimo' => round($pedidoMinimo, 2),
+            ':mostrar_aberto' => $mostrarAberto,
+            ':entrega_distancia' => $entregaDistancia,
+            ':chave_api_maps' => trim((string) ($dados['chave_api_maps'] ?? $atual['chave_api_maps'])),
+            ':latitude_rest' => trim((string) ($dados['latitude_rest'] ?? $atual['latitude_rest'])),
+            ':longitude_rest' => trim((string) ($dados['longitude_rest'] ?? $atual['longitude_rest'])),
+            ':distancia_entrega_km' => $distanciaEntregaKm,
+            ':valor_km' => $valorKm,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -265,6 +304,13 @@ final class ConfiguracaoSistema
             'instancia' => (string) ($row['instancia'] ?? ''),
             'ativo' => array_key_exists('ativo', $row) ? (string) ($row['ativo'] ?? '') : 'Sim',
             'pedido_minimo' => round((float) ($row['pedido_minimo'] ?? 0), 2),
+            'mostrar_aberto' => (string) ($row['mostrar_aberto'] ?? 'Sim'),
+            'entrega_distancia' => (string) ($row['entrega_distancia'] ?? 'Não'),
+            'chave_api_maps' => (string) ($row['chave_api_maps'] ?? ''),
+            'latitude_rest' => (string) ($row['latitude_rest'] ?? ''),
+            'longitude_rest' => (string) ($row['longitude_rest'] ?? ''),
+            'distancia_entrega_km' => max(0, (int) ($row['distancia_entrega_km'] ?? 0)),
+            'valor_km' => max(0, (int) ($row['valor_km'] ?? 0)),
         ];
     }
 }

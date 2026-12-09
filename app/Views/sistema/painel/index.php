@@ -28,6 +28,13 @@ $bannerRotativo = (string) ($configSistema['banner_rotativo'] ?? 'Sim');
 $tokenWhatsapp = (string) ($configSistema['token'] ?? '');
 $instanciaWhatsapp = (string) ($configSistema['instancia'] ?? '');
 $pedidoMinimo = number_format((float) ($configSistema['pedido_minimo'] ?? 0), 2, '.', '');
+$mostrarAberto = (string) ($configSistema['mostrar_aberto'] ?? 'Sim');
+$entregaDistancia = (string) ($configSistema['entrega_distancia'] ?? 'Não');
+$chaveApiMaps = (string) ($configSistema['chave_api_maps'] ?? '');
+$latitudeRest = (string) ($configSistema['latitude_rest'] ?? '');
+$longitudeRest = (string) ($configSistema['longitude_rest'] ?? '');
+$distanciaEntregaKm = (int) ($configSistema['distancia_entrega_km'] ?? 0);
+$valorKm = (int) ($configSistema['valor_km'] ?? 0);
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -670,7 +677,7 @@ if ($totalPedidosIniciados > 1) {
 					</div>
 
 					<div class="row">
-						<div class="col-md-4">
+						<div class="col-md-3">
 								<label>Token API WhatsApp</label>
 								<input type="text" name="token" id="token" class="form-control" value="<?= $e($tokenWhatsapp) ?>" placeholder="Token da API (opcional)">
 						</div>
@@ -678,9 +685,49 @@ if ($totalPedidosIniciados > 1) {
 								<label>Instância API WhatsApp</label>
 								<input type="text" name="instancia" id="instancia" class="form-control" value="<?= $e($instanciaWhatsapp) ?>" placeholder="Instância da API (opcional)">
 						</div>
-						<div class="col-md-4">
+						<div class="col-md-2">
 								<label>Pedido Mínimo</label>
-								<input type="text" name="pedido_minimo" id="pedido_minimo" class="form-control" value="<?= $e($pedidoMinimo) ?>" placeholder="Valor Mínimo Pedido">
+								<input type="text" name="pedido_minimo" id="pedido_minimo" class="form-control" value="<?= $e($pedidoMinimo) ?>" placeholder="Valor Mínimo">
+						</div>
+						<div class="col-md-3">
+								<label>Mostrar Aberto</label>
+								<select class="form-control" name="mostrar_aberto">
+									<option value="Sim" <?= $mostrarAberto === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $mostrarAberto === 'Não' ? 'selected' : '' ?>>Não</option>
+								</select>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-3">
+								<label>Tipo de Frete</label>
+								<select class="form-control" name="entrega_distancia">
+									<option value="Sim" <?= $entregaDistancia === 'Sim' ? 'selected' : '' ?>>Por Distância</option>
+									<option value="Não" <?= $entregaDistancia === 'Não' ? 'selected' : '' ?>>Local / Bairro</option>
+								</select>
+						</div>
+						<div class="col-md-3">
+								<label>Chave API Maps</label>
+								<input type="text" name="chave_api_maps" id="chave_api_maps" class="form-control" value="<?= $e($chaveApiMaps) ?>" placeholder="API Google Maps">
+						</div>
+						<div class="col-md-3">
+								<label>Latitude Restaurante</label>
+								<input type="text" name="latitude_rest" id="latitude_rest" class="form-control" value="<?= $e($latitudeRest) ?>" placeholder="Coordenadas Latitude">
+						</div>
+						<div class="col-md-3">
+								<label>Longitude Restaurante</label>
+								<input type="text" name="longitude_rest" id="longitude_rest" class="form-control" value="<?= $e($longitudeRest) ?>" placeholder="Coordenadas Longitude">
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-4">
+								<label>Distância Máxima Entrega KM</label>
+								<input type="number" name="distancia_entrega_km" id="distancia_entrega_km" class="form-control" value="<?= $distanciaEntregaKm ?>" placeholder="Entregar até x KM" min="0">
+						</div>
+						<div class="col-md-3">
+								<label>Valor por KM</label>
+								<input type="number" name="valor_km" id="valor_km" class="form-control" value="<?= $valorKm ?>" placeholder="Valor cobrado por KM" min="0">
 						</div>
 					</div>
 

@@ -28,6 +28,9 @@
 		$estoque = (int) ($p['estoque'] ?? 0);
 		$nivelEstoque = (int) ($p['nivel_estoque'] ?? 0);
 		$temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
+		$guarnicoes = (int) ($p['guarnicoes'] ?? 0);
+		$promocao = (string) ($p['promocao'] ?? 'Não');
+		$combo = (string) ($p['combo'] ?? 'Não');
 		$ativo = (string) ($p['ativo'] ?? 'Sim');
 		$alertaEstoque = (string) ($p['alerta_estoque'] ?? '');
 
@@ -53,7 +56,7 @@
 			<td class="esc">R$ <?= $e($valorVendaF) ?></td>
 			<td class="esc"><?= $estoque ?></td>
 			<td>
-				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($guarnicoes) ?>, <?= $js($promocao) ?>, <?= $js($combo) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
 				<big><a href="#" onclick="mostrar(<?= $js($nome) ?>, <?= $js($nomeCat) ?>, <?= $js($descricao) ?>, <?= $js($valorCompraF) ?>, <?= $js($valorVendaF) ?>, <?= $js($estoque) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>)" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
 
@@ -99,7 +102,7 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque) {
+	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque, guarnicoes, promocao, combo) {
 		$('#id').val(id);
 		$('#nome').val(nome);
 		$('#valor_venda').val(valor_venda);
@@ -108,6 +111,9 @@
 		$('#descricao').val(descricao);
 		$('#nivel_estoque').val(nivel_estoque);
 		$('#tem_estoque').val(tem_estoque).change();
+		$('#guarnicoes').val(guarnicoes || 0);
+		$('#promocao').val(promocao || 'Não').change();
+		$('#combo').val(combo || 'Não').change();
 
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
@@ -118,6 +124,9 @@
 	function limparCampos() {
 		$('#id').val('');
 		$('#nome').val('');
+		$('#guarnicoes').val('0');
+		$('#promocao').val('Não').change();
+		$('#combo').val('Não').change();
 		$('#valor_compra').val('');
 		$('#valor_venda').val('');
 		$('#descricao').val('');

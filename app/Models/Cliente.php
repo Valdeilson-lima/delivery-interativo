@@ -152,7 +152,9 @@ final class Cliente
         string $rua,
         string $numero,
         string $complemento,
-        string $bairro
+        string $bairro,
+        string $cep = '',
+        string $cidade = ''
     ): void {
         if ($id <= 0) {
             return;
@@ -161,7 +163,7 @@ final class Cliente
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
             'UPDATE clientes
-             SET rua = :rua, numero = :numero, complemento = :complemento, bairro = :bairro
+             SET rua = :rua, numero = :numero, complemento = :complemento, bairro = :bairro, cep = :cep, cidade = :cidade
              WHERE id = :id'
         );
         $stmt->execute([
@@ -169,6 +171,8 @@ final class Cliente
             ':numero' => trim($numero),
             ':complemento' => trim($complemento),
             ':bairro' => trim($bairro),
+            ':cep' => mb_substr(trim($cep), 0, 20),
+            ':cidade' => mb_substr(trim($cidade), 0, 50),
             ':id' => $id,
         ]);
     }

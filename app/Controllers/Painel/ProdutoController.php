@@ -52,6 +52,8 @@ final class ProdutoController extends BasePainelController
         $nivelEstoque = (int) $this->request->postString('nivel_estoque', '0');
         $temEstoque = trim($this->request->postString('tem_estoque', 'Não'));
         $guarnicoes = (int) $this->request->postString('guarnicoes', '0');
+        $promocao = trim($this->request->postString('promocao', 'Não'));
+        $combo = trim($this->request->postString('combo', 'Não'));
 
         if ($categoria <= 0) {
             $this->text('Cadastre uma Categoria de Produtos para o Produto');
@@ -91,6 +93,8 @@ final class ProdutoController extends BasePainelController
             'nivel_estoque' => $nivelEstoque,
             'tem_estoque' => $temEstoque === 'Sim' ? 'Sim' : 'Não',
             'guarnicoes' => $guarnicoes,
+            'promocao' => $promocao === 'Sim' ? 'Sim' : 'Não',
+            'combo' => $combo === 'Sim' ? 'Sim' : 'Não',
             'url' => Slug::gerar($nome),
         ]);
 

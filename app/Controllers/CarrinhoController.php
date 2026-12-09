@@ -40,13 +40,17 @@ final class CarrinhoController extends Controller
 
         $cliente = (new Cliente())->buscarPorTelefone($telefone);
         if ($cliente === null) {
-            $this->text('*******0**0,00**');
+            $this->text('*******0**0,00******');
             return;
         }
 
+        $config = (new ConfiguracaoSistema())->obter();
+        $usaDistancia = ((string) ($config['entrega_distancia'] ?? 'Não')) === 'Sim'
+            && trim((string) ($config['chave_api_maps'] ?? '')) !== '';
+
         $bairro = (string) ($cliente['bairro'] ?? '');
-        $taxa = $bairro !== '' ? (new Bairro())->obterValorPorNome($bairro) : 0.0;
-        $taxaF = Variacao::formatarValor($taxa);
+        $taxa = (!$usaDistancia && $bairro !== '') ? (new Bairro())->obterValorPorNome($bairro) : 0.0;
+        $taxaF = !$usaDistancia ? Variacao::formatarValor($taxa) : '';
 
         $this->text(implode('**', [
             (string) ($cliente['nome'] ?? ''),
@@ -54,9 +58,11 @@ final class CarrinhoController extends Controller
             (string) ($cliente['numero'] ?? ''),
             $bairro,
             (string) ($cliente['complemento'] ?? ''),
-            (string) $taxa,
+            $usaDistancia ? '' : (string) $taxa,
             $taxaF,
             (string) ($cliente['id'] ?? ''),
+            (string) ($cliente['cep'] ?? ''),
+            (string) ($cliente['cidade'] ?? ''),
         ]));
     }
 
@@ -410,6 +416,9 @@ final class CarrinhoController extends Controller
         $mesaPost = trim($this->request->postString('mesa'));
         $cupomValor = max(0.0, (float) str_replace(',', '.', trim($this->request->postString('cupom', '0'))));
         $codigoPix = trim($this->request->postString('codigo_pix'));
+        $cep = trim($this->request->postString('cep'));
+        $cidade = trim($this->request->postString('cidade'));
+        $taxaInformadaRaw = str_replace(',', '.', trim($this->request->postString('taxa_entrega', '')));
 
         $pago = 'Não';
         if ($codigoPix !== '') {
@@ -419,9 +428,17 @@ final class CarrinhoController extends Controller
             }
         }
 
-        $taxaEntrega = $entrega === 'Delivery'
-            ? (new Bairro())->obterValorPorNome($bairro)
-            : 0.0;
+        $config = (new ConfiguracaoSistema())->obter();
+        $usaDistancia = ((string) ($config['entrega_distancia'] ?? 'Não')) === 'Sim'
+            && trim((string) ($config['chave_api_maps'] ?? '')) !== '';
+
+        if ($entrega !== 'Delivery') {
+            $taxaEntrega = 0.0;
+        } elseif ($usaDistancia && $taxaInformadaRaw !== '') {
+            $taxaEntrega = max(0.0, round((float) $taxaInformadaRaw, 2));
+        } else {
+            $taxaEntrega = (new Bairro())->obterValorPorNome($bairro);
+        }
 
         $totalCarrinho = 0.0;
         foreach ($itens as $item) {
@@ -438,9 +455,9 @@ final class CarrinhoController extends Controller
                 $telClientePost,
                 $nomeClientePedido !== '' ? $nomeClientePedido : 'Cliente'
             );
-            $clienteModel->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
+            $clienteModel->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro, $cep, $cidade);
         } elseif ($clienteId > 0) {
-            (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro);
+            (new Cliente())->atualizarEndereco($clienteId, $rua, $numero, $complemento, $bairro, $cep, $cidade);
         }
 
         $totalComFrete = max(0.0, round($totalCarrinho + $taxaEntrega - $cupomValor, 2));
@@ -469,7 +486,6 @@ final class CarrinhoController extends Controller
         $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);
         $carrinhoModel->limparSessao();
 
-        $config = (new ConfiguracaoSistema())->obter();
         $previsaoMinutos = max(0, (int) ($config['previsao_entrega'] ?? 50));
         $horaPedido = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))
             ->modify("+{$previsaoMinutos} minutes")

@@ -2,9 +2,14 @@
 <?php
 $tipoMiniatura = (string) ($configSistema['tipo_miniatura'] ?? 'Cores');
 $bannerRotativoAtivo = ((string) ($configSistema['banner_rotativo'] ?? 'Sim')) === 'Sim';
+$mostrarAberto = ((string) ($configSistema['mostrar_aberto'] ?? 'Sim')) === 'Sim';
 $imagemStatus = (string) ($situacaoFuncionamento['imagem'] ?? 'aberto.png');
 $bannersLista = is_array($banners ?? null) ? $banners : [];
+$combosLista = is_array($combos ?? null) ? $combos : [];
+$promocoesLista = is_array($promocoes ?? null) ? $promocoes : [];
 ?>
+
+<link rel="stylesheet" href="<?= $e($asset('css/style_cards_index.css')) ?>">
 
 <style type="text/css">
 .img-aberto {
@@ -14,6 +19,7 @@ $bannersLista = is_array($banners ?? null) ? $banners : [];
   position:fixed;
   bottom:10px;
   left:0;
+  z-index:300;
 }
 
 @keyframes slidein {
@@ -70,29 +76,118 @@ $bannersLista = is_array($banners ?? null) ? $banners : [];
 		</div>
 	<?php endif; ?>
 
-	<div class="row cards" style="margin-bottom: 60px">
-		<?php foreach ($categorias as $categoria): ?>
-			<?php
-			$cor = (string) ($categoria['cor'] ?? 'azul');
-			$foto = (string) ($categoria['foto'] ?? 'sem-foto.jpg');
-			$nome = (string) ($categoria['nome'] ?? '');
-			$slug = (string) ($categoria['url'] ?? '');
-			$mostrar = (string) ($categoria['mostrar'] ?? '');
-			$fotoUrl = $asset('painel/images/categorias/' . $foto);
-			?>
-			<div class="col-md-4 col-6 <?= $e($mostrar) ?>">
-				<a class="link-card" href="<?= $e($url('categoria-' . rawurlencode($slug))) ?>">
-					<div class="card <?= $e($cor) ?> "<?php if ($tipoMiniatura === 'Foto'): ?> style="background-image: url('<?= $e($fotoUrl) ?>'); background-size: cover; border:none"<?php endif; ?>>
-						<?php if ($tipoMiniatura === 'Foto'): ?>
-							<div class="badge2"><?= $e($nome) ?></div>
-						<?php else: ?>
-							<h3 class="card-title"><?= $e($nome) ?></h3>
-						<?php endif; ?>
-					</div>
-				</a>
+	<!-- Menu Start -->
+	<div class="container-xxl py-5 margin_top_web" style="margin-bottom: 60px; margin-top: 20px;">
+		<div class="margem_container">
+			<div class="text-center ocultar-mobile" style="margin-bottom: 15px">
+				<h5 class="section-title ff-secondary text-center text-primary fw-normal"><span style="color:#FEA116">Nosso Cardápio</span></h5>
 			</div>
-		<?php endforeach; ?>
+			<div class="tab-class text-center">
+				<ul class="nav nav-pills d-inline-flex justify-content-center border-bottom mb-4" style="width:100%;">
+					<li class="nav-item" style="width:34%;">
+						<a class="d-flex align-items-center text-start mx-3 ms-0 pb-3 active link-neutro" data-bs-toggle="pill" href="#tab-1">
+							<img class="icone_mobile" src="<?= $e($asset('img/icone1.png')) ?>" width="50px" height="50px" alt="Categorias">
+							<div class="ps-1">
+								<small class="text-body titulo_icones">Categorias</small>
+								<h6 class="mt-n1 mb-0 subtitulo_icones" style="font-size: 12px">Produtos</h6>
+							</div>
+						</a>
+					</li>
+					<li class="nav-item" style="width:34%;">
+						<a class="d-flex align-items-center text-start mx-3 pb-3 link-neutro" data-bs-toggle="pill" href="#tab-2">
+							<img class="icone_mobile" src="<?= $e($asset('img/icone2.png')) ?>" width="50px" height="50px" alt="Combos">
+							<div class="ps-1">
+								<small class="text-body titulo_icones">Combos</small>
+								<h6 class="mt-n1 mb-0 subtitulo_icones" style="font-size: 12px">Diversos</h6>
+							</div>
+						</a>
+					</li>
+					<li class="nav-item" style="width:32%;">
+						<a class="d-flex align-items-center text-start mx-3 me-0 pb-3 link-neutro" data-bs-toggle="pill" href="#tab-3">
+							<img class="icone_mobile" src="<?= $e($asset('img/icone3.png')) ?>" width="50px" height="50px" alt="Promoções">
+							<div class="ps-1">
+								<small class="text-body titulo_icones">Promoções</small>
+								<h6 class="mt-n1 mb-0 subtitulo_icones" style="font-size: 12px">Ofertas</h6>
+							</div>
+						</a>
+					</li>
+				</ul>
+
+				<div class="tab-content">
+					<div id="tab-1" class="tab-pane fade show p-0 active">
+						<div class="row g-4">
+							<?php foreach ($categorias as $categoria): ?>
+								<?php
+								$foto = (string) ($categoria['foto'] ?? 'sem-foto.jpg');
+								$nome = (string) ($categoria['nome'] ?? '');
+								$descricaoCat = (string) ($categoria['descricao'] ?? '');
+								$slug = (string) ($categoria['url'] ?? '');
+								$mostrar = (string) ($categoria['mostrar'] ?? '');
+								?>
+								<div class="col-md-6 <?= $e($mostrar) ?>">
+									<a href="<?= $e($url('categoria-' . rawurlencode($slug))) ?>" class="link-neutro">
+										<div class="d-flex align-items-center">
+											<img class="flex-shrink-0 img-fluid" src="<?= $e($asset('painel/images/categorias/' . $foto)) ?>" alt="<?= $e($nome) ?>" style="width: 80px;">
+											<div class="w-100 d-flex flex-column text-start ps-4">
+												<h5 class="d-flex justify-content-between border-bottom pb-2">
+													<span class="titulo_itens" style="color:#2d2e2e;"><?= $e($nome) ?></span>
+													<span class="text-primary"></span>
+												</h5>
+												<small class="fst-italic subtitulo_itens" style="color:#474747"><?= $e($descricaoCat) ?></small>
+											</div>
+										</div>
+									</a>
+								</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+
+					<div id="tab-2" class="tab-pane fade show p-0">
+						<div class="row g-4">
+							<?php foreach ($combosLista as $prodCombo): ?>
+								<div class="col-md-6">
+									<a href="<?= $e($url((string) $prodCombo['rota_destino'])) ?>" class="link-neutro">
+										<div class="d-flex align-items-center">
+											<img class="flex-shrink-0 img-fluid" src="<?= $e($asset('painel/images/produtos/' . (string) $prodCombo['foto'])) ?>" alt="" style="width: 70px;">
+											<div class="w-100 d-flex flex-column text-start ps-4">
+												<span class="d-flex justify-content-between border-bottom pb-2">
+													<span class="titulo_itens" style="color:#2d2e2e;"><?= $e((string) $prodCombo['nome']) ?></span>
+													<span class="text-primary valor_itens"><span class="ocultar-mobile">R$ </span><?= $e((string) $prodCombo['valor_venda_formatado']) ?></span>
+												</span>
+												<small class="fst-italic subtitulo_itens" style="color:#474747"><?= $e((string) $prodCombo['descricao_curta']) ?></small>
+											</div>
+										</div>
+									</a>
+								</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+
+					<div id="tab-3" class="tab-pane fade show p-0">
+						<div class="row g-4">
+							<?php foreach ($promocoesLista as $prodPromo): ?>
+								<div class="col-md-6">
+									<a href="<?= $e($url((string) $prodPromo['rota_destino'])) ?>" class="link-neutro">
+										<div class="d-flex align-items-center">
+											<img class="flex-shrink-0 img-fluid" src="<?= $e($asset('painel/images/produtos/' . (string) $prodPromo['foto'])) ?>" alt="" style="width: 70px;">
+											<div class="w-100 d-flex flex-column text-start ps-4">
+												<span class="d-flex justify-content-between border-bottom pb-2">
+													<span class="titulo_itens" style="color:#2d2e2e;"><?= $e((string) $prodPromo['nome']) ?></span>
+													<span class="text-primary valor_itens"><span class="ocultar-mobile">R$ </span><?= $e((string) $prodPromo['valor_venda_formatado']) ?></span>
+												</span>
+												<small class="fst-italic subtitulo_itens" style="color:#474747"><?= $e((string) $prodPromo['descricao_curta']) ?></small>
+											</div>
+										</div>
+									</a>
+								</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
 	</div>
+	<!-- Menu End -->
 
 
 </div>
@@ -111,11 +206,14 @@ $bannersLista = is_array($banners ?? null) ? $banners : [];
 			<span style="margin-left: 15px"><a target="_blank" href="http://api.whatsapp.com/send?1=pt_BR&phone=<?= $e($configSistema['whatsapp_sistema'] ?? '') ?>" class="link-neutro"><i class="bi bi-whatsapp text-success"></i> <?= $e($configSistema['telefone_sistema'] ?? '') ?></a></span>
 			/
 			<span style="margin-left: 15px"><a target="_blank" href="<?= $e($configSistema['instagram_sistema'] ?? '') ?>" class="link-neutro"><i class="bi bi-instagram" style="color:#d11144"></i> @Instagram</a></span>
+			<span class="ocultar-mobile" style="margin-left: 15px"> / <a href="<?= $e($url('sistema')) ?>" class="link-neutro"><i class="bi bi-lock" style="color:red"></i> Painel Sistema</a></span>
 		</div>
 	</div>
 </footer>
 
+<?php if (!($imagemStatus === 'aberto.png' && !$mostrarAberto)): ?>
 <img src="<?= $e($asset('img/' . $imagemStatus)) ?>" width="70px" class="img-aberto" alt="">
+<?php endif; ?>
 
 </body>
 </html>

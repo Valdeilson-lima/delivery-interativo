@@ -178,7 +178,8 @@
 			data: { id: id, acao: acao, telefone: telefone, total: total, pagamento: pagamento, texto: texto },
 			dataType: "text",
 			success: function(mensagem) {
-				if (mensagem.trim() == "Alterado com Sucesso") {
+				var split = mensagem.split("***");
+				if (split[0].trim() == "Alterado com Sucesso") {
 					listar();
 					if (acao.trim() === 'Entrega' && statusWhatsappPedidos === 'Sim' && telefone && telefone !== '55') {
 						var a = document.createElement('a');

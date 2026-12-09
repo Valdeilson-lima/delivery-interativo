@@ -406,7 +406,9 @@ final class Venda
                 COALESCE(c.rua, '') AS rua_cliente,
                 COALESCE(c.numero, '') AS numero_cliente,
                 COALESCE(c.complemento, '') AS complemento_cliente,
-                COALESCE(c.bairro, '') AS bairro_cliente
+                COALESCE(c.bairro, '') AS bairro_cliente,
+                COALESCE(c.cep, '') AS cep_cliente,
+                COALESCE(c.cidade, '') AS cidade_cliente
              FROM vendas v
              LEFT JOIN clientes c ON c.id = v.cliente
              WHERE v.id = :id

@@ -23,6 +23,7 @@ $ruaCliente = (string) ($pedido['rua_cliente'] ?? '');
 $numeroCliente = (string) ($pedido['numero_cliente'] ?? '');
 $complementoCliente = (string) ($pedido['complemento_cliente'] ?? '');
 $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
+$cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -283,7 +284,7 @@ $bairroCliente = (string) ($pedido['bairro_cliente'] ?? '');
 					<b>Endereço para Entrega</b>
 					<br>
 					<?= $e(trim($ruaCliente . ' ' . $numeroCliente . ' ' . $complementoCliente)) ?>
-					<?= $e($bairroCliente) ?>
+					<?= $e(trim($bairroCliente . ' ' . $cidadeCliente)) ?>
 				</th>
 			</tr>
 		<?php endif; ?>

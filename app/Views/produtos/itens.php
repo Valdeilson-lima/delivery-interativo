@@ -77,10 +77,14 @@
 				$hrefProduto = $url('produto-' . rawurlencode($slug) . $querySabor);
 			}
 			$classeSeloEsgotado = $esgotado ? '' : 'ocultar';
+			$ehPromocao = ((string) ($produto['promocao'] ?? 'Não')) === 'Sim';
 			?>
 			<a href="<?= $e($hrefProduto) ?>" class="link-neutro">
 				<li class="list-group-item d-flex justify-content-between align-items-start ">
 					<img class="<?= $e($classeSeloEsgotado) ?>" src="<?= $e($asset('img/esgotado.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px" alt="Esgotado">
+					<?php if (!$esgotado && $ehPromocao): ?>
+						<img src="<?= $e($asset('img/promocao2.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px; opacity:80%" alt="Promoção">
+					<?php endif; ?>
 					<div class="row" style="width:100%">
 						<div class="col-10">
 							<div class="me-auto">

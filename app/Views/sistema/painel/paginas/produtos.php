@@ -85,6 +85,33 @@
 					</div>
 
 					<div class="row">
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="guarnicoes">Qtd Guarnições</label>
+								<input type="number" class="form-control" id="guarnicoes" name="guarnicoes" placeholder="Se Houver" value="0">
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="promocao">Promoção?</label>
+								<select class="form-control" id="promocao" name="promocao" style="width:100%;">
+									<option value="Não">Não</option>
+									<option value="Sim">Sim</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="combo">Combo?</label>
+								<select class="form-control" id="combo" name="combo" style="width:100%;">
+									<option value="Não">Não</option>
+									<option value="Sim">Sim</option>
+								</select>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
 						<div class="col-md-8">
 							<div class="form-group">
 								<label>Foto</label>

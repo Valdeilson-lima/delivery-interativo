@@ -97,6 +97,85 @@ final class Produto
     }
 
     /**
+     * Lista produtos ativos marcados como combo ou promoção para as abas da vitrine Home.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarVitrinePorFlag(string $flag): array
+    {
+        if (!in_array($flag, ['combo', 'promocao'], true)) {
+            return [];
+        }
+
+        $pdo = Database::connection();
+        $produtos = $pdo->query(
+            "SELECT * FROM produtos
+             WHERE ativo = 'Sim' AND {$flag} = 'Sim'
+             ORDER BY id ASC"
+        )->fetchAll();
+
+        if ($produtos === []) {
+            return [];
+        }
+
+        $filtrados = [];
+        foreach ($produtos as $p) {
+            if ((string) ($p['tem_estoque'] ?? 'Não') === 'Sim' && (int) ($p['estoque'] ?? 0) <= 0) {
+                continue;
+            }
+            $filtrados[] = $p;
+        }
+
+        if ($filtrados === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn(array $p): int => (int) $p['id'], $filtrados);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $stmtVar = $pdo->prepare(
+            "SELECT DISTINCT produto FROM variacoes WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtVar->execute($ids);
+        $comVariacoes = array_flip(array_map('intval', $stmtVar->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtAdc = $pdo->prepare(
+            "SELECT DISTINCT produto FROM adicionais WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtAdc->execute($ids);
+        $comAdicionais = array_flip(array_map('intval', $stmtAdc->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtGuar = $pdo->prepare(
+            "SELECT DISTINCT produto FROM guarnicoes WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtGuar->execute($ids);
+        $comGuarnicoes = array_flip(array_map('intval', $stmtGuar->fetchAll(\PDO::FETCH_COLUMN)));
+
+        foreach ($filtrados as &$p) {
+            $prodId = (int) $p['id'];
+            $slug = trim((string) ($p['url'] ?? '')) !== ''
+                ? (string) $p['url']
+                : Slug::gerar((string) ($p['nome'] ?? ''));
+
+            $p['url'] = $slug;
+            $p['foto'] = trim((string) ($p['foto'] ?? '')) !== '' ? (string) $p['foto'] : 'sem-foto.jpg';
+            $p['valor_venda_formatado'] = Variacao::formatarValor((float) ($p['valor_venda'] ?? 0));
+            $p['descricao_curta'] = mb_strimwidth((string) ($p['descricao'] ?? ''), 0, 70, '...', 'UTF-8');
+
+            if (isset($comVariacoes[$prodId])) {
+                $p['rota_destino'] = 'produto-' . rawurlencode($slug);
+            } elseif (isset($comAdicionais[$prodId]) || isset($comGuarnicoes[$prodId])) {
+                $p['rota_destino'] = 'adicionais-' . rawurlencode($slug);
+            } else {
+                $p['rota_destino'] = 'observacoes-' . rawurlencode($slug);
+            }
+        }
+        unset($p);
+
+        return $filtrados;
+    }
+
+    /**
      * Busca um produto pela URL amigável (slug), incluindo a URL da categoria pai.
      *
      * @return array<string, mixed>|null
@@ -287,15 +366,17 @@ final class Produto
             ? trim($dados['url'])
             : Slug::gerar($dados['nome']);
         $guarnicoes = max(0, (int) ($dados['guarnicoes'] ?? 0));
+        $promocao = (($dados['promocao'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
+        $combo = (($dados['combo'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
                 'INSERT INTO produtos (
                     nome, categoria, valor_compra, valor_venda, descricao,
-                    foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes
+                    foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes, promocao, combo
                 ) VALUES (
                     :nome, :categoria, :valor_compra, :valor_venda, :descricao,
-                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes
+                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes, :promocao, :combo
                 )'
             );
             $stmt->execute([
@@ -310,6 +391,8 @@ final class Produto
                 ':ativo' => 'Sim',
                 ':url' => $url,
                 ':guarnicoes' => $guarnicoes,
+                ':promocao' => $promocao,
+                ':combo' => $combo,
             ]);
             return;
         }
@@ -325,7 +408,9 @@ final class Produto
                 nivel_estoque = :nivel_estoque,
                 tem_estoque = :tem_estoque,
                 url = :url,
-                guarnicoes = :guarnicoes
+                guarnicoes = :guarnicoes,
+                promocao = :promocao,
+                combo = :combo
              WHERE id = :id'
         );
         $stmt->execute([
@@ -339,6 +424,8 @@ final class Produto
             ':tem_estoque' => $dados['tem_estoque'],
             ':url' => $url,
             ':guarnicoes' => $guarnicoes,
+            ':promocao' => $promocao,
+            ':combo' => $combo,
             ':id' => $id,
         ]);
     }
