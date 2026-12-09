@@ -1,3 +1,33 @@
+<?php
+if (!isset($e) || !is_callable($e)) {
+	$e = function ($valor) {
+		return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
+	};
+}
+if (!isset($js) || !is_callable($js)) {
+	$js = function ($valor) {
+		return json_encode((string) $valor, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+	};
+}
+if (!isset($json) || !is_callable($json)) {
+	$json = function ($valor) {
+		return json_encode($valor, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+	};
+}
+if (!isset($url) || !is_callable($url)) {
+	$url = function ($rota) {
+		return '/' . ltrim((string) $rota, '/');
+	};
+}
+if (!isset($totalVendasFormatado)) {
+	$totalVendas = 0.0;
+	foreach (($vendas ?? []) as $venda) {
+		$valorVenda = (float) str_replace([',', '.'], ['.', ''], (string) ($venda['valor'] ?? 0));
+		$totalVendas += $valorVenda;
+	}
+	$totalVendasFormatado = number_format($totalVendas, 2, ',', '.');
+}
+?>
 <?php if (!empty($vendas)): ?>
 	<small>
 	<table class="table table-hover" id="tabela">

@@ -1,6 +1,35 @@
+<?php
+if (!isset($url)) {
+	$url = static function (string $path): string {
+		if (function_exists('url')) {
+			return (string) url($path);
+		}
+		return '/' . ltrim($path, '/');
+	};
+}
+
+if (!isset($e)) {
+	$e = static function ($value): string {
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	};
+}
+
+if (!isset($js)) {
+	$js = static function ($value): string {
+		return json_encode($value, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG);
+	};
+}
+
+if (!isset($json)) {
+	$json = static function ($value): string {
+		return json_encode($value, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG);
+	};
+}
+?>
+
 <?php if (!empty($tocarAudio)): ?>
 <audio autoplay="true">
-	<source src="<?= $e($asset('img/audio.mp3')) ?>" type="audio/mpeg" />
+	<source src="<?= $e($url('img/audio.mp3')) ?>" type="audio/mpeg" />
 </audio>
 <?php endif; ?>
 
@@ -105,12 +134,12 @@
 			}
 		}
 
-		$('#todos_pedidos').text(<?= $json((int) $totalPedidos) ?>);
-		$('#ini_pedidos').text(<?= $json((int) $totalIni) ?>);
-		$('#prep_pedidos').text(<?= $json((int) $totalPrep) ?>);
-		$('#ent_pedidos').text(<?= $json((int) $totalEnt) ?>);
-		$('#id_pedido').val(<?= $json((int) $idUltPedido) ?>);
-		$('#total-dos-pedidos').text(<?= $json((int) ($totalDosItensPedidos ?? $totalIni)) ?>);
+		$('#todos_pedidos').text(<?= $json((int) ($totalPedidos ?? 0)) ?>);
+		$('#ini_pedidos').text(<?= $json((int) ($totalIni ?? 0)) ?>);
+		$('#prep_pedidos').text(<?= $json((int) ($totalPrep ?? 0)) ?>);
+		$('#ent_pedidos').text(<?= $json((int) ($totalEnt ?? 0)) ?>);
+		$('#id_pedido').val(<?= $json((int) ($idUltPedido ?? 0)) ?>);
+		$('#total-dos-pedidos').text(<?= $json((int) ($totalDosItensPedidos ?? ($totalIni ?? 0))) ?>);
 	});
 
 	function mostrar(id, cliente, pedido) {
