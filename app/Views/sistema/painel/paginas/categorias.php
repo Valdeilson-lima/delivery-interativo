@@ -248,7 +248,7 @@
 
 	function listarVariacoes(id) {
 		$.ajax({
-			url: basePainel + '/' + pag + '/listar-variacoes',
+			url: painelEndpoint('listar-variacoes'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'html',
@@ -262,7 +262,7 @@
 	function excluirVar(id) {
 		var id_var = $('#id_var').val();
 		$.ajax({
-			url: basePainel + '/' + pag + '/excluir-variacoes',
+			url: painelEndpoint('excluir-variacoes'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'text',
@@ -281,7 +281,7 @@
 		var id_var = $('#id_var').val();
 		var formData = new FormData(this);
 		$.ajax({
-			url: basePainel + '/' + pag + '/inserir-variacoes',
+			url: painelEndpoint('inserir-variacoes'),
 			type: 'POST',
 			data: formData,
 			success: function (mensagem) {
@@ -306,7 +306,7 @@
 
 	function listarAdicionais(id) {
 		$.ajax({
-			url: basePainel + '/' + pag + '/listar-adicionais',
+			url: painelEndpoint('listar-adicionais'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'html',
@@ -320,7 +320,7 @@
 	function excluirAdc(id) {
 		var id_adc = $('#id_adc').val();
 		$.ajax({
-			url: basePainel + '/' + pag + '/excluir-adicionais',
+			url: painelEndpoint('excluir-adicionais'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'text',
@@ -337,7 +337,7 @@
 	function ativarAdc(id, acao) {
 		var id_adc = $('#id_adc').val();
 		$.ajax({
-			url: basePainel + '/' + pag + '/mudar-status-adc',
+			url: painelEndpoint('mudar-status-adc'),
 			method: 'POST',
 			data: {id: id, acao: acao},
 			dataType: 'text',
@@ -356,7 +356,7 @@
 		var id_adc = $('#id_adc').val();
 		var formData = new FormData(this);
 		$.ajax({
-			url: basePainel + '/' + pag + '/inserir-adicionais',
+			url: painelEndpoint('inserir-adicionais'),
 			type: 'POST',
 			data: formData,
 			success: function (mensagem) {
@@ -381,7 +381,7 @@
 
 	function listarBordas(id) {
 		$.ajax({
-			url: basePainel + '/' + pag + '/listar-bordas',
+			url: painelEndpoint('listar-bordas'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'html',
@@ -395,7 +395,7 @@
 	function excluirBordas(id) {
 		var id_bordas = $('#id_bordas').val();
 		$.ajax({
-			url: basePainel + '/' + pag + '/excluir-bordas',
+			url: painelEndpoint('excluir-bordas'),
 			method: 'POST',
 			data: {id: id},
 			dataType: 'text',
@@ -412,7 +412,7 @@
 	function ativarBordas(id, acao) {
 		var id_bordas = $('#id_bordas').val();
 		$.ajax({
-			url: basePainel + '/' + pag + '/mudar-status-bordas',
+			url: painelEndpoint('mudar-status-bordas'),
 			method: 'POST',
 			data: {id: id, acao: acao},
 			dataType: 'text',
@@ -431,7 +431,7 @@
 		var id_bordas = $('#id_bordas').val();
 		var formData = new FormData(this);
 		$.ajax({
-			url: basePainel + '/' + pag + '/inserir-bordas',
+			url: painelEndpoint('inserir-bordas'),
 			type: 'POST',
 			data: formData,
 			success: function (mensagem) {
