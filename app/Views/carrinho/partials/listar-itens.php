@@ -1,3 +1,28 @@
+<?php
+if (!isset($url) || !is_callable($url)) {
+	$url = static function (string $path = ''): string {
+		return '/' . ltrim($path, '/');
+	};
+}
+if (!isset($asset) || !is_callable($asset)) {
+	$asset = $url;
+}
+if (!isset($e) || !is_callable($e)) {
+	$e = static function ($value): string {
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	};
+}
+if (!isset($js) || !is_callable($js)) {
+	$js = static function ($value): string {
+		return json_encode($value, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+	};
+}
+if (!isset($json) || !is_callable($json)) {
+	$json = static function ($value): string {
+		return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+	};
+}
+?>
 <?php if (!empty($itens)): ?>
 	<?php foreach ($itens as $item): ?>
 		<?php
@@ -16,7 +41,7 @@
 		$classeAdc = !empty($item['tem_adicionais']) ? '' : 'ocultar';
 		?>
 		<li class="list-group-item">
-			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="">
+			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="<?= $e('Foto do produto ' . $nomeProduto . ($siglaVariacao !== '' ? ', variação ' . $siglaVariacao : '') . ($nomeBorda !== '' ? ', borda ' . $nomeBorda : '')) ?>">
 			<span class="nome-produto"><b><?= $e($nomeProduto) ?><?= $siglaVariacao !== '' ? ' ' . $e($siglaVariacao) : '' ?></b></span>
 			<?php if ($nomeBorda !== ''): ?>
 				<span style="font-size:11px; color:#450703"><b> - <?= $e($nomeBorda) ?></b></span>
@@ -97,14 +122,18 @@
 		var urlExcluirCarrinho = <?= $json($url('loja/carrinho/excluir')) ?>;
 		var urlListarAdcCarrinho = <?= $json($url('loja/carrinho/adicionais')) ?>;
 
-		$("#total-do-pedido").text(<?= $json($totalCarrinhoFormatado) ?>);
-		$("#total-itens-carrinho").text(<?= $json((string) $totalItens) ?>);
+		$("#total-do-pedido").text(<?= $json((string) ($totalCarrinhoFormatado ?? '0,00')) ?>);
+		$("#total-itens-carrinho").text(<?= $json((string) ($totalItens ?? count($itens))) ?>);
 
 		function mudarQuant(id, quantidade, acao) {
 			$.ajax({
 				url: urlMudarQuantCarrinho,
 				method: 'POST',
-				data: { id: id, quantidade: quantidade, acao: acao },
+				data: {
+					id: id,
+					quantidade: quantidade,
+					acao: acao
+				},
 				dataType: "text",
 				success: function(mensagem) {
 					if (mensagem.trim() == "Alterado com Sucesso") {
@@ -119,7 +148,9 @@
 			$.ajax({
 				url: urlExcluirCarrinho,
 				method: 'POST',
-				data: { id: id },
+				data: {
+					id: id
+				},
 				dataType: "text",
 				success: function(mensagem) {
 					if (mensagem.trim() == "Excluido com Sucesso") {
@@ -168,7 +199,10 @@
 			$.ajax({
 				url: urlListarAdcCarrinho,
 				method: 'POST',
-				data: { id: id, id_sabor: idSabor || 0 },
+				data: {
+					id: id,
+					id_sabor: idSabor || 0
+				},
 				dataType: "html",
 				success: function(result) {
 					$("#listar-adc-carrinho").html(result);
