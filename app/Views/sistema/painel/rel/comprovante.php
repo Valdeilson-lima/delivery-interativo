@@ -219,6 +219,23 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 				</tr>
 			<?php endif; ?>
 
+			<?php if (!empty($item['grades_selecionadas'])): ?>
+				<?php foreach ($item['grades_selecionadas'] as $gr): ?>
+					<?php
+					$partesGr = [];
+					foreach (($gr['itens'] ?? []) as $gi) {
+						$qtdPrefix = ((string) ($gr['tipo_item'] ?? '') === 'Múltiplo') ? '(' . (int) ($gi['quantidade'] ?? 1) . ')' : '';
+						$partesGr[] = $qtdPrefix . (string) ($gi['texto'] ?? '');
+					}
+					?>
+					<tr>
+						<td colspan="3" width="100%">
+							<small><b>&nbsp;&nbsp;&nbsp;<?= $e((string) ($gr['nome_comprovante'] ?? '')) ?> : </b><i><?= $e(implode(', ', $partesGr)) ?></i></small>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
 			<?php if ($obsItem !== ''): ?>
 				<tr>
 					<td colspan="2" width="100%">

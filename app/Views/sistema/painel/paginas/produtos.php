@@ -398,6 +398,123 @@
 	</div>
 </div>
 
+<!-- Modal Grades (Módulo 14) -->
+<div class="modal fade" id="modalGrades" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_nome_grades"></span></h4>
+				<button id="btn-fechar-grades" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<form id="form-grades">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<label>Texto / Título</label>
+								<input maxlength="70" type="text" class="form-control" id="texto_grade" name="texto" placeholder="Ex: Selecione um Tamanho" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label>Nome no Comprovante</label>
+								<input maxlength="70" type="text" class="form-control" id="nome_comprovante_grade" name="nome_comprovante" placeholder="Ex: Tamanho">
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label>Limite (0 = ilimitado)</label>
+								<input type="number" class="form-control" id="limite_grade" name="limite" value="0" min="0">
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<label>Tipo de Item</label>
+								<select class="form-control" id="tipo_item_grade" name="tipo_item">
+									<option value="Único">Seleção Única (Radio)</option>
+									<option value="Múltiplo">Múltiplo (Quantidade +/-)</option>
+									<option value="1 de Cada">1 de Cada (Checkbox)</option>
+									<option value="Variação">Variação (Tamanho)</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-5">
+							<div class="form-group">
+								<label>Tipo de Valor</label>
+								<select class="form-control" id="valor_item_grade" name="valor_item">
+									<option value="Agregado">Agregado (Soma ao Produto)</option>
+									<option value="Único">Único (Define o Valor)</option>
+									<option value="Produto">Produto (Multiplica pelo Valor)</option>
+									<option value="Sem Valor">Sem Valor</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-2" style="margin-top: 22px">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_grades" name="id">
+				</form>
+				<br>
+				<small><div id="mensagem-grades" align="center"></div></small>
+				<hr>
+				<div id="listar-grades"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Itens da Grade (Módulo 14) -->
+<div class="modal fade" id="modalItens" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_nome_itens"></span></h4>
+				<button id="btn-fechar-itens" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<form id="form-itens">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<label>Nome do Item</label>
+								<input maxlength="70" type="text" class="form-control" id="texto_item_grade" name="texto" placeholder="Ex: Bacon / Grande" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label>Valor</label>
+								<input type="text" class="form-control" id="valor_item_g" name="valor" value="0" placeholder="0,00">
+							</div>
+						</div>
+						<div class="col-md-2">
+							<div class="form-group">
+								<label>Limite</label>
+								<input type="number" class="form-control" id="limite_item_g" name="limite" value="0" min="0">
+							</div>
+						</div>
+						<div class="col-md-2" style="margin-top: 22px">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_item" name="id">
+					<input type="hidden" id="id_item_produto" name="id_item_produto">
+				</form>
+				<br>
+				<small><div id="mensagem-itens" align="center"></div></small>
+				<hr>
+				<div id="listar-itens"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
 <script type="text/javascript">var pag = "<?= $e($pag) ?>";</script>
 <script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
 
@@ -721,6 +838,158 @@
 			dataType: "html",
 			success: function (result) {
 				$("#listar_var_cat").html(result);
+			}
+		});
+	}
+
+	function limparCamposGrades() {
+		$('#texto_grade').val('');
+		$('#nome_comprovante_grade').val('');
+		$('#limite_grade').val('0');
+	}
+
+	function listarGrades(id) {
+		$.ajax({
+			url: painelEndpoint('listar-grades'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "html",
+			success: function (result) {
+				$("#listar-grades").html(result);
+				$('#mensagem-excluir-grades').text('');
+			}
+		});
+	}
+
+	$('#form-grades').submit(function (event) {
+		event.preventDefault();
+		var id_grades = $('#id_grades').val();
+		var formData = new FormData(this);
+		$.ajax({
+			url: painelEndpoint('inserir-grades'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-grades').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					listarGrades(id_grades);
+					limparCamposGrades();
+				} else {
+					$('#mensagem-grades').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
+
+	function excluirGrades(id) {
+		var id_grades = $('#id_grades').val();
+		$.ajax({
+			url: painelEndpoint('excluir-grade'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					listarGrades(id_grades);
+				} else {
+					$('#mensagem-excluir-grades').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	function ativarGrades(id, acao) {
+		var id_grades = $('#id_grades').val();
+		$.ajax({
+			url: painelEndpoint('mudar-status-grade'),
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Alterado com Sucesso') {
+					listarGrades(id_grades);
+				} else {
+					$('#mensagem-excluir-grades').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	function limparCamposItens() {
+		$('#texto_item_grade').val('');
+		$('#valor_item_g').val('0');
+		$('#limite_item_g').val('0');
+	}
+
+	function listarItensGrade(id) {
+		$.ajax({
+			url: painelEndpoint('listar-itens'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "html",
+			success: function (result) {
+				$("#listar-itens").html(result);
+				$('#mensagem-excluir-itens').text('');
+			}
+		});
+	}
+
+	$('#form-itens').submit(function (event) {
+		event.preventDefault();
+		var id_item = $('#id_item').val();
+		var formData = new FormData(this);
+		$.ajax({
+			url: painelEndpoint('inserir-itens'),
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-itens').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					listarItensGrade(id_item);
+					limparCamposItens();
+				} else {
+					$('#mensagem-itens').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
+
+	function excluirItensGrade(id) {
+		var id_item = $('#id_item').val();
+		$.ajax({
+			url: painelEndpoint('excluir-item'),
+			method: 'POST',
+			data: { id: id },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					listarItensGrade(id_item);
+				} else {
+					$('#mensagem-excluir-itens').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	function ativarItensGrade(id, acao) {
+		var id_item = $('#id_item').val();
+		$.ajax({
+			url: painelEndpoint('mudar-status-itens'),
+			method: 'POST',
+			data: { id: id, acao: acao },
+			dataType: "text",
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Alterado com Sucesso') {
+					listarItensGrade(id_item);
+				} else {
+					$('#mensagem-excluir-itens').addClass('text-danger').text(mensagem);
+				}
 			}
 		});
 	}

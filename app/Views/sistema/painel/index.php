@@ -36,6 +36,7 @@ $longitudeRest = (string) ($configSistema['longitude_rest'] ?? '');
 $distanciaEntregaKm = (int) ($configSistema['distancia_entrega_km'] ?? 0);
 $valorKm = (int) ($configSistema['valor_km'] ?? 0);
 $maisSaboresConfig = (string) ($configSistema['mais_sabores'] ?? 'Média');
+$seletorApi = (string) ($configSistema['seletor_api'] ?? 'menuia');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -735,6 +736,16 @@ if ($totalPedidosIniciados > 1) {
 								<select class="form-control" name="mais_sabores">
 									<option value="Média" <?= $maisSaboresConfig === 'Média' ? 'selected' : '' ?>>Média dos Valores</option>
 									<option value="Maior Valor" <?= $maisSaboresConfig === 'Maior Valor' ? 'selected' : '' ?>>Maior Valor</option>
+								</select>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-4">
+								<label>Seletor API WhatsApp</label>
+								<select class="form-control" name="seletor_api">
+									<option value="menuia" <?= $seletorApi === 'menuia' ? 'selected' : '' ?>>Menuia</option>
+									<option value="wm" <?= $seletorApi === 'wm' ? 'selected' : '' ?>>WordMensagens</option>
 								</select>
 						</div>
 					</div>

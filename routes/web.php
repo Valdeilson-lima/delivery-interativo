@@ -77,6 +77,11 @@ return static function (Router $router): void {
     $router->post('/js/ajax/add-carrinho-pizza.php', [CarrinhoController::class, 'adicionarPizzaAjax']);
     $router->post('/loja/variacoes-cat/buscar', [ProdutoController::class, 'buscarVariacoesCategoriaAjax']);
     $router->post('/js/ajax/buscar_variacoes.php', [ProdutoController::class, 'buscarVariacoesCategoriaAjax']);
+
+    $router->post('/loja/grades/adicionar-item', [ProdutoController::class, 'adicionarItemGradeAjax']);
+    $router->post('/js/ajax/adicionar_item.php', [ProdutoController::class, 'adicionarItemGradeAjax']);
+    $router->post('/loja/grades/listar-itens', [ProdutoController::class, 'listarItensGradeAjax']);
+    $router->post('/js/ajax/listar_itens_grade.php', [ProdutoController::class, 'listarItensGradeAjax']);
     $router->post('/loja/carrinho/listar', [CarrinhoController::class, 'listarAjax']);
     $router->post('/js/ajax/listar-itens-carrinho.php', [CarrinhoController::class, 'listarAjax']);
     $router->post('/loja/carrinho/quantidade', [CarrinhoController::class, 'mudarQuantidadeAjax']);
@@ -241,6 +246,16 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/produtos/inserir-guarnicoes', [PainelProdutoController::class, 'inserirGuarnicoes']);
     $router->post('/sistema/painel/produtos/excluir-guarnicoes', [PainelProdutoController::class, 'excluirGuarnicoes']);
     $router->post('/sistema/painel/produtos/mudar-status-guar', [PainelProdutoController::class, 'mudarStatusGuarnicoes']);
+
+    $router->post('/sistema/painel/produtos/listar-grades', [PainelProdutoController::class, 'listarGrades']);
+    $router->post('/sistema/painel/produtos/inserir-grades', [PainelProdutoController::class, 'inserirGrades']);
+    $router->post('/sistema/painel/produtos/excluir-grade', [PainelProdutoController::class, 'excluirGrade']);
+    $router->post('/sistema/painel/produtos/mudar-status-grade', [PainelProdutoController::class, 'mudarStatusGrade']);
+
+    $router->post('/sistema/painel/produtos/listar-itens', [PainelProdutoController::class, 'listarItensGrade']);
+    $router->post('/sistema/painel/produtos/inserir-itens', [PainelProdutoController::class, 'inserirItensGrade']);
+    $router->post('/sistema/painel/produtos/excluir-item', [PainelProdutoController::class, 'excluirItemGrade']);
+    $router->post('/sistema/painel/produtos/mudar-status-itens', [PainelProdutoController::class, 'mudarStatusItemGrade']);
 
     // Estoque, Entradas e Saídas
     $router->post('/sistema/painel/estoque/listar', [EstoqueController::class, 'listarEstoque']);

@@ -86,6 +86,21 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 				</div>
 			<?php endif; ?>
 
+			<?php if (!empty($item['grades_selecionadas'])): ?>
+				<?php foreach ($item['grades_selecionadas'] as $gr): ?>
+					<?php
+					$partesGr = [];
+					foreach (($gr['itens'] ?? []) as $gi) {
+						$qtdPrefix = ((string) ($gr['tipo_item'] ?? '') === 'Múltiplo') ? '(' . (int) ($gi['quantidade'] ?? 1) . ')' : '';
+						$partesGr[] = $qtdPrefix . (string) ($gi['texto'] ?? '');
+					}
+					?>
+					<div align="left" class="col-md-12" style="margin-left: 15px">
+						<small><b><?= $e((string) ($gr['nome_comprovante'] ?? '')) ?> : </b><i><?= $e(implode(', ', $partesGr)) ?></i></small>
+					</div>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
 			<?php if ($obsItem !== ''): ?>
 				<div align="left" class="col-md-12" style="margin-left: 15px">
 					<small><b>Observação : </b><?= $e($obsItem) ?></small>

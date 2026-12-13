@@ -66,10 +66,13 @@
 			$descricaoProd = (string) ($produto['descricao'] ?? '');
 			$esgotado = ((string) ($produto['mostrar'] ?? '')) === 'ocultar';
 			$temVariacoes = !isset($produto['tem_variacoes']) || !empty($produto['tem_variacoes']);
+			$temGrades = !empty($produto['tem_grades']);
 			$temAdcOuIng = !empty($produto['tem_adicionais']) || !empty($produto['tem_ingredientes']) || !empty($produto['tem_guarnicoes']);
 			$querySabor = $modoDois && $saboresAtual > 0 ? '?sabores=' . $saboresAtual : '';
 			if ($esgotado) {
 				$hrefProduto = '#';
+			} elseif ($temGrades) {
+				$hrefProduto = $url('adicionais-' . rawurlencode($slug));
 			} elseif (!$temVariacoes) {
 				$prefixo = $temAdcOuIng ? 'adicionais-' : 'observacoes-';
 				$hrefProduto = $url($prefixo . rawurlencode($slug) . $querySabor);

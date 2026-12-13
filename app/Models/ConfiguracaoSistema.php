@@ -63,7 +63,8 @@ final class ConfiguracaoSistema
                     longitude_rest,
                     distancia_entrega_km,
                     valor_km,
-                    mais_sabores
+                    mais_sabores,
+                    seletor_api
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -102,7 +103,8 @@ final class ConfiguracaoSistema
                     :longitude_rest,
                     :distancia_entrega_km,
                     :valor_km,
-                    :mais_sabores
+                    :mais_sabores,
+                    :seletor_api
                 )'
             );
 
@@ -145,6 +147,7 @@ final class ConfiguracaoSistema
                 ':distancia_entrega_km' => 0,
                 ':valor_km' => 0,
                 ':mais_sabores' => 'Média',
+                ':seletor_api' => 'menuia',
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -205,7 +208,8 @@ final class ConfiguracaoSistema
                 longitude_rest = :longitude_rest,
                 distancia_entrega_km = :distancia_entrega_km,
                 valor_km = :valor_km,
-                mais_sabores = :mais_sabores
+                mais_sabores = :mais_sabores,
+                seletor_api = :seletor_api
             WHERE id = :id'
         );
 
@@ -224,6 +228,8 @@ final class ConfiguracaoSistema
         $valorKm = max(0, (int) ($dados['valor_km'] ?? $atual['valor_km']));
         $maisSaboresRaw = trim((string) ($dados['mais_sabores'] ?? $atual['mais_sabores']));
         $maisSabores = $maisSaboresRaw === 'Maior Valor' ? 'Maior Valor' : 'Média';
+        $seletorApiRaw = trim((string) ($dados['seletor_api'] ?? $atual['seletor_api']));
+        $seletorApi = $seletorApiRaw === 'wm' ? 'wm' : 'menuia';
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -265,6 +271,7 @@ final class ConfiguracaoSistema
             ':distancia_entrega_km' => $distanciaEntregaKm,
             ':valor_km' => $valorKm,
             ':mais_sabores' => $maisSabores,
+            ':seletor_api' => $seletorApi,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -319,6 +326,7 @@ final class ConfiguracaoSistema
             'distancia_entrega_km' => max(0, (int) ($row['distancia_entrega_km'] ?? 0)),
             'valor_km' => max(0, (int) ($row['valor_km'] ?? 0)),
             'mais_sabores' => (string) ($row['mais_sabores'] ?? 'Média'),
+            'seletor_api' => (string) ($row['seletor_api'] ?? 'menuia'),
         ];
     }
 }

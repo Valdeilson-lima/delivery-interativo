@@ -7,6 +7,7 @@ namespace App\Controllers\Painel;
 use App\Core\Slug;
 use App\Models\Adicional;
 use App\Models\EstoqueMovimentacao;
+use App\Models\Grade;
 use App\Models\Guarnicao;
 use App\Models\Ingrediente;
 use App\Models\Produto;
@@ -498,6 +499,144 @@ final class ProdutoController extends BasePainelController
 
         if ($id > 0) {
             (new Guarnicao())->alterarStatus($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    // ==================== GRADES E ITENS DE GRADE (Módulo 14) ====================
+
+    public function listarGrades(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $grades = (new Grade())->listarPorProduto($produtoId);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-grades', [
+            'grades' => $grades,
+        ]);
+    }
+
+    public function inserirGrades(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $produtoId = (int) $this->request->postString('id', '0');
+        $texto = trim($this->request->postString('texto'));
+        $tipoItem = trim($this->request->postString('tipo_item', 'Múltiplo'));
+        $valorItem = trim($this->request->postString('valor_item', 'Agregado'));
+        $limite = (int) $this->request->postString('limite', '0');
+        $nomeComprovante = trim($this->request->postString('nome_comprovante'));
+
+        if ($produtoId <= 0 || $texto === '') {
+            $this->text('Preencha o texto da grade!');
+            return;
+        }
+
+        (new Grade())->criarGrade($produtoId, $tipoItem, $valorItem, $texto, $limite, $nomeComprovante);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Grade())->excluirGrade($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Grade())->alterarStatusGrade($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function listarItensGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $gradeId = (int) $this->request->postString('id', '0');
+        $itens = (new Grade())->listarItensPorGrade($gradeId);
+
+        foreach ($itens as &$it) {
+            $it['valor_formatado'] = $this->formatarMoeda((float) ($it['valor'] ?? 0));
+        }
+        unset($it);
+
+        $this->view->render('sistema/painel/paginas/produtos/listar-itens', [
+            'itens' => $itens,
+        ]);
+    }
+
+    public function inserirItensGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $gradeId = (int) $this->request->postString('id', '0');
+        $produtoId = (int) $this->request->postString('id_item_produto', '0');
+        $texto = trim($this->request->postString('texto'));
+        $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+        $limite = (int) $this->request->postString('limite', '0');
+
+        if ($gradeId <= 0 || $texto === '') {
+            $this->text('Preencha o nome do item!');
+            return;
+        }
+
+        (new Grade())->criarItem($produtoId, $gradeId, $texto, $valor, $limite);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirItemGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new Grade())->excluirItem($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function mudarStatusItemGrade(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+
+        if ($id > 0) {
+            (new Grade())->alterarStatusItem($id, $acao);
         }
 
         $this->text('Alterado com Sucesso');

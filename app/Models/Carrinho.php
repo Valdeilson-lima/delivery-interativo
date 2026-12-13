@@ -74,6 +74,9 @@ final class Carrinho
             $totalItem = (float) ($row['total_item'] ?? 0);
             $valorUnit = $totalItem / $quantidade;
             $siglaRaw = trim((string) ($row['sigla_variacao_raw'] ?? ''));
+            if ($siglaRaw === '') {
+                $siglaRaw = $tempModel->buscarVariacaoGradeDoCarrinho($id);
+            }
             $siglaVariacao = $siglaRaw !== '' ? "({$siglaRaw})" : '';
 
             $ingredientes = $tempModel->listarIngredientesDoCarrinho($id);
@@ -125,6 +128,7 @@ final class Carrinho
             $row['valor_unit_formatado'] = Variacao::formatarValor($valorUnit);
             $row['ingredientes_removidos'] = $ingredientes;
             $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
+            $row['grades_selecionadas'] = $tempModel->listarGradesDoCarrinho($id, $produtoId);
             $row['adicionais'] = $adicionais;
             $row['tem_adicionais'] = $temAdicionais;
         }
@@ -371,10 +375,10 @@ final class Carrinho
             $stmt = $pdo->prepare(
                 'INSERT INTO carrinho (
                     sessao, cliente, produto, quantidade, total_item, obs, pedido,
-                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente
+                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente, valor_unitario
                  ) VALUES (
                     :sessao, :cliente, :produto, :quantidade, :total_item, :obs, 0,
-                    CURRENT_DATE, :id_sabor, 0, 0, :variacao, :mesa, :nome_cliente
+                    CURRENT_DATE, :id_sabor, 0, 0, :variacao, :mesa, :nome_cliente, :valor_unitario
                  )
                  RETURNING id'
             );
@@ -389,6 +393,7 @@ final class Carrinho
                 ':variacao' => $variacaoId,
                 ':mesa' => mb_substr(trim($mesa), 0, 25),
                 ':nome_cliente' => mb_substr(trim($nomeCliente), 0, 50),
+                ':valor_unitario' => round($valorProdutoAtual > 0 ? $valorProdutoAtual : ($totalItem / max(1, $quantidade)), 2),
             ]);
 
             $carrinhoId = (int) $stmt->fetchColumn();
@@ -676,6 +681,9 @@ final class Carrinho
             $bordaId = (int) ($row['borda'] ?? 0);
             $nomeBorda = trim((string) ($row['nome_borda_raw'] ?? ''));
             $siglaRaw = trim((string) ($row['sigla_variacao_raw'] ?? ''));
+            if ($siglaRaw === '') {
+                $siglaRaw = $tempModel->buscarVariacaoGradeDoCarrinho($id);
+            }
 
             $row['quantidade'] = max(1, (int) ($row['quantidade'] ?? 1));
             $row['total_item'] = (float) ($row['total_item'] ?? 0);
@@ -687,6 +695,7 @@ final class Carrinho
             $row['adicionais'] = $tempModel->listarAdicionaisDoCarrinho($id, null, $sabores > 0);
             $row['ingredientes_removidos'] = $tempModel->listarIngredientesDoCarrinho($id);
             $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
+            $row['grades_selecionadas'] = $tempModel->listarGradesDoCarrinho($id, $produtoId);
             $row['sub_itens'] = [];
 
             $nomeProdutoTab = trim((string) ($row['nome_produto_tab'] ?? ''));

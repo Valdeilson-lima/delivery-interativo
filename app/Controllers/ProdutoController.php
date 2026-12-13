@@ -12,6 +12,7 @@ use App\Models\Borda;
 use App\Models\Carrinho;
 use App\Models\Categoria;
 use App\Models\Funcionamento;
+use App\Models\Grade;
 use App\Models\Guarnicao;
 use App\Models\Ingrediente;
 use App\Models\ItemTemporario;
@@ -172,11 +173,35 @@ final class ProdutoController extends Controller
 
     public function adicionais(): void
     {
-        (new Carrinho())->obterOuCriarSessao();
+        $sessao = (new Carrinho())->obterOuCriarSessao();
 
         [$produto, $itemVariacao, $urlCompletaLink, $valorBase, $sabores] = $this->resolverProdutoEVariacao();
         if ($produto === null) {
             $this->redirect('');
+            return;
+        }
+
+        $produtoId = (int) ($produto['id'] ?? 0);
+        $grades = (new Grade())->listarAtivasComItensPorProduto($produtoId);
+        if ($grades !== []) {
+            (new ItemTemporario())->limparPendentes($sessao);
+            $temVariacaoGrade = false;
+            foreach ($grades as $g) {
+                if ((string) ($g['tipo_item'] ?? '') === 'Variação') {
+                    $temVariacaoGrade = true;
+                    break;
+                }
+            }
+
+            $valorVenda = (float) ($produto['valor_venda'] ?? 0);
+            $this->render('produtos/adicionais-grades', [
+                'produto' => $produto,
+                'urlCategoria' => (string) ($produto['url_categoria'] ?? ''),
+                'grades' => $grades,
+                'temVariacaoGrade' => $temVariacaoGrade,
+                'valorProduto' => $valorVenda,
+                'valorProdutoFormatado' => Variacao::formatarValor($valorVenda),
+            ]);
             return;
         }
 
@@ -322,6 +347,30 @@ final class ProdutoController extends Controller
 
         $mensagem = (new ItemTemporario())->alternarGuarnicao($sessao, $id, $acao);
         $this->text($mensagem);
+    }
+
+    public function adicionarItemGradeAjax(): void
+    {
+        $sessao = (new Carrinho())->obterOuCriarSessao();
+        $id = (int) $this->request->postString('id', '0');
+        $grade = (int) $this->request->postString('grade', '0');
+        $valor = (float) str_replace(',', '.', $this->request->postString('valor', '0'));
+        $tipo = trim($this->request->postString('tipo', ''));
+        $quantidadeRaw = trim($this->request->postString('quantidade', ''));
+        $quantidade = $quantidadeRaw === '' ? 1 : (int) $quantidadeRaw;
+        $tipagem = trim($this->request->postString('tipagem', ''));
+
+        (new ItemTemporario())->salvarItemGrade($sessao, $id, $grade, $valor, $tipo, $quantidade, $tipagem);
+        $this->text('Alterado com Sucesso');
+    }
+
+    public function listarItensGradeAjax(): void
+    {
+        $sessao = (new Carrinho())->obterOuCriarSessao();
+        $produtoId = (int) $this->request->postString('id', '0');
+
+        $resumo = (new ItemTemporario())->calcularTotalGrade($sessao, $produtoId);
+        $this->text($resumo['total'] . '*' . $resumo['total_formatado'] . '*' . $resumo['valor_produto']);
     }
 
     public function observacoes(): void

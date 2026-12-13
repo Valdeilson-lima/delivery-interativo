@@ -59,6 +59,25 @@ final class Produto
         $stmtGuar->execute($ids);
         $comGuarnicoes = array_flip(array_map('intval', $stmtGuar->fetchAll(\PDO::FETCH_COLUMN)));
 
+        $stmtGrades = $pdo->prepare(
+            "SELECT DISTINCT produto FROM grades WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtGrades->execute($ids);
+        $comGrades = array_flip(array_map('intval', $stmtGrades->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtVarGrades = $pdo->prepare(
+            "SELECT g.produto, ig.texto, ig.valor
+             FROM grades g
+             INNER JOIN itens_grade ig ON ig.grade = g.id AND ig.ativo = 'Sim'
+             WHERE g.produto IN ({$placeholders}) AND g.ativo = 'Sim' AND g.tipo_item = 'Variação'
+             ORDER BY g.id ASC, ig.id ASC"
+        );
+        $stmtVarGrades->execute($ids);
+        $varGradesPorProduto = [];
+        foreach ($stmtVarGrades->fetchAll() as $vg) {
+            $varGradesPorProduto[(int) $vg['produto']][] = $vg;
+        }
+
         foreach ($produtos as &$p) {
             $prodId = (int) $p['id'];
             $temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
@@ -79,12 +98,22 @@ final class Produto
             $p['tem_adicionais'] = isset($comAdicionais[$prodId]);
             $p['tem_ingredientes'] = isset($comIngredientes[$prodId]);
             $p['tem_guarnicoes'] = isset($comGuarnicoes[$prodId]);
+            $p['tem_grades'] = isset($comGrades[$prodId]);
+            $varGrades = $varGradesPorProduto[$prodId] ?? [];
             if (!empty($vars)) {
                 $partes = [];
                 foreach ($vars as $var) {
                     $sigla = (string) ($var['sigla'] ?? '');
                     $valorVarF = Variacao::formatarValor((float) ($var['valor'] ?? 0));
                     $partes[] = "({$sigla}) R$ {$valorVarF}";
+                }
+                $p['resumo_valores'] = implode(' / ', $partes);
+            } elseif (!empty($varGrades)) {
+                $partes = [];
+                foreach ($varGrades as $vg) {
+                    $txt = (string) ($vg['texto'] ?? '');
+                    $valorVgF = Variacao::formatarValor((float) ($vg['valor'] ?? 0));
+                    $partes[] = "({$txt}) R$ {$valorVgF}";
                 }
                 $p['resumo_valores'] = implode(' / ', $partes);
             } else {
@@ -150,6 +179,25 @@ final class Produto
         );
         $stmtGuar->execute($ids);
         $comGuarnicoes = array_flip(array_map('intval', $stmtGuar->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtGrades = $pdo->prepare(
+            "SELECT DISTINCT produto FROM grades WHERE produto IN ({$placeholders}) AND ativo = 'Sim'"
+        );
+        $stmtGrades->execute($ids);
+        $comGrades = array_flip(array_map('intval', $stmtGrades->fetchAll(\PDO::FETCH_COLUMN)));
+
+        $stmtVarGrades = $pdo->prepare(
+            "SELECT g.produto, ig.texto, ig.valor
+             FROM grades g
+             INNER JOIN itens_grade ig ON ig.grade = g.id AND ig.ativo = 'Sim'
+             WHERE g.produto IN ({$placeholders}) AND g.ativo = 'Sim' AND g.tipo_item = 'Variação'
+             ORDER BY g.id ASC, ig.id ASC"
+        );
+        $stmtVarGrades->execute($ids);
+        $varGradesPorProduto = [];
+        foreach ($stmtVarGrades->fetchAll() as $vg) {
+            $varGradesPorProduto[(int) $vg['produto']][] = $vg;
+        }
 
         foreach ($filtrados as &$p) {
             $prodId = (int) $p['id'];

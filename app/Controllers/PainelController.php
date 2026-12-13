@@ -305,6 +305,7 @@ final class PainelController extends BasePainelController
             'distancia_entrega_km' => (int) $this->request->postString('distancia_entrega_km', '0'),
             'valor_km' => (int) $this->request->postString('valor_km', '0'),
             'mais_sabores' => trim($this->request->postString('mais_sabores', 'Média')),
+            'seletor_api' => trim($this->request->postString('seletor_api', 'menuia')),
         ]);
 
         $this->text('Editado com Sucesso');

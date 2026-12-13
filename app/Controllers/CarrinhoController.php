@@ -106,10 +106,21 @@ final class CarrinhoController extends Controller
             $valorBase = $totalInformado / $quantidade;
         }
 
-        $valorAdicionais = (new ItemTemporario())->somarAdicionaisSelecionados($sessao, $produtoId, 0);
-        $valorUnitario = ($variacaoParam !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
-            ? ($valorBase + $valorAdicionais)
-            : $valorBase;
+        $tempModel = new ItemTemporario();
+        $temGradesAtivas = (new \App\Models\Grade())->produtoTemGradesAtivas($produtoId);
+        if ($temGradesAtivas) {
+            $resumoGrade = $tempModel->calcularTotalGrade($sessao, $produtoId);
+            $valorBase = (float) ($resumoGrade['valor_produto'] ?? $valorBase);
+            $valorUnitario = (float) ($resumoGrade['total'] ?? 0);
+            if ($valorUnitario <= 0 && $totalInformado > 0) {
+                $valorUnitario = $totalInformado;
+            }
+        } else {
+            $valorAdicionais = $tempModel->somarAdicionaisSelecionados($sessao, $produtoId, 0);
+            $valorUnitario = ($variacaoParam !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
+                ? ($valorBase + $valorAdicionais)
+                : $valorBase;
+        }
         $totalItem = round($valorUnitario * $quantidade, 2);
 
         $clienteId = $telefone !== ''
@@ -547,6 +558,16 @@ final class CarrinhoController extends Controller
                 if (!empty($it['nome_borda'])) {
                     $mensagem .= '   _Borda: ' . (string) $it['nome_borda'] . '_%0A';
                 }
+                foreach (($it['grades_selecionadas'] ?? []) as $gr) {
+                    $itensTxt = [];
+                    foreach (($gr['itens'] ?? []) as $gi) {
+                        $prefixoQtd = ((string) ($gr['tipo_item'] ?? '') === 'Múltiplo') ? '(' . (int) ($gi['quantidade'] ?? 1) . ') ' : '';
+                        $itensTxt[] = $prefixoQtd . (string) ($gi['texto'] ?? '');
+                    }
+                    if ($itensTxt !== []) {
+                        $mensagem .= '   *' . (string) ($gr['nome_comprovante'] ?? '') . ':* ' . implode(', ', $itensTxt) . '%0A';
+                    }
+                }
                 if (!empty($it['obs'])) {
                     $mensagem .= ' ```Observações: ' . (string) $it['obs'] . '```%0A';
                 }
@@ -564,7 +585,8 @@ final class CarrinhoController extends Controller
                 (string) ($config['instancia'] ?? ''),
                 (string) ($config['token'] ?? ''),
                 $telWhats,
-                $mensagem
+                $mensagem,
+                (string) ($config['seletor_api'] ?? 'menuia')
             );
         }
 

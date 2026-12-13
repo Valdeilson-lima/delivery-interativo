@@ -84,6 +84,8 @@
 				<a href="#" onclick="ingredientes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Ingredientes do Produto"><i class="fa fa-cutlery text-cinza"></i></a>
 
 				<a class="<?= $e($ocultarAd) ?>" href="#" onclick="adicionais(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Adicionais do Produto"><i class="fa fa-plus text-verde"></i></a>
+
+				<a href="#" onclick="grades(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Grades do Produto"><i class="fa fa-th-list text-primary"></i></a>
 			</td>
 		</tr>
 	<?php endforeach; ?>
@@ -188,5 +190,13 @@
 		listarAdicionais(id);
 		$('#modalAdicionais').modal('show');
 		limparCamposAdc();
+	}
+
+	function grades(id, nome) {
+		$('#titulo_nome_grades').text(nome);
+		$('#id_grades').val(id);
+		listarGrades(id);
+		$('#modalGrades').modal('show');
+		limparCamposGrades();
 	}
 </script>
