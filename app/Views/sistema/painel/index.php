@@ -111,6 +111,26 @@ if ($totalPedidosIniciados > 1) {
 			width: 100%;
 			height: 295px;
 		}
+		#tabela td:last-child {
+			white-space: nowrap;
+		}
+		#tabela td:last-child a {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			padding: 3px 4px;
+			border-radius: 4px;
+			transition: background-color 0.15s ease, transform 0.12s ease;
+		}
+		#tabela td:last-child a:hover {
+			background-color: rgba(0, 0, 0, 0.06);
+			transform: scale(1.12);
+			text-decoration: none;
+		}
+		#tabela td img {
+			border-radius: 6px;
+			object-fit: cover;
+		}
 	</style>
 	<!--pie-chart --><!-- index page sales reviews visitors pie chart -->
 	<script src="<?= $e($asset('painel/js/pie-chart.js')) ?>" type="text/javascript"></script>

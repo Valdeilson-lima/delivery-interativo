@@ -1,6 +1,6 @@
 <?php $partial('layouts/cabecalho'); ?>
 
-<div class="main-container">
+<div class="main-container di-has-sticky-bar">
 
 	<nav class="navbar bg-light fixed-top" style="box-shadow: 0px 3px 5px rgba(0, 0, 0, 0.20);">
 		<div class="container-fluid">
@@ -16,10 +16,11 @@
 	<ol class="list-group" style="margin-top: 65px">
 
 		<?php if (!empty($variacoesCat)): ?>
-			<ul class="list-group form-check" style="padding-left:0;">
-				<span style="font-size:14px; background:#7a0404; padding:4px 0; width:100%; color:#FFF; display:block;">
-					<span style="margin-left:20px">Escolha o tamanho</span>
-				</span>
+			<div class="di-section-bar">
+				<span>Escolha o tamanho</span>
+				<span class="di-section-badge">Obrigatório</span>
+			</div>
+			<ul class="list-group form-check" id="lista-variacoes-cat" style="padding-left:0;">
 				<?php foreach ($variacoesCat as $vc): ?>
 					<?php
 					$idVar = (int) ($vc['id'] ?? 0);
@@ -28,8 +29,8 @@
 					$descricaoVar = (string) ($vc['descricao'] ?? '');
 					$saboresVar = (int) ($vc['sabores'] ?? 1);
 					?>
-					<li onclick="selecVar(<?= $js($siglaVar) ?>, <?= $js($idVar) ?>)" class="list-group-item d-flex justify-content-between align-items-center" style="cursor:pointer;">
-						<small>(<?= $e($siglaVar) ?>) <?= $e($nomeVar) ?> / <?= $e($descricaoVar) ?> / <small>Até <?= $e((string) $saboresVar) ?> Sabores</small></small>
+					<li id="li_var_<?= $e($siglaVar) ?>" onclick="selecVar(<?= $js($siglaVar) ?>, <?= $js($idVar) ?>)" class="list-group-item d-flex justify-content-between align-items-center" style="cursor:pointer;">
+						<small><b>(<?= $e($siglaVar) ?>) <?= $e($nomeVar) ?></b> · <?= $e($descricaoVar) ?> · <span class="text-muted">Até <?= $e((string) $saboresVar) ?> Sabores</span></small>
 						<input onchange="selecionarVar(<?= $js($siglaVar) ?>, <?= $js($idVar) ?>)" class="form-check-input" type="radio" value="<?= $e($siglaVar) ?>" name="variacoes" id="variacoes_<?= $e($siglaVar) ?>">
 					</li>
 				<?php endforeach; ?>
@@ -37,12 +38,13 @@
 		<?php endif; ?>
 
 		<?php if (!empty($bordas)): ?>
-			<ul class="list-group form-check" style="margin-bottom:15px; padding-left:0;">
-				<span style="font-size:14px; background:#7a0404; padding:4px 0; width:100%; color:#FFF; display:block;">
-					<span style="margin-left:20px">Escolha a borda</span>
-				</span>
-				<li onclick="selectBorda('0')" class="list-group-item d-flex justify-content-between align-items-center" style="cursor:pointer;">
-					<small>Sem Borda + <span class="text-success">R$ 0,00</span></small>
+			<div class="di-section-bar">
+				<span>Escolha a borda</span>
+				<span class="di-section-badge">Opcional</span>
+			</div>
+			<ul class="list-group form-check" id="lista-bordas" style="margin-bottom:15px; padding-left:0;">
+				<li id="li_borda_0" onclick="selectBorda('0')" class="list-group-item d-flex justify-content-between align-items-center di-selected" style="cursor:pointer;">
+					<small>Sem Borda <span class="text-success fw-semibold">+ R$ 0,00</span></small>
 					<input onchange="selecionarBorda('0')" class="form-check-input" type="radio" name="borda" id="borda_0" checked value="0">
 				</li>
 				<?php foreach ($bordas as $b): ?>
@@ -51,17 +53,18 @@
 					$nomeBor = (string) ($b['nome'] ?? '');
 					$valorBorF = (string) ($b['valor_formatado'] ?? '0,00');
 					?>
-					<li onclick="selectBorda(<?= $js((string) $idBor) ?>)" class="list-group-item d-flex justify-content-between align-items-center" style="cursor:pointer;">
-						<small><?= $e($nomeBor) ?> + <span class="text-success">R$ <?= $e($valorBorF) ?></span></small>
+					<li id="li_borda_<?= $e((string) $idBor) ?>" onclick="selectBorda(<?= $js((string) $idBor) ?>)" class="list-group-item d-flex justify-content-between align-items-center" style="cursor:pointer;">
+						<small><?= $e($nomeBor) ?> <span class="text-success fw-semibold">+ R$ <?= $e($valorBorF) ?></span></small>
 						<input onchange="selecionarBorda(<?= $js((string) $idBor) ?>)" class="form-check-input" type="radio" name="borda" id="borda_<?= $e((string) $idBor) ?>" value="<?= $e((string) $idBor) ?>">
 					</li>
 				<?php endforeach; ?>
 			</ul>
 		<?php endif; ?>
 
-		<span style="font-size:14px; background:#7a0404; padding:4px 0; width:100%; color:#FFF; display:block;">
-			<span style="margin-left:20px">Escolha <span id="quant_sabores"> os </span> sabores</span>
-		</span>
+		<div class="di-section-bar">
+			<span>Escolha <span id="quant_sabores">os</span> sabores</span>
+			<span class="di-section-badge" id="badge_sabores">0 selecionados</span>
+		</div>
 
 		<?php foreach ($produtos as $produto): ?>
 			<?php
@@ -73,7 +76,7 @@
 			$fotoProduto = (string) ($produto['foto'] ?? 'sem-foto.jpg');
 			$variacoesProduto = is_array($produto['variacoes'] ?? null) ? $produto['variacoes'] : [];
 			?>
-			<li class="list-group-item d-flex justify-content-between align-items-start" style="position:relative;">
+			<li id="li_pizza_<?= $e((string) $idProduto) ?>" class="list-group-item d-flex justify-content-between align-items-start" style="position:relative;">
 				<?php if ($esgotado): ?>
 					<img class="<?= $e($mostrarEsgotado) ?>" src="<?= $e($asset('img/esgotado.png')) ?>" width="65px" height="65px" style="position:absolute; right:0; top:0px">
 				<?php else: ?>
@@ -112,16 +115,17 @@
 		<?php endforeach; ?>
 
 		<?php if (!empty($adicionaisCat)): ?>
-			<span style="font-size:14px; background:#7a0404; padding:4px 0; width:100%; color:#FFF; display:block; margin-top:10px;">
-				<span style="margin-left:20px">Escolha os Adicionais</span>
-			</span>
+			<div class="di-section-bar">
+				<span>Escolha os Adicionais</span>
+				<span class="di-section-badge">Opcional</span>
+			</div>
 			<?php foreach ($adicionaisCat as $adc): ?>
 				<?php
 				$idAdc = (int) ($adc['id'] ?? 0);
 				$nomeAdc = (string) ($adc['nome'] ?? '');
 				$valorAdcF = (string) ($adc['valor_formatado'] ?? '0,00');
 				?>
-				<li class="list-group-item d-flex justify-content-between align-items-start">
+				<li id="li_adc_<?= $e((string) $idAdc) ?>" class="list-group-item d-flex justify-content-between align-items-start">
 					<div class="row" style="width:100%;">
 						<div class="col-10">
 							<div class="me-auto">
@@ -148,11 +152,17 @@
 		<input type="hidden" id="ids">
 		<input type="hidden" id="quantidade_sabores">
 
-		<div class="d-grid gap-2 mt-4 mb-4">
-			<a href="#" onclick="addCarrinho(); return false;" class="btn btn-primary botao-carrinho">Adicionar ao Carrinho</a>
-		</div>
-
 	</ol>
+</div>
+
+<div class="di-sticky-bar">
+	<div class="di-sticky-bar-inner">
+		<div class="di-sticky-summary">
+			<span class="di-sticky-label">Seleção atual</span>
+			<span class="di-sticky-value" id="sticky_pizza_resumo" style="font-size:15px;">Escolha o tamanho</span>
+		</div>
+		<a href="#" onclick="addCarrinho(); return false;" class="btn btn-primary botao-carrinho">Adicionar ao Carrinho</a>
+	</div>
 </div>
 
 <script type="text/javascript">
@@ -161,18 +171,27 @@
 	var urlAdicionais = <?= $js($url('loja/adicionais/alternar')) ?>;
 	var urlCarrinho = <?= $js($url('carrinho')) ?>;
 
+	function atualizarResumoSabores() {
+		var ids = $('#ids').val();
+		var qtdSel = ids ? (ids.split('-').length - 1) : 0;
+		var maxSab = parseInt($('#quantidade_sabores').val() || '0', 10);
+		var txtBadge = maxSab > 0 ? (qtdSel + ' / ' + maxSab + ' sabores') : (qtdSel + ' selecionados');
+		$('#badge_sabores').text(txtBadge);
+		$('#sticky_pizza_resumo').text(maxSab > 0 ? txtBadge : 'Escolha o tamanho');
+	}
+
 	function addCarrinho() {
 		var variacao = $('#variacao_sel').val();
 		var borda = $('#borda_sel').val();
 
 		if (variacao == "") {
-			alert("Selecione um Tamanho");
+			showToast("Selecione um tamanho antes de continuar.");
 			return;
 		}
 
 		var ids = $('#ids').val();
 		if (ids == "") {
-			alert("Selecione pelo menos um sabor de pizza!");
+			showToast("Selecione pelo menos um sabor!");
 			return;
 		}
 
@@ -181,7 +200,7 @@
 		var id_prod = ids.split("-");
 
 		if (quantidade_sabores > 0 && (id_prod.length - 1) > quantidade_sabores) {
-			alert('Você pode escolher só até ' + quantidade_sabores + ' Sabores!');
+			showToast('Você pode escolher até ' + quantidade_sabores + ' sabores para este tamanho!');
 			return;
 		}
 
@@ -194,7 +213,7 @@
 				if (mensagem.trim() == "Inserido com Sucesso") {
 					window.location = urlCarrinho;
 				} else {
-					alert(mensagem);
+					showToast(mensagem);
 				}
 			}
 		});
@@ -202,6 +221,8 @@
 
 	function selecionarVar(sigla, id) {
 		$('#variacao_sel').val(id);
+		$('#lista-variacoes-cat li').removeClass('di-selected');
+		$('#li_var_' + sigla).addClass('di-selected');
 
 		$.ajax({
 			url: urlBuscarVariacoes,
@@ -209,8 +230,9 @@
 			data: {id: id},
 			dataType: "text",
 			success: function (mensagem) {
-				$('#quant_sabores').text(" até " + mensagem.trim());
+				$('#quant_sabores').text("até " + mensagem.trim());
 				$('#quantidade_sabores').val(mensagem.trim());
+				atualizarResumoSabores();
 			}
 		});
 	}
@@ -218,6 +240,8 @@
 	function selecionarBorda(id) {
 		var val = $('#borda_' + id).val();
 		$('#borda_sel').val(val);
+		$('#lista-bordas li').removeClass('di-selected');
+		$('#li_borda_' + id).addClass('di-selected');
 	}
 
 	function selecionar(id) {
@@ -226,14 +250,19 @@
 			if (ids.indexOf(id + '-') === -1) {
 				$('#ids').val(ids + id + '-');
 			}
+			$('#li_pizza_' + id).addClass('di-selected');
 		} else {
 			$('#ids').val(ids.replace(id + '-', ''));
+			$('#li_pizza_' + id).removeClass('di-selected');
 		}
+		atualizarResumoSabores();
 	}
 
 	function func_adicional(id) {
 		var val = $('#adicional_' + id).val();
-		var acao = $('#adicional_' + id).is(":checked") ? 'Sim' : 'Não';
+		var marcado = $('#adicional_' + id).is(":checked");
+		var acao = marcado ? 'Sim' : 'Não';
+		$('#li_adc_' + id).toggleClass('di-selected', marcado);
 		adicionar(val, acao, 'Sim');
 	}
 

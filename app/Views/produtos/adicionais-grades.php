@@ -7,7 +7,7 @@ $urlCat = (string) ($urlCategoria ?? '');
 $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 ?>
 
-<div class="main-container">
+<div class="main-container di-has-sticky-bar">
 
 	<nav class="navbar bg-light fixed-top" style="box-shadow: 0px 3px 5px rgba(0, 0, 0, 0.20);">
 		<div class="container-fluid">
@@ -32,13 +32,15 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 			?>
 			<div class="titulo-itens">
 				<input type="hidden" id="qt_<?= $idGrade ?>" value="0">
-				<?= $e($textoGrade) ?>
+				<span><?= $e($textoGrade) ?></span>
 				<?php if ($limiteGrade > 0): ?>
-					<span style="font-size:13px; color:#000">(até <?= $limiteGrade ?> itens!)</span>
+					<span class="di-section-badge" id="badge_grade_<?= $idGrade ?>">0 / <?= $limiteGrade ?></span>
+				<?php elseif ($tipoItem === 'Variação' || $tipoItem === 'Único'): ?>
+					<span class="di-section-badge">Escolha 1</span>
 				<?php endif; ?>
 			</div>
 
-			<ol class="list-group">
+			<ol class="list-group" id="lista_grade_<?= $idGrade ?>">
 				<?php foreach ($itensGrade as $it): ?>
 					<?php
 					$idItem = (int) ($it['id'] ?? 0);
@@ -48,7 +50,7 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 					$limiteItem = (int) ($it['limite'] ?? 0);
 					$ocultarValor = $valorItemGrade > 0 ? '' : 'ocultar';
 					?>
-					<li class="list-group-item">
+					<li id="li_grade_item_<?= $idItem ?>" class="list-group-item">
 						<?= $e($textoItem) ?>
 						<span class="valor-item <?= $e($ocultarValor) ?>">(R$ <?= $e($valorItemGradeF) ?>)</span>
 						<?php if ($limiteItem > 0): ?>
@@ -76,13 +78,8 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 		<?php endforeach; ?>
 	</div>
 
-	<div class="total">
-		<input type="hidden" id="valor_total_produto" value="<?= $e((string) $valorProduto) ?>">
-		<input type="hidden" id="valor_total_input" value="<?= $e((string) $valorProduto) ?>">
-		R$ <b><span id="valor_item_quantF"><?= $e($valorProdutoFormatado) ?></span></b>
-	</div>
-
-	<hr>
+	<input type="hidden" id="valor_total_produto" value="<?= $e((string) $valorProduto) ?>">
+	<input type="hidden" id="valor_total_input" value="<?= $e((string) $valorProduto) ?>">
 
 	<div class="destaque-qtd">
 		<b>QUANTIDADE</b>
@@ -100,11 +97,17 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 	<div class="destaque-qtd">
 		<b>OBSERVAÇÕES</b>
 		<div class="form-group mt-3">
-			<textarea maxlength="255" class="form-control" name="obs" id="obs"></textarea>
+			<textarea maxlength="255" class="form-control" name="obs" id="obs" placeholder="Alguma observação especial?"></textarea>
 		</div>
 	</div>
+</div>
 
-	<div class="d-grid gap-2 mt-4 mb-4">
+<div class="di-sticky-bar">
+	<div class="di-sticky-bar-inner">
+		<div class="di-sticky-summary">
+			<span class="di-sticky-label">Total do item</span>
+			<span class="di-sticky-value">R$ <span id="valor_item_quantF"><?= $e($valorProdutoFormatado) ?></span></span>
+		</div>
 		<button type="button" onclick="addCarrinho()" class="btn btn-primary botao-carrinho">Adicionar ao Pedido</button>
 	</div>
 </div>
@@ -125,14 +128,24 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 		var qtd_marcada = parseFloat($('#qt_' + grade).val() || '0');
 		var limGrade = parseInt(limite_grade || '0', 10);
 
-		if (tipo === '1 de Cada' && limGrade > 0) {
-			var qtd_marcada_final = $('#grade_item_' + id).is(':checked') ? (qtd_marcada + 1) : (qtd_marcada - 1);
-			if (qtd_marcada_final > limGrade) {
-				alert('O limite para essa escolha é de ' + limGrade + ' Itens!');
-				$('#grade_item_' + id).prop('checked', false);
-				return;
+		if (tipo === '1 de Cada') {
+			var marcadoCheck = $('#grade_item_' + id).is(':checked');
+			if (limGrade > 0) {
+				var qtd_marcada_final = marcadoCheck ? (qtd_marcada + 1) : (qtd_marcada - 1);
+				if (qtd_marcada_final > limGrade) {
+					showToast('O limite para essa escolha é de ' + limGrade + ' itens!');
+					$('#grade_item_' + id).prop('checked', false);
+					return;
+				}
+				$('#qt_' + grade).val(Math.max(0, qtd_marcada_final));
+				$('#badge_grade_' + grade).text(Math.max(0, qtd_marcada_final) + ' / ' + limGrade);
 			}
-			$('#qt_' + grade).val(Math.max(0, qtd_marcada_final));
+			$('#li_grade_item_' + id).toggleClass('di-selected', marcadoCheck);
+		} else if (tipo === 'Único' || tipo === 'Variação') {
+			$('#lista_grade_' + grade + ' li').removeClass('di-selected');
+			$('#li_grade_item_' + id).addClass('di-selected');
+		} else if (tipo === 'Múltiplo') {
+			$('#li_grade_item_' + id).toggleClass('di-selected', parseInt(quantidade || '0', 10) > 0);
 		}
 
 		$.ajax({
@@ -172,17 +185,20 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 		var limGrade = parseInt(limite_grade || '0', 10);
 
 		if (limItem > 0 && quantidade > limItem) {
-			alert('A quantidade de itens não pode ser maior que ' + limItem);
+			showToast('A quantidade deste item não pode ser maior que ' + limItem);
 			return;
 		}
 
 		var qt_grade = parseInt($('#qt_' + grade).val() || '0', 10) + 1;
 		if (limGrade > 0 && qt_grade > limGrade) {
-			alert('A quantidade de itens selecionados não pode ser maior que ' + limGrade);
+			showToast('O limite para esta seção é de ' + limGrade + ' itens.');
 			return;
 		}
 
 		$('#qt_' + grade).val(qt_grade);
+		if (limGrade > 0) {
+			$('#badge_grade_' + grade).text(qt_grade + ' / ' + limGrade);
+		}
 		$('#quantidade_item_' + item).val(quantidade);
 		itens(item, grade, valor, tipo, quantidade, tipagem, 0);
 	}
@@ -194,8 +210,12 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 			return;
 		}
 
+		var limGrade = parseInt(limite_grade || '0', 10);
 		var qt_grade = Math.max(0, parseInt($('#qt_' + grade).val() || '0', 10) - 1);
 		$('#qt_' + grade).val(qt_grade);
+		if (limGrade > 0) {
+			$('#badge_grade_' + grade).text(qt_grade + ' / ' + limGrade);
+		}
 		$('#quantidade_item_' + item).val(quantidade);
 		itens(item, grade, valor, tipo, quantidade, tipagem, 0);
 	}
@@ -226,12 +246,12 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 		var valor_produto = parseFloat($('#valor_total_produto').val() || '0');
 
 		if (total_item <= 0 && valor_produto <= 0) {
-			alert('O valor do Pedido é zero, selecione as opções!');
+			showToast('Selecione as opções antes de adicionar ao pedido!');
 			return;
 		}
 
 		if (valor_produto <= 0 && temVarGrade === 'Sim') {
-			alert('Selecione a Variação do Item');
+			showToast('Selecione o tamanho / variação do item.');
 			return;
 		}
 
@@ -244,7 +264,7 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 				if (mensagem.trim() === 'Inserido com Sucesso') {
 					window.location = urlCarrinho;
 				} else {
-					alert(mensagem);
+					showToast(mensagem);
 				}
 			}
 		});

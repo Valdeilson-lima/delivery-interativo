@@ -34,6 +34,21 @@
 				<?php endforeach; ?>
 			<?php endif; ?>
 
+			<?php if (!empty($item['grades_selecionadas'])): ?>
+				<div class="di-cart-grades">
+					<?php foreach ($item['grades_selecionadas'] as $gr): ?>
+						<?php
+						$partesGr = [];
+						foreach (($gr['itens'] ?? []) as $gi) {
+							$qtdPref = ((string) ($gr['tipo_item'] ?? '') === 'Múltiplo') ? '(' . (int) ($gi['quantidade'] ?? 1) . ') ' : '';
+							$partesGr[] = $qtdPref . (string) ($gi['texto'] ?? '');
+						}
+						?>
+						<div><b><?= $e((string) ($gr['nome_comprovante'] ?? '')) ?>:</b> <?= $e(implode(', ', $partesGr)) ?></div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
 			<a href="#" onclick="return excluir(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
 
 			<div id="popup-excluir<?= $id ?>" class="overlay-excluir">

@@ -1,5 +1,14 @@
+<?php
+$e ??= static function ($value): string {
+	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+};
+$asset ??= static function (string $path): string {
+	return $path;
+};
+?>
 <!DOCTYPE html>
 <html>
+
 <head>
 	<title><?= $e($configSistema['nome_sistema'] ?? ($app['nome'] ?? 'Delivery Interativo')) ?></title>
 	<meta charset="utf-8" />
@@ -23,9 +32,33 @@
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.3/font/bootstrap-icons.css">
 
 	<link rel="stylesheet" type="text/css" href="<?= $e($asset('css/style.css')) ?>">
+	<link rel="stylesheet" type="text/css" href="<?= $e($asset('css/modern-ui.css')) ?>">
 
 	<script src="<?= $e($asset('js/jquery-3.4.1.min.js')) ?>"></script>
+	<script type="text/javascript">
+		window.showToast = function(msg, tipo) {
+			var box = document.getElementById('di-toast-container');
+			if (!box) {
+				box = document.createElement('div');
+				box.id = 'di-toast-container';
+				box.className = 'di-toast-container';
+				document.body.appendChild(box);
+			}
+			var el = document.createElement('div');
+			el.className = 'di-toast ' + (tipo === 'ok' ? 'di-toast-ok' : 'di-toast-warn');
+			el.textContent = msg;
+			box.appendChild(el);
+			setTimeout(function() {
+				el.style.opacity = '0';
+				el.style.transition = 'opacity 0.25s ease';
+				setTimeout(function() {
+					el.remove();
+				}, 260);
+			}, 3200);
+		};
+	</script>
 
 
 </head>
+
 <body>
