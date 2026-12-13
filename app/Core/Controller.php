@@ -76,4 +76,14 @@ abstract class Controller
 
         echo $content;
     }
+
+    protected function html(string $content, int $status = 200): void
+    {
+        if (!headers_sent()) {
+            http_response_code($status);
+            header('Content-Type: text/html; charset=utf-8');
+        }
+
+        echo $content;
+    }
 }
