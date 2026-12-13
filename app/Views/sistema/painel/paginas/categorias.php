@@ -70,7 +70,7 @@
 						</div>
 						<div class="col-md-4">
 							<div id="divImg">
-								<img src="<?= $e($asset('painel/images/categorias/sem-foto.jpg')) ?>" width="80px" id="target">
+								<img src="painel/images/categorias/sem-foto.jpg" width="80px" id="target">
 							</div>
 						</div>
 					</div>
