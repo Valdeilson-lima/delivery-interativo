@@ -35,6 +35,7 @@ $latitudeRest = (string) ($configSistema['latitude_rest'] ?? '');
 $longitudeRest = (string) ($configSistema['longitude_rest'] ?? '');
 $distanciaEntregaKm = (int) ($configSistema['distancia_entrega_km'] ?? 0);
 $valorKm = (int) ($configSistema['valor_km'] ?? 0);
+$maisSaboresConfig = (string) ($configSistema['mais_sabores'] ?? 'Média');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -728,6 +729,13 @@ if ($totalPedidosIniciados > 1) {
 						<div class="col-md-3">
 								<label>Valor por KM</label>
 								<input type="number" name="valor_km" id="valor_km" class="form-control" value="<?= $valorKm ?>" placeholder="Valor cobrado por KM" min="0">
+						</div>
+						<div class="col-md-5">
+								<label>Cobrar Mais Sabores</label>
+								<select class="form-control" name="mais_sabores">
+									<option value="Média" <?= $maisSaboresConfig === 'Média' ? 'selected' : '' ?>>Média dos Valores</option>
+									<option value="Maior Valor" <?= $maisSaboresConfig === 'Maior Valor' ? 'selected' : '' ?>>Maior Valor</option>
+								</select>
 						</div>
 					</div>
 

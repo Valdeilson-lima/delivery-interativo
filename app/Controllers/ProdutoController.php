@@ -7,6 +7,8 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Session;
 use App\Models\Adicional;
+use App\Models\AdicionalCategoria;
+use App\Models\Borda;
 use App\Models\Carrinho;
 use App\Models\Categoria;
 use App\Models\Funcionamento;
@@ -16,6 +18,7 @@ use App\Models\ItemTemporario;
 use App\Models\Mesa;
 use App\Models\Produto;
 use App\Models\Variacao;
+use App\Models\VariacaoCategoria;
 
 final class ProdutoController extends Controller
 {
@@ -33,6 +36,11 @@ final class ProdutoController extends Controller
             return;
         }
 
+        if ((string) ($categoria['mais_sabores'] ?? 'Não') === 'Sim') {
+            $this->redirect('categoria-sabores-' . rawurlencode((string) ($categoria['url'] ?? '')));
+            return;
+        }
+
         $produtoModel = new Produto();
         $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id']);
 
@@ -43,6 +51,57 @@ final class ProdutoController extends Controller
             'modoDoisSabores' => false,
             'sabores' => $sabores,
         ]);
+    }
+
+    public function pizza(): void
+    {
+        [$slug] = $this->extrairUrlESabores();
+        $categoriaModel = new Categoria();
+
+        $categoria = $slug !== ''
+            ? $categoriaModel->buscarPorUrl($slug)
+            : $categoriaModel->buscarPrimeiraAtiva();
+
+        if ($categoria === null) {
+            $this->redirect('');
+            return;
+        }
+
+        $sessao = (new Carrinho())->obterOuCriarSessao();
+        (new ItemTemporario())->limparPendentes($sessao);
+
+        $categoriaId = (int) $categoria['id'];
+        $variacoesCat = (new VariacaoCategoria())->listarPorCategoria($categoriaId, 'ASC');
+        $bordas = (new Borda())->listarPorCategoria($categoriaId, true);
+        $produtos = (new Produto())->listarVitrinePorCategoria($categoriaId);
+        $adicionaisCat = (new AdicionalCategoria())->listarPorCategoria($categoriaId, true);
+
+        foreach ($bordas as &$b) {
+            $b['valor_formatado'] = Variacao::formatarValor((float) ($b['valor'] ?? 0));
+        }
+        unset($b);
+
+        foreach ($adicionaisCat as &$adc) {
+            $adc['valor_formatado'] = Variacao::formatarValor((float) ($adc['valor'] ?? 0));
+        }
+        unset($adc);
+
+        $this->render('produtos/pizza', [
+            'categoria' => $categoria,
+            'categoriaTitulo' => mb_strtoupper((string) ($categoria['nome'] ?? ''), 'UTF-8'),
+            'variacoesCat' => $variacoesCat,
+            'bordas' => $bordas,
+            'produtos' => $produtos,
+            'adicionaisCat' => $adicionaisCat,
+        ]);
+    }
+
+    public function buscarVariacoesCategoriaAjax(): void
+    {
+        $id = (int) $this->request->postString('id', '0');
+        $varCat = (new VariacaoCategoria())->buscarPorId($id);
+        $sabores = $varCat !== null ? (int) ($varCat['sabores'] ?? 0) : 0;
+        $this->text((string) $sabores);
     }
 
     public function itensDoisSabores(): void
@@ -59,6 +118,11 @@ final class ProdutoController extends Controller
 
         if ($categoria === null) {
             $this->redirect('');
+            return;
+        }
+
+        if ((string) ($categoria['mais_sabores'] ?? 'Não') === 'Sim') {
+            $this->redirect('categoria-sabores-' . rawurlencode((string) ($categoria['url'] ?? '')));
             return;
         }
 
@@ -167,8 +231,9 @@ final class ProdutoController extends Controller
         $sessao = (new Carrinho())->obterOuCriarSessao();
         $id = (int) $this->request->postString('id', '0');
         $acao = trim($this->request->postString('acao', 'Sim'));
+        $cat = trim($this->request->postString('cat', ''));
 
-        (new ItemTemporario())->alternarAdicional($sessao, $id, $acao);
+        (new ItemTemporario())->alternarAdicional($sessao, $id, $acao, $cat);
 
         $this->text('Alterado com Sucesso');
     }

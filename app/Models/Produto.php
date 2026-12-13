@@ -252,7 +252,8 @@ final class Produto
         return $pdo->query(
             "SELECT
                 p.*,
-                COALESCE(c.nome, 'Sem Referência!') AS nome_categoria
+                COALESCE(c.nome, 'Sem Referência!') AS nome_categoria,
+                COALESCE(c.mais_sabores, 'Não') AS mais_sabores
              FROM produtos p
              LEFT JOIN categorias c ON c.id = p.categoria
              ORDER BY p.id DESC"

@@ -33,6 +33,7 @@ return static function (Router $router): void {
     // Rotas principais da loja (MVC + URLs amigáveis do Módulo 5)
     $router->get('/', [HomeController::class, 'index']);
     $router->get('/index', [HomeController::class, 'index']);
+    $router->get('/categoria-sabores-{url}', [ProdutoController::class, 'pizza']);
     $router->get('/categoria-{url}', [ProdutoController::class, 'itens']);
     $router->get('/2sabores-{url}', [ProdutoController::class, 'itensDoisSabores']);
     $router->get('/produto-{url}', [ProdutoController::class, 'variacoes']);
@@ -72,6 +73,10 @@ return static function (Router $router): void {
 
     $router->post('/loja/carrinho/adicionar', [CarrinhoController::class, 'adicionarAjax']);
     $router->post('/js/ajax/add-carrinho.php', [CarrinhoController::class, 'adicionarAjax']);
+    $router->post('/loja/carrinho/adicionar-pizza', [CarrinhoController::class, 'adicionarPizzaAjax']);
+    $router->post('/js/ajax/add-carrinho-pizza.php', [CarrinhoController::class, 'adicionarPizzaAjax']);
+    $router->post('/loja/variacoes-cat/buscar', [ProdutoController::class, 'buscarVariacoesCategoriaAjax']);
+    $router->post('/js/ajax/buscar_variacoes.php', [ProdutoController::class, 'buscarVariacoesCategoriaAjax']);
     $router->post('/loja/carrinho/listar', [CarrinhoController::class, 'listarAjax']);
     $router->post('/js/ajax/listar-itens-carrinho.php', [CarrinhoController::class, 'listarAjax']);
     $router->post('/loja/carrinho/quantidade', [CarrinhoController::class, 'mudarQuantidadeAjax']);
@@ -95,6 +100,7 @@ return static function (Router $router): void {
     // Compatibilidade com URLs legadas da loja (.php)
     $router->get('/index.php', [HomeController::class, 'index']);
     $router->get('/itens.php', [ProdutoController::class, 'itens']);
+    $router->get('/pizza.php', [ProdutoController::class, 'pizza']);
     $router->get('/itens2.php', [ProdutoController::class, 'itensDoisSabores']);
     $router->get('/variacoes.php', [ProdutoController::class, 'variacoes']);
     $router->get('/adicionais.php', [ProdutoController::class, 'adicionais']);
@@ -194,6 +200,17 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/categorias/salvar', [CategoriaController::class, 'salvar']);
     $router->post('/sistema/painel/categorias/excluir', [CategoriaController::class, 'excluir']);
     $router->post('/sistema/painel/categorias/mudar-status', [CategoriaController::class, 'mudarStatus']);
+    $router->post('/sistema/painel/categorias/listar-variacoes', [CategoriaController::class, 'listarVariacoes']);
+    $router->post('/sistema/painel/categorias/inserir-variacoes', [CategoriaController::class, 'inserirVariacoes']);
+    $router->post('/sistema/painel/categorias/excluir-variacoes', [CategoriaController::class, 'excluirVariacoes']);
+    $router->post('/sistema/painel/categorias/listar-adicionais', [CategoriaController::class, 'listarAdicionais']);
+    $router->post('/sistema/painel/categorias/inserir-adicionais', [CategoriaController::class, 'inserirAdicionais']);
+    $router->post('/sistema/painel/categorias/excluir-adicionais', [CategoriaController::class, 'excluirAdicionais']);
+    $router->post('/sistema/painel/categorias/mudar-status-adc', [CategoriaController::class, 'mudarStatusAdicionais']);
+    $router->post('/sistema/painel/categorias/listar-bordas', [CategoriaController::class, 'listarBordas']);
+    $router->post('/sistema/painel/categorias/inserir-bordas', [CategoriaController::class, 'inserirBordas']);
+    $router->post('/sistema/painel/categorias/excluir-bordas', [CategoriaController::class, 'excluirBordas']);
+    $router->post('/sistema/painel/categorias/mudar-status-bordas', [CategoriaController::class, 'mudarStatusBordas']);
 
     // CRUD Produtos, Estoque (Entrada/Saída), Variações, Ingredientes e Adicionais
     $router->post('/sistema/painel/produtos/listar', [PainelProdutoController::class, 'listar']);
@@ -204,6 +221,8 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/produtos/saida', [PainelProdutoController::class, 'saida']);
 
     $router->post('/sistema/painel/produtos/listar-variacoes', [PainelProdutoController::class, 'listarVariacoes']);
+    $router->post('/sistema/painel/produtos/listar-var-cat', [PainelProdutoController::class, 'listarVariacoesCategoria']);
+    $router->post('/sistema/painel/produtos/listar_var_cat.php', [PainelProdutoController::class, 'listarVariacoesCategoria']);
     $router->post('/sistema/painel/produtos/inserir-variacoes', [PainelProdutoController::class, 'inserirVariacoes']);
     $router->post('/sistema/painel/produtos/excluir-variacoes', [PainelProdutoController::class, 'excluirVariacoes']);
     $router->post('/sistema/painel/produtos/mudar-status-var', [PainelProdutoController::class, 'mudarStatusVariacoes']);

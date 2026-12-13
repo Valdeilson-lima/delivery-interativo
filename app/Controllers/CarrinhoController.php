@@ -134,6 +134,41 @@ final class CarrinhoController extends Controller
         $this->text('Inserido com Sucesso');
     }
 
+    public function adicionarPizzaAjax(): void
+    {
+        $carrinhoModel = new Carrinho();
+        $sessao = $carrinhoModel->obterOuCriarSessao();
+
+        $variacaoCatId = (int) $this->request->postString('variacao', '0');
+        $idsRaw = trim($this->request->postString('ids', ''));
+        $obs = trim($this->request->postString('obs', ''));
+        $bordaId = (int) $this->request->postString('borda', '0');
+
+        $ids = [];
+        foreach (explode('-', $idsRaw) as $parte) {
+            $pid = (int) trim($parte);
+            if ($pid > 0) {
+                $ids[] = $pid;
+            }
+        }
+
+        if ($variacaoCatId <= 0 || $ids === []) {
+            $this->text('Selecione o tamanho e pelo menos um sabor!');
+            return;
+        }
+
+        $config = $this->configuracao();
+        $regraMaisSabores = (string) ($config['mais_sabores'] ?? 'Média');
+
+        $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores);
+        if ($carrinhoId <= 0) {
+            $this->text('Não foi possível adicionar o item ao carrinho.');
+            return;
+        }
+
+        $this->text('Inserido com Sucesso');
+    }
+
     public function listarAjax(): void
     {
         $carrinhoModel = new Carrinho();
@@ -507,8 +542,11 @@ final class CarrinhoController extends Controller
             $itensPedido = $carrinhoModel->listarItensPorPedido($pedidoId);
             foreach ($itensPedido as $it) {
                 $sigla = trim((string) ($it['sigla_variacao'] ?? ''));
-                $siglaStr = $sigla !== '' ? "({$sigla})" : '';
+                $siglaStr = $sigla !== '' ? $sigla : '';
                 $mensagem .= '%0A✅' . (int) ($it['quantidade'] ?? 1) . ' - ' . (string) ($it['nome_produto'] ?? '') . ' ' . $siglaStr . '%0A';
+                if (!empty($it['nome_borda'])) {
+                    $mensagem .= '   _Borda: ' . (string) $it['nome_borda'] . '_%0A';
+                }
                 if (!empty($it['obs'])) {
                     $mensagem .= ' ```Observações: ' . (string) $it['obs'] . '```%0A';
                 }

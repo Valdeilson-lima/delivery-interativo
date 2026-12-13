@@ -62,6 +62,18 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 				</div>
 			<?php endif; ?>
 
+			<?php if ((int) ($item['sabores'] ?? 0) > 1): ?>
+				<div align="left" class="col-md-12" style="margin-left: 15px">
+					<small><b>Atenção: </b><?= (int) $item['sabores'] ?> Sabores</small>
+				</div>
+			<?php endif; ?>
+
+			<?php if (trim((string) ($item['nome_borda'] ?? '')) !== ''): ?>
+				<div align="left" class="col-md-12" style="margin-left: 15px">
+					<small><b>Borda: </b><?= $e((string) $item['nome_borda']) ?></small>
+				</div>
+			<?php endif; ?>
+
 			<?php if (!empty($ingredientesRemovidos)): ?>
 				<div align="left" class="col-md-12" style="margin-left: 15px">
 					<small><b>(<?= count($ingredientesRemovidos) ?>) <?= count($ingredientesRemovidos) > 1 ? 'Retirar Ingredientes' : 'Retirar Ingrediente' ?> : </b><?= $e(implode(', ', array_map(static fn (array $i): string => (string) ($i['nome'] ?? ''), $ingredientesRemovidos))) ?></small>

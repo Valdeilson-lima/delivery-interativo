@@ -47,12 +47,15 @@ final class Carrinho
         $stmt = $pdo->prepare(
             "SELECT
                 c.*,
-                COALESCE(p.nome, '') AS nome_produto,
+                COALESCE(c.nome_produto, '') AS nome_produto_tab,
+                COALESCE(p.nome, '') AS nome_produto_ref,
                 COALESCE(NULLIF(p.foto, ''), 'sem-foto.jpg') AS foto_produto,
-                COALESCE(v.sigla, '') AS sigla_variacao_raw
+                COALESCE(v.sigla, '') AS sigla_variacao_raw,
+                COALESCE(b.nome, '') AS nome_borda_raw
              FROM carrinho c
              LEFT JOIN produtos p ON p.id = c.produto
              LEFT JOIN variacoes v ON v.id = c.variacao
+             LEFT JOIN bordas b ON b.id = c.borda
              WHERE c.sessao = :sessao AND c.pedido = 0 AND c.id_sabor = 0
              ORDER BY c.id ASC"
         );
@@ -64,6 +67,9 @@ final class Carrinho
             $id = (int) ($row['id'] ?? 0);
             $produtoId = (int) ($row['produto'] ?? 0);
             $itemGrupo = (int) ($row['item'] ?? 0);
+            $sabores = (int) ($row['sabores'] ?? 0);
+            $bordaId = (int) ($row['borda'] ?? 0);
+            $nomeBorda = trim((string) ($row['nome_borda_raw'] ?? ''));
             $quantidade = max(1, (int) ($row['quantidade'] ?? 1));
             $totalItem = (float) ($row['total_item'] ?? 0);
             $valorUnit = $totalItem / $quantidade;
@@ -71,9 +77,15 @@ final class Carrinho
             $siglaVariacao = $siglaRaw !== '' ? "({$siglaRaw})" : '';
 
             $ingredientes = $tempModel->listarIngredientesDoCarrinho($id);
-            $adicionais = $tempModel->listarAdicionaisDoCarrinho($id, $sessaoAtiva);
+            $adicionais = $tempModel->listarAdicionaisDoCarrinho($id, $sessaoAtiva, $sabores > 0);
             $subItens = [];
-            $nomeProduto = trim((string) ($row['nome_produto'] ?? ''));
+            $nomeProdutoTab = trim((string) ($row['nome_produto_tab'] ?? ''));
+            $nomeProduto = trim((string) ($row['nome_produto_ref'] ?? ''));
+            if ($sabores > 0 && $nomeProdutoTab !== '') {
+                $nomeProduto = $nomeProdutoTab;
+            } elseif ($nomeProduto === '' && $nomeProdutoTab !== '') {
+                $nomeProduto = $nomeProdutoTab;
+            }
             $nomeProdutoIcone = $nomeProduto;
 
             if ($produtoId <= 0 && $itemGrupo > 0) {
@@ -102,6 +114,9 @@ final class Carrinho
             $row['nome_produto'] = $nomeProduto;
             $row['nome_produto_icone'] = $nomeProdutoIcone;
             $row['sigla_variacao'] = $siglaVariacao;
+            $row['sabores'] = $sabores;
+            $row['borda'] = $bordaId;
+            $row['nome_borda'] = $nomeBorda;
             $row['sub_itens'] = $subItens;
             $row['quantidade'] = $quantidade;
             $row['total_item'] = $totalItem;
@@ -123,6 +138,147 @@ final class Carrinho
      *
      * @return array<string, mixed>|null
      */
+    /**
+     * Adiciona uma pizza/item multi-sabores (Módulo 13) ao carrinho,
+     * calculando o preço por Média ou Maior Valor + adicionais da categoria + borda.
+     *
+     * @param list<int> $produtoIds
+     */
+    public function adicionarPizza(
+        string $sessao,
+        int $variacaoCatId,
+        array $produtoIds,
+        string $obs,
+        int $bordaId,
+        string $regraMaisSabores = 'Média'
+    ): int {
+        $idsLimpos = [];
+        foreach ($produtoIds as $pid) {
+            if ($pid > 0) {
+                $idsLimpos[] = $pid;
+            }
+        }
+
+        if ($sessao === '' || $variacaoCatId <= 0 || $idsLimpos === []) {
+            return 0;
+        }
+
+        $pdo = Database::connection();
+        $variacaoCat = (new VariacaoCategoria())->buscarPorId($variacaoCatId);
+        if ($variacaoCat === null) {
+            return 0;
+        }
+
+        $sigla = trim((string) ($variacaoCat['sigla'] ?? ''));
+        $quantidadeSabores = count($idsLimpos);
+        $primeiroIdProduto = $idsLimpos[0];
+        $categoriaId = (int) ($variacaoCat['categoria'] ?? 0);
+
+        $nomes = [];
+        $valores = [];
+        $somaValores = 0.0;
+        $idVariacaoProduto = 0;
+
+        $stmtProd = $pdo->prepare('SELECT id, nome, categoria, valor_venda FROM produtos WHERE id = :id LIMIT 1');
+        $stmtVar = $pdo->prepare(
+            'SELECT id, valor FROM variacoes WHERE produto = :produto AND UPPER(sigla) = UPPER(:sigla) LIMIT 1'
+        );
+
+        foreach ($idsLimpos as $idx => $prodId) {
+            $stmtProd->execute([':id' => $prodId]);
+            $prod = $stmtProd->fetch();
+            if (!is_array($prod)) {
+                continue;
+            }
+
+            $nomeP = trim((string) ($prod['nome'] ?? ''));
+            if ($categoriaId <= 0) {
+                $categoriaId = (int) ($prod['categoria'] ?? 0);
+            }
+
+            if ($idx > 0) {
+                $nomeP = trim(str_ireplace(['Pizza ', 'Pizza', ' de '], ['', '', ' '], $nomeP));
+            }
+            if ($nomeP !== '') {
+                $nomes[] = $nomeP;
+            }
+
+            $stmtVar->execute([
+                ':produto' => $prodId,
+                ':sigla' => $sigla,
+            ]);
+            $varRow = $stmtVar->fetch();
+            if (is_array($varRow)) {
+                $valorP = (float) ($varRow['valor'] ?? 0);
+                $idVariacaoProduto = (int) ($varRow['id'] ?? 0);
+            } else {
+                $valorP = (float) ($prod['valor_venda'] ?? 0);
+            }
+
+            $somaValores += $valorP;
+            $valores[] = $valorP;
+        }
+
+        if ($valores === []) {
+            return 0;
+        }
+
+        $nomeProdutoFinal = mb_substr(implode(' / ', $nomes), 0, 100);
+        if ($regraMaisSabores === 'Média') {
+            $valorFinal = $somaValores / count($valores);
+        } else {
+            $valorFinal = max($valores);
+        }
+
+        $tempModel = new ItemTemporario();
+        $valorFinal += $tempModel->somarAdicionaisCategoriaSelecionados($sessao, 0);
+
+        if ($bordaId > 0) {
+            $borda = (new Borda())->buscarPorId($bordaId);
+            if ($borda !== null) {
+                $valorFinal += (float) ($borda['valor'] ?? 0);
+            }
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                "INSERT INTO carrinho (
+                    sessao, cliente, produto, quantidade, total_item, obs, pedido,
+                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente,
+                    nome_produto, sabores, borda
+                 ) VALUES (
+                    :sessao, 0, :produto, 1, :total_item, :obs, 0,
+                    CURRENT_DATE, 0, :categoria, 0, :variacao, '0', '',
+                    :nome_produto, :sabores, :borda
+                 )
+                 RETURNING id"
+            );
+            $stmt->execute([
+                ':sessao' => $sessao,
+                ':produto' => $primeiroIdProduto,
+                ':total_item' => round($valorFinal, 2),
+                ':obs' => mb_substr(trim($obs), 0, 255),
+                ':categoria' => $categoriaId,
+                ':variacao' => $idVariacaoProduto,
+                ':nome_produto' => $nomeProdutoFinal,
+                ':sabores' => $quantidadeSabores,
+                ':borda' => max(0, $bordaId),
+            ]);
+
+            $carrinhoId = (int) $stmt->fetchColumn();
+            $tempModel->vincularAdicionaisCategoriaAoCarrinho($sessao, $carrinhoId);
+
+            $pdo->commit();
+            return $carrinhoId;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function buscarClienteDaSessao(?string $sessao = null): ?array
     {
         $sessaoAtiva = $sessao ?? $this->obterSessao();
@@ -497,10 +653,14 @@ final class Carrinho
             "SELECT
                 c.*,
                 COALESCE(p.nome, '') AS nome_produto,
-                COALESCE(v.sigla, '') AS sigla_variacao_raw
+                COALESCE(c.nome_produto, '') AS nome_produto_tab,
+                COALESCE(p.nome, '') AS nome_produto_ref,
+                COALESCE(v.sigla, '') AS sigla_variacao_raw,
+                COALESCE(b.nome, '') AS nome_borda_raw
              FROM carrinho c
              LEFT JOIN produtos p ON p.id = c.produto
              LEFT JOIN variacoes v ON v.id = c.variacao
+             LEFT JOIN bordas b ON b.id = c.borda
              WHERE c.pedido = :pedido AND c.id_sabor = 0
              ORDER BY c.id ASC"
         );
@@ -512,16 +672,28 @@ final class Carrinho
             $id = (int) ($row['id'] ?? 0);
             $produtoId = (int) ($row['produto'] ?? 0);
             $itemGrupo = (int) ($row['item'] ?? 0);
+            $sabores = (int) ($row['sabores'] ?? 0);
+            $bordaId = (int) ($row['borda'] ?? 0);
+            $nomeBorda = trim((string) ($row['nome_borda_raw'] ?? ''));
             $siglaRaw = trim((string) ($row['sigla_variacao_raw'] ?? ''));
 
             $row['quantidade'] = max(1, (int) ($row['quantidade'] ?? 1));
             $row['total_item'] = (float) ($row['total_item'] ?? 0);
             $row['total_item_formatado'] = Variacao::formatarValor($row['total_item']);
             $row['sigla_variacao'] = $siglaRaw !== '' ? "({$siglaRaw})" : '';
-            $row['adicionais'] = $tempModel->listarAdicionaisDoCarrinho($id);
+            $row['sabores'] = $sabores;
+            $row['borda'] = $bordaId;
+            $row['nome_borda'] = $nomeBorda;
+            $row['adicionais'] = $tempModel->listarAdicionaisDoCarrinho($id, null, $sabores > 0);
             $row['ingredientes_removidos'] = $tempModel->listarIngredientesDoCarrinho($id);
             $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
             $row['sub_itens'] = [];
+
+            $nomeProdutoTab = trim((string) ($row['nome_produto_tab'] ?? ''));
+            $nomeProdutoRef = trim((string) ($row['nome_produto_ref'] ?? ''));
+            $row['nome_produto'] = ($sabores > 0 && $nomeProdutoTab !== '')
+                ? $nomeProdutoTab
+                : ($nomeProdutoRef !== '' ? $nomeProdutoRef : $nomeProdutoTab);
 
             if ($produtoId <= 0 && $itemGrupo > 0) {
                 $detalhesSabores = $this->carregarSaboresAgrupados($itemGrupo, null, $pedidoId);

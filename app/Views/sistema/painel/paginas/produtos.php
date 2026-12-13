@@ -295,31 +295,16 @@
 			<div class="modal-body">
 				<form id="form-var">
 					<div class="row">
-						<div class="col-md-4">
+						<div class="col-md-6">
 							<div class="form-group">
-								<label for="sigla">Sigla</label>
-								<input maxlength="5" type="text" class="form-control" id="sigla" name="sigla" placeholder="P / M / G">
+								<label for="variacao">Variação</label>
+								<div id="listar_var_cat"></div>
 							</div>
 						</div>
-						<div class="col-md-4">
-							<div class="form-group">
-								<label for="nome_var">Nome</label>
-								<input maxlength="35" type="text" class="form-control" id="nome_var" name="nome" placeholder="Pequena / Média ..." required>
-							</div>
-						</div>
-						<div class="col-md-4">
+						<div class="col-md-3">
 							<div class="form-group">
 								<label for="valor_var">Valor</label>
 								<input type="text" class="form-control" id="valor_var" name="valor" placeholder="50,00" required>
-							</div>
-						</div>
-					</div>
-
-					<div class="row">
-						<div class="col-md-9">
-							<div class="form-group">
-								<label for="descricao_var">Descrição</label>
-								<input maxlength="50" type="text" class="form-control" id="descricao_var" name="descricao" placeholder="8 Fatias">
 							</div>
 						</div>
 						<div class="col-md-3" style="margin-top: 20px">
@@ -725,6 +710,18 @@
 					$('#mensagem-excluir-adc').text(mensagem);
 				}
 			},
+		});
+	}
+
+	function listarVarCat(categoriaId) {
+		$.ajax({
+			url: painelEndpoint('listar-var-cat'),
+			method: 'POST',
+			data: { id: categoriaId },
+			dataType: "html",
+			success: function (result) {
+				$("#listar_var_cat").html(result);
+			}
 		});
 	}
 

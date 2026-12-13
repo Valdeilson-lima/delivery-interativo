@@ -177,6 +177,22 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 				</tr>
 			<?php endif; ?>
 
+			<?php if ((int) ($item['sabores'] ?? 0) > 1): ?>
+				<tr>
+					<td colspan="3" width="100%">
+						<small><b>&nbsp;&nbsp;&nbsp;Atenção: </b><?= (int) $item['sabores'] ?> Sabores</small>
+					</td>
+				</tr>
+			<?php endif; ?>
+
+			<?php if (trim((string) ($item['nome_borda'] ?? '')) !== ''): ?>
+				<tr>
+					<td colspan="3" width="100%">
+						<small><b>&nbsp;&nbsp;&nbsp;Borda: </b><?= $e((string) $item['nome_borda']) ?></small>
+					</td>
+				</tr>
+			<?php endif; ?>
+
 			<?php if (!empty($ingredientesRemovidos)): ?>
 				<?php
 				$qtdIng = count($ingredientesRemovidos);

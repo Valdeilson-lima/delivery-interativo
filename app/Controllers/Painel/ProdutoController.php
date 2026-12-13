@@ -11,6 +11,7 @@ use App\Models\Guarnicao;
 use App\Models\Ingrediente;
 use App\Models\Produto;
 use App\Models\Variacao;
+use App\Models\VariacaoCategoria;
 
 final class ProdutoController extends BasePainelController
 {
@@ -203,6 +204,31 @@ final class ProdutoController extends BasePainelController
         ]);
     }
 
+    public function listarVariacoesCategoria(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $categoriaId = (int) $this->request->postString('id', '0');
+        $variacoesCat = (new VariacaoCategoria())->listarPorCategoria($categoriaId, 'ASC');
+
+        $html = '<select class="form-control" id="variacao" name="variacao" style="width:100%;" required>';
+        if ($variacoesCat !== []) {
+            foreach ($variacoesCat as $vc) {
+                $idVc = (int) ($vc['id'] ?? 0);
+                $siglaVc = htmlspecialchars((string) ($vc['sigla'] ?? ''), ENT_QUOTES, 'UTF-8');
+                $nomeVc = htmlspecialchars((string) ($vc['nome'] ?? ''), ENT_QUOTES, 'UTF-8');
+                $html .= '<option value="' . $idVc . '">' . $siglaVc . ' - ' . $nomeVc . '</option>';
+            }
+        } else {
+            $html .= '<option value="">Cadastre uma Variação na Categoria</option>';
+        }
+        $html .= '</select>';
+
+        $this->html($html);
+    }
+
     public function inserirVariacoes(): void
     {
         if ($this->exigirAutenticacao() === null) {
@@ -210,14 +236,27 @@ final class ProdutoController extends BasePainelController
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
-        $sigla = trim($this->request->postString('sigla'));
-        $nome = trim($this->request->postString('nome'));
+        $variacaoCatId = (int) $this->request->postString('variacao', '0');
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
-        $descricao = trim($this->request->postString('descricao'));
+
+        if ($variacaoCatId > 0) {
+            $varCat = (new VariacaoCategoria())->buscarPorId($variacaoCatId);
+            if ($varCat === null) {
+                $this->text('Variação da categoria não encontrada!');
+                return;
+            }
+            $sigla = str_replace(' ', '', trim((string) ($varCat['sigla'] ?? '')));
+            $nome = trim((string) ($varCat['nome'] ?? ''));
+            $descricao = trim((string) ($varCat['descricao'] ?? ''));
+        } else {
+            $sigla = str_replace(' ', '', trim($this->request->postString('sigla')));
+            $nome = trim($this->request->postString('nome'));
+            $descricao = trim($this->request->postString('descricao'));
+        }
 
         $model = new Variacao();
         if ($sigla !== '' && $model->siglaEmUso($produtoId, $sigla)) {
-            $this->text('Sigla já Cadastrada, escolha outra!!');
+            $this->text('Valor Já Cadastrado para essa variação');
             return;
         }
 

@@ -89,6 +89,136 @@
 	</div>
 </div>
 
+<!-- Modal Variações-->
+<div class="modal fade" id="modalVariacoes" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_nome_var"></span></h4>
+				<button id="btn-fechar-var" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<form id="form-var">
+					<div class="row">
+						<div class="col-md-3">
+							<div class="form-group">
+								<label>Sigla</label>
+								<input maxlength="15" type="text" class="form-control" id="sigla" name="sigla" placeholder="P / M / G" required>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Nome</label>
+								<input maxlength="35" type="text" class="form-control" id="nome_var" name="nome" placeholder="Pequena / Média ..." required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label>Máx Sabores</label>
+								<input type="number" class="form-control" id="sabores" name="sabores" value="0" min="0">
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-9">
+							<div class="form-group">
+								<label>Descrição</label>
+								<input maxlength="50" type="text" class="form-control" id="descricao_var" name="descricao" placeholder="8 Fatias">
+							</div>
+						</div>
+						<div class="col-md-3" style="margin-top: 20px">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_var" name="id">
+				</form>
+				<br>
+				<small><div id="mensagem-var" align="center"></div></small>
+				<hr>
+				<div id="listar-var"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Adicionais-->
+<div class="modal fade" id="modalAdicionais" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_nome_adc"></span></h4>
+				<button id="btn-fechar-adc" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<form id="form-adc">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="nome_adc" name="nome" placeholder="Nome" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="valor_adc" name="valor" placeholder="Valor" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_adc" name="id">
+				</form>
+				<br>
+				<small><div id="mensagem-adc" align="center"></div></small>
+				<hr>
+				<div id="listar-adc"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Bordas-->
+<div class="modal fade" id="modalBordas" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title"><span id="titulo_nome_bordas"></span></h4>
+				<button id="btn-fechar-bordas" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<form id="form-bordas">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="nome_bordas" name="nome" placeholder="Nome" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<input maxlength="50" type="text" class="form-control" id="valor_bordas" name="valor" placeholder="Valor" required>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<button type="submit" class="btn btn-primary">Salvar</button>
+						</div>
+					</div>
+					<input type="hidden" id="id_bordas" name="id">
+				</form>
+				<br>
+				<small><div id="mensagem-bordas" align="center"></div></small>
+				<hr>
+				<div id="listar-bordas"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
 <script type="text/javascript">var pag = "<?= $e($pag) ?>";</script>
 <script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
 
@@ -108,4 +238,214 @@
 			target.src = "";
 		}
 	}
+
+	function limparCamposVar() {
+		$('#sigla').val('');
+		$('#nome_var').val('');
+		$('#descricao_var').val('');
+		$('#sabores').val('0');
+	}
+
+	function listarVariacoes(id) {
+		$.ajax({
+			url: basePainel + '/' + pag + '/listar-variacoes',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function (result) {
+				$('#listar-var').html(result);
+				$('#mensagem-excluir-var').text('');
+			}
+		});
+	}
+
+	function excluirVar(id) {
+		var id_var = $('#id_var').val();
+		$.ajax({
+			url: basePainel + '/' + pag + '/excluir-variacoes',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'text',
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					listarVariacoes(id_var);
+				} else {
+					$('#mensagem-excluir-var').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	$('#form-var').submit(function (event) {
+		event.preventDefault();
+		var id_var = $('#id_var').val();
+		var formData = new FormData(this);
+		$.ajax({
+			url: basePainel + '/' + pag + '/inserir-variacoes',
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-var').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					listarVariacoes(id_var);
+					limparCamposVar();
+				} else {
+					$('#mensagem-var').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
+
+	function limparCamposAdc() {
+		$('#nome_adc').val('');
+		$('#valor_adc').val('');
+	}
+
+	function listarAdicionais(id) {
+		$.ajax({
+			url: basePainel + '/' + pag + '/listar-adicionais',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function (result) {
+				$('#listar-adc').html(result);
+				$('#mensagem-excluir-adc').text('');
+			}
+		});
+	}
+
+	function excluirAdc(id) {
+		var id_adc = $('#id_adc').val();
+		$.ajax({
+			url: basePainel + '/' + pag + '/excluir-adicionais',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'text',
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					listarAdicionais(id_adc);
+				} else {
+					$('#mensagem-excluir-adc').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	function ativarAdc(id, acao) {
+		var id_adc = $('#id_adc').val();
+		$.ajax({
+			url: basePainel + '/' + pag + '/mudar-status-adc',
+			method: 'POST',
+			data: {id: id, acao: acao},
+			dataType: 'text',
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Alterado com Sucesso') {
+					listarAdicionais(id_adc);
+				} else {
+					$('#mensagem-excluir-adc').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	$('#form-adc').submit(function (event) {
+		event.preventDefault();
+		var id_adc = $('#id_adc').val();
+		var formData = new FormData(this);
+		$.ajax({
+			url: basePainel + '/' + pag + '/inserir-adicionais',
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-adc').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					listarAdicionais(id_adc);
+					limparCamposAdc();
+				} else {
+					$('#mensagem-adc').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
+
+	function limparCamposBordas() {
+		$('#nome_bordas').val('');
+		$('#valor_bordas').val('');
+	}
+
+	function listarBordas(id) {
+		$.ajax({
+			url: basePainel + '/' + pag + '/listar-bordas',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'html',
+			success: function (result) {
+				$('#listar-bordas').html(result);
+				$('#mensagem-excluir-bordas').text('');
+			}
+		});
+	}
+
+	function excluirBordas(id) {
+		var id_bordas = $('#id_bordas').val();
+		$.ajax({
+			url: basePainel + '/' + pag + '/excluir-bordas',
+			method: 'POST',
+			data: {id: id},
+			dataType: 'text',
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					listarBordas(id_bordas);
+				} else {
+					$('#mensagem-excluir-bordas').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	function ativarBordas(id, acao) {
+		var id_bordas = $('#id_bordas').val();
+		$.ajax({
+			url: basePainel + '/' + pag + '/mudar-status-bordas',
+			method: 'POST',
+			data: {id: id, acao: acao},
+			dataType: 'text',
+			success: function (mensagem) {
+				if (mensagem.trim() === 'Alterado com Sucesso') {
+					listarBordas(id_bordas);
+				} else {
+					$('#mensagem-excluir-bordas').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
+
+	$('#form-bordas').submit(function (event) {
+		event.preventDefault();
+		var id_bordas = $('#id_bordas').val();
+		var formData = new FormData(this);
+		$.ajax({
+			url: basePainel + '/' + pag + '/inserir-bordas',
+			type: 'POST',
+			data: formData,
+			success: function (mensagem) {
+				$('#mensagem-bordas').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					listarBordas(id_bordas);
+					limparCamposBordas();
+				} else {
+					$('#mensagem-bordas').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
 </script>

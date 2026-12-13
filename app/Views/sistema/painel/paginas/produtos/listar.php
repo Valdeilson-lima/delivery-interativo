@@ -20,6 +20,8 @@
 		$descricao = (string) ($p['descricao'] ?? '');
 		$categoria = (int) ($p['categoria'] ?? 0);
 		$nomeCat = (string) ($p['nome_categoria'] ?? 'Sem Referência!');
+		$maisSabores = (string) ($p['mais_sabores'] ?? 'Não');
+		$ocultarAd = $maisSabores === 'Sim' ? 'ocultar' : '';
 		$valorCompra = (string) ($p['valor_compra'] ?? '0.00');
 		$valorVenda = (string) ($p['valor_venda'] ?? '0.00');
 		$valorCompraF = (string) ($p['valor_compra_formatado'] ?? '0,00');
@@ -77,11 +79,11 @@
 
 				<big><a href="#" onclick="entrada(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($estoque) ?>)" title="Entrada de Produto"><i class="fa fa-sign-in text-verde"></i></a></big>
 
-				<a href="#" onclick="variacoes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Variações do Produto"><i class="fa fa-list text-primary"></i></a>
+				<a href="#" onclick="variacoes(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>)" title="Variações do Produto"><i class="fa fa-list text-primary"></i></a>
 
 				<a href="#" onclick="ingredientes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Ingredientes do Produto"><i class="fa fa-cutlery text-cinza"></i></a>
 
-				<a href="#" onclick="adicionais(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Adicionais do Produto"><i class="fa fa-plus text-verde"></i></a>
+				<a class="<?= $e($ocultarAd) ?>" href="#" onclick="adicionais(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Adicionais do Produto"><i class="fa fa-plus text-verde"></i></a>
 			</td>
 		</tr>
 	<?php endforeach; ?>
@@ -163,10 +165,11 @@
 		$('#modalEntrada').modal('show');
 	}
 
-	function variacoes(id, nome) {
+	function variacoes(id, nome, categoria) {
 		$('#titulo_nome_var').text(nome);
 		$('#id_var').val(id);
 		listarVariacoes(id);
+		listarVarCat(categoria);
 		$('#modalVariacoes').modal('show');
 		limparCamposVar();
 	}

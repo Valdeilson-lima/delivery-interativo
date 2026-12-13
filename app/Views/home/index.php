@@ -123,9 +123,13 @@ $promocoesLista = is_array($promocoes ?? null) ? $promocoes : [];
 								$descricaoCat = (string) ($categoria['descricao'] ?? '');
 								$slug = (string) ($categoria['url'] ?? '');
 								$mostrar = (string) ($categoria['mostrar'] ?? '');
+								$maisSaboresCat = (string) ($categoria['mais_sabores'] ?? 'Não');
+								$rotaCategoria = $maisSaboresCat === 'Sim'
+									? 'categoria-sabores-' . rawurlencode($slug)
+									: 'categoria-' . rawurlencode($slug);
 								?>
 								<div class="col-md-6 <?= $e($mostrar) ?>">
-									<a href="<?= $e($url('categoria-' . rawurlencode($slug))) ?>" class="link-neutro">
+									<a href="<?= $e($url($rotaCategoria)) ?>" class="link-neutro">
 										<div class="d-flex align-items-center">
 											<img class="flex-shrink-0 img-fluid" src="<?= $e($asset('painel/images/categorias/' . $foto)) ?>" alt="<?= $e($nome) ?>" style="width: 80px;">
 											<div class="w-100 d-flex flex-column text-start ps-4">

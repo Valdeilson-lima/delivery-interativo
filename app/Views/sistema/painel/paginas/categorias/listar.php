@@ -20,6 +20,7 @@
 		$descricaoF = (string) ($c['descricao_resumida'] ?? '');
 		$cor = (string) ($c['cor'] ?? 'azul');
 		$maisSabores = (string) ($c['mais_sabores'] ?? 'Não');
+		$ocultarAd = $maisSabores === 'Sim' ? '' : 'ocultar';
 		$foto = (string) ($c['foto'] ?: 'sem-foto.jpg');
 		$ativo = (string) ($c['ativo'] ?? 'Sim');
 
@@ -56,6 +57,12 @@
 				</li>
 
 				<big><a href="#" onclick="ativar(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
+
+				<a href="#" onclick="variacoes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Variações da Categoria"><i class="fa fa-list text-primary"></i></a>
+
+				<a class="<?= $e($ocultarAd) ?>" href="#" onclick="adicionais(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Adicionais da Categoria"><i class="fa fa-plus text-verde"></i></a>
+
+				<a class="<?= $e($ocultarAd) ?>" href="#" onclick="bordas(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Opções de Bordas"><i class="fa fa-plus-circle text-primary"></i></a>
 			</td>
 		</tr>
 	<?php endforeach; ?>
@@ -95,5 +102,29 @@
 		$('#descricao').val('');
 		$('#foto').val('');
 		$('#target').attr('src', basePainelAssets + '/images/categorias/sem-foto.jpg');
+	}
+
+	function variacoes(id, nome) {
+		$('#titulo_nome_var').text(nome);
+		$('#id_var').val(id);
+		listarVariacoes(id);
+		$('#modalVariacoes').modal('show');
+		limparCamposVar();
+	}
+
+	function adicionais(id, nome) {
+		$('#titulo_nome_adc').text(nome);
+		$('#id_adc').val(id);
+		listarAdicionais(id);
+		$('#modalAdicionais').modal('show');
+		limparCamposAdc();
+	}
+
+	function bordas(id, nome) {
+		$('#titulo_nome_bordas').text(nome);
+		$('#id_bordas').val(id);
+		listarBordas(id);
+		$('#modalBordas').modal('show');
+		limparCamposBordas();
 	}
 </script>

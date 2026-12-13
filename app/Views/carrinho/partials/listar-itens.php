@@ -5,6 +5,7 @@
 		$idSaborGrupo = (int) ($item['item'] ?? 0);
 		$nomeProduto = (string) ($item['nome_produto'] ?? 'Produto');
 		$siglaVariacao = (string) ($item['sigla_variacao'] ?? '');
+		$nomeBorda = trim((string) ($item['nome_borda'] ?? ''));
 		$fotoProduto = (string) ($item['foto_produto'] ?? 'sem-foto.jpg');
 		$quantidade = (int) ($item['quantidade'] ?? 1);
 		$totalItemF = (string) ($item['total_item_formatado'] ?? '0,00');
@@ -17,6 +18,9 @@
 		<li class="list-group-item">
 			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="">
 			<span class="nome-produto"><b><?= $e($nomeProduto) ?><?= $siglaVariacao !== '' ? ' ' . $e($siglaVariacao) : '' ?></b></span>
+			<?php if ($nomeBorda !== ''): ?>
+				<span style="font-size:11px; color:#450703"><b> - <?= $e($nomeBorda) ?></b></span>
+			<?php endif; ?>
 
 			<?php if ($totalIngRem > 0): ?>
 				<?php foreach ($ingredientesRemovidos as $idxIng => $ing): ?>

@@ -8,33 +8,36 @@ use App\Core\Database;
 
 final class ItemTemporario
 {
-    public function alternarAdicional(string $sessao, int $adicionalId, string $acao): void
+    public function alternarAdicional(string $sessao, int $adicionalId, string $acao, string $categoria = ''): void
     {
         if ($sessao === '' || $adicionalId <= 0) {
             return;
         }
 
         $pdo = Database::connection();
+        $catFlag = $categoria === 'Sim' ? 'Sim' : '';
 
         if ($acao !== 'Não') {
             $check = $pdo->prepare(
                 "SELECT id FROM temp
-                 WHERE sessao = :sessao AND tabela = 'adicionais' AND id_item = :id_item AND carrinho = 0
+                 WHERE sessao = :sessao AND tabela = 'adicionais' AND id_item = :id_item AND carrinho = 0 AND COALESCE(categoria, '') = :categoria
                  LIMIT 1"
             );
             $check->execute([
                 ':sessao' => $sessao,
                 ':id_item' => $adicionalId,
+                ':categoria' => $catFlag,
             ]);
 
             if ($check->fetch() === false) {
                 $stmt = $pdo->prepare(
-                    "INSERT INTO temp (sessao, tabela, id_item, carrinho, data)
-                     VALUES (:sessao, 'adicionais', :id_item, 0, CURRENT_DATE)"
+                    "INSERT INTO temp (sessao, tabela, id_item, carrinho, data, categoria)
+                     VALUES (:sessao, 'adicionais', :id_item, 0, CURRENT_DATE, :categoria)"
                 );
                 $stmt->execute([
                     ':sessao' => $sessao,
                     ':id_item' => $adicionalId,
+                    ':categoria' => $catFlag,
                 ]);
             }
             return;
@@ -48,6 +51,17 @@ final class ItemTemporario
             ':id_item' => $adicionalId,
             ':sessao' => $sessao,
         ]);
+    }
+
+    public function limparPendentes(string $sessao): void
+    {
+        if ($sessao === '') {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('DELETE FROM temp WHERE carrinho = 0 AND sessao = :sessao');
+        $stmt->execute([':sessao' => $sessao]);
     }
 
     public function alternarIngrediente(string $sessao, int $ingredienteId, string $acao): void
@@ -200,6 +214,45 @@ final class ItemTemporario
         return (float) $stmt->fetchColumn();
     }
 
+    public function somarAdicionaisCategoriaSelecionados(string $sessao, int $carrinhoId = 0): float
+    {
+        if ($sessao === '') {
+            return 0.0;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(ac.valor), 0)
+             FROM temp t
+             INNER JOIN adicionais_cat ac ON ac.id = t.id_item
+             WHERE t.sessao = :sessao
+               AND t.tabela = 'adicionais'
+               AND t.carrinho = :carrinho"
+        );
+        $stmt->execute([
+            ':sessao' => $sessao,
+            ':carrinho' => $carrinhoId,
+        ]);
+
+        return (float) $stmt->fetchColumn();
+    }
+
+    public function vincularAdicionaisCategoriaAoCarrinho(string $sessao, int $carrinhoId): void
+    {
+        if ($sessao === '' || $carrinhoId <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'UPDATE temp SET carrinho = :carrinho WHERE sessao = :sessao AND carrinho = 0'
+        );
+        $stmt->execute([
+            ':carrinho' => $carrinhoId,
+            ':sessao' => $sessao,
+        ]);
+    }
+
     public function vincularAoCarrinho(string $sessao, int $produtoId, int $carrinhoId): void
     {
         if ($sessao === '' || $carrinhoId <= 0) {
@@ -270,22 +323,45 @@ final class ItemTemporario
     /**
      * @return list<array<string, mixed>>
      */
-    public function listarAdicionaisDoCarrinho(int $carrinhoId, ?string $sessao = null): array
+    public function listarAdicionaisDoCarrinho(int $carrinhoId, ?string $sessao = null, bool $daCategoria = false): array
     {
         if ($carrinhoId <= 0) {
             return [];
         }
 
         $pdo = Database::connection();
-        $sql = "SELECT
-                    t.id AS id_temp,
-                    t.id_item,
-                    COALESCE(a.nome, '') AS nome,
-                    COALESCE(a.valor, 0) AS valor
-                FROM temp t
-                INNER JOIN adicionais a ON a.id = t.id_item
-                WHERE t.carrinho = :carrinho
-                  AND t.tabela = 'adicionais'";
+        if ($daCategoria) {
+            $sql = "SELECT
+                        t.id AS id_temp,
+                        t.id_item,
+                        COALESCE(ac.nome, '') AS nome,
+                        COALESCE(ac.valor, 0) AS valor
+                    FROM temp t
+                    INNER JOIN adicionais_cat ac ON ac.id = t.id_item
+                    WHERE t.carrinho = :carrinho
+                      AND t.tabela = 'adicionais'";
+        } else {
+            $sql = "SELECT
+                        t.id AS id_temp,
+                        t.id_item,
+                        CASE
+                            WHEN COALESCE(t.categoria, '') = 'Sim' THEN COALESCE(ac.nome, '')
+                            ELSE COALESCE(a.nome, '')
+                        END AS nome,
+                        CASE
+                            WHEN COALESCE(t.categoria, '') = 'Sim' THEN COALESCE(ac.valor, 0)
+                            ELSE COALESCE(a.valor, 0)
+                        END AS valor
+                    FROM temp t
+                    LEFT JOIN adicionais a ON a.id = t.id_item AND COALESCE(t.categoria, '') <> 'Sim'
+                    LEFT JOIN adicionais_cat ac ON ac.id = t.id_item AND COALESCE(t.categoria, '') = 'Sim'
+                    WHERE t.carrinho = :carrinho
+                      AND t.tabela = 'adicionais'
+                      AND (
+                          (COALESCE(t.categoria, '') = 'Sim' AND ac.id IS NOT NULL)
+                          OR (COALESCE(t.categoria, '') <> 'Sim' AND a.id IS NOT NULL)
+                      )";
+        }
         $params = [':carrinho' => $carrinhoId];
 
         if ($sessao !== null && $sessao !== '') {
@@ -368,9 +444,15 @@ final class ItemTemporario
 
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            "SELECT t.id, COALESCE(a.valor, 0) AS valor
+            "SELECT
+                t.id,
+                CASE
+                    WHEN COALESCE(t.categoria, '') = 'Sim' THEN COALESCE(ac.valor, 0)
+                    ELSE COALESCE(a.valor, 0)
+                END AS valor
              FROM temp t
-             LEFT JOIN adicionais a ON a.id = t.id_item
+             LEFT JOIN adicionais a ON a.id = t.id_item AND COALESCE(t.categoria, '') <> 'Sim'
+             LEFT JOIN adicionais_cat ac ON ac.id = t.id_item AND COALESCE(t.categoria, '') = 'Sim'
              WHERE t.id = :id
                AND t.carrinho = :carrinho
                AND t.sessao = :sessao
