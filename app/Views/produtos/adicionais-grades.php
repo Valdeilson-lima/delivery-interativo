@@ -14,6 +14,9 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 			<div class="navbar-brand">
 				<a href="<?= $e($url($urlCat !== '' ? 'categoria-' . rawurlencode($urlCat) : '')) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px; font-size:14px"><?= $e($nomeProd) ?></span>
+				<?php if (!empty($nomeMesaSessao)): ?>
+					<span class="badge bg-danger ms-1" style="font-size:11px;"><?= $e((string) $nomeMesaSessao) ?></span>
+				<?php endif; ?>
 			</div>
 
 			<?php $partial('partials/icone-carrinho'); ?>

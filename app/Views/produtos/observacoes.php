@@ -24,6 +24,9 @@ $mesaAtual = (string) ($mesaCarrinho ?? '');
 				<?php $rotaVoltar = (!empty($temAdicionaisOuIngredientes) ? 'adicionais-' . $urlCompletaLink : 'produto-' . rawurlencode((string) ($produto['url'] ?? ''))) . $querySabor; ?>
 				<a href="<?= $e($url($rotaVoltar)) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px">Resumo do Item</span>
+				<?php if (!empty($nomeMesaSessao)): ?>
+					<span class="badge bg-danger ms-1" style="font-size:11px;"><?= $e((string) $nomeMesaSessao) ?></span>
+				<?php endif; ?>
 			</div>
 
 			<?php $partial('partials/icone-carrinho'); ?>

@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class FormaPgto
+{
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarTodos(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query('SELECT * FROM formas_pgto ORDER BY id DESC')->fetchAll();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarOrdenadoPorId(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query('SELECT * FROM formas_pgto ORDER BY id ASC')->fetchAll();
+    }
+
+    public function nomeEmUso(string $nome, int $ignorarId = 0): bool
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id FROM formas_pgto WHERE LOWER(nome) = LOWER(:nome) AND id <> :id LIMIT 1');
+        $stmt->execute([
+            ':nome' => trim($nome),
+            ':id' => $ignorarId,
+        ]);
+
+        return $stmt->fetch() !== false;
+    }
+
+    public function salvar(int $id, string $nome): void
+    {
+        $pdo = Database::connection();
+        $nomeLimpo = mb_substr(trim($nome), 0, 35);
+
+        if ($id <= 0) {
+            $stmt = $pdo->prepare('INSERT INTO formas_pgto (nome) VALUES (:nome)');
+            $stmt->execute([':nome' => $nomeLimpo]);
+            return;
+        }
+
+        $stmt = $pdo->prepare('UPDATE formas_pgto SET nome = :nome WHERE id = :id');
+        $stmt->execute([
+            ':nome' => $nomeLimpo,
+            ':id' => $id,
+        ]);
+    }
+
+    public function excluir(int $id): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('DELETE FROM formas_pgto WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+}

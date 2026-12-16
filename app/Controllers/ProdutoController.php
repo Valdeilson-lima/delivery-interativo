@@ -56,6 +56,8 @@ final class ProdutoController extends Controller
             'produtos' => $produtos,
             'modoDoisSabores' => false,
             'sabores' => $sabores,
+            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
+            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
         ]);
     }
 
@@ -99,6 +101,8 @@ final class ProdutoController extends Controller
             'bordas' => $bordas,
             'produtos' => $produtos,
             'adicionaisCat' => $adicionaisCat,
+            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
+            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
         ]);
     }
 
@@ -211,6 +215,8 @@ final class ProdutoController extends Controller
                 'temVariacaoGrade' => $temVariacaoGrade,
                 'valorProduto' => $valorVenda,
                 'valorProdutoFormatado' => Variacao::formatarValor($valorVenda),
+                'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
+                'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
             ]);
             return;
         }
@@ -394,8 +400,10 @@ final class ProdutoController extends Controller
 
     public function observacoes(): void
     {
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $nomeMesaSessao = (string) Session::get('nome_mesa', '');
         $situacao = (new Funcionamento())->situacao();
-        if (!$situacao['aberto']) {
+        if (!$situacao['aberto'] && $idAbMesa <= 0) {
             $mensagemJs = json_encode($situacao['mensagem'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $urlHomeJs = json_encode($this->request->url(''), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             echo "<script>window.alert({$mensagemJs}); window.location={$urlHomeJs};</script>";
@@ -446,6 +454,8 @@ final class ProdutoController extends Controller
             'sabores' => $sabores,
             'textoSabor' => $this->textoSabor($sabores),
             'urlSegundoSabor' => $urlSegundoSabor,
+            'nomeMesaSessao' => $nomeMesaSessao,
+            'idAbMesaSessao' => $idAbMesa,
         ]);
     }
 

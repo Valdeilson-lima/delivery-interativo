@@ -7,6 +7,8 @@ $imagemStatus = (string) ($situacaoFuncionamento['imagem'] ?? 'aberto.png');
 $bannersLista = is_array($banners ?? null) ? $banners : [];
 $combosLista = is_array($combos ?? null) ? $combos : [];
 $promocoesLista = is_array($promocoes ?? null) ? $promocoes : [];
+$idMesaAtiva = (int) ($idMesaSessao ?? 0);
+$nomeMesaAtiva = (string) ($nomeMesaSessao ?? '');
 ?>
 
 <link rel="stylesheet" href="<?= $e($asset('css/style_cards_index.css')) ?>">
@@ -41,15 +43,24 @@ $promocoesLista = is_array($promocoes ?? null) ? $promocoes : [];
 		<div class="container-fluid">
 			<a class="navbar-brand" href="<?= $e($url('')) ?>">
 				<img src="<?= $e($asset('img/' . ($configSistema['logo_sistema'] ?? 'logo.png'))) ?>" alt="" width="30" height="30" class="d-inline-block align-text-top">
-				<?= $e($configSistema['nome_sistema'] ?? ($app['nome'] ?? 'Delivery Interativo')) ?>
+				<?php if ($idMesaAtiva > 0 && $nomeMesaAtiva !== ''): ?>
+					<span class="badge bg-danger ms-1"><?= $e($nomeMesaAtiva) ?></span>
+				<?php else: ?>
+					<?= $e($configSistema['nome_sistema'] ?? ($app['nome'] ?? 'Delivery Interativo')) ?>
+				<?php endif; ?>
 			</a>
 
-			<?php $partial('partials/icone-carrinho'); ?>
+			<div class="d-flex align-items-center gap-2">
+				<?php if ($idMesaAtiva > 0): ?>
+					<a href="<?= $e($url('?sair_mesa=1')) ?>" class="btn btn-outline-secondary btn-sm" style="font-size:11px; padding:2px 8px;">Sair da Mesa</a>
+				<?php endif; ?>
+				<?php $partial('partials/icone-carrinho'); ?>
+			</div>
 
 		</div>
 	</nav>
 
-	<?php if ($bannerRotativoAtivo && !empty($bannersLista)): ?>
+	<?php if ($idMesaAtiva <= 0 && $bannerRotativoAtivo && !empty($bannersLista)): ?>
 		<div id="carouselExampleControls" class="carousel slide ocultar-banner-web" data-bs-ride="carousel" data-bs-interval="4000" style="margin-top: 50px; background: #fcd142">
 			<div class="carousel-inner">
 				<?php foreach ($bannersLista as $idxBanner => $banner): ?>

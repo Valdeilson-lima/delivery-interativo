@@ -27,7 +27,10 @@ final class CarrinhoController extends Controller
     {
         (new Carrinho())->obterOuCriarSessao();
 
-        $this->render('carrinho/index');
+        $this->render('carrinho/index', [
+            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
+            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
+        ]);
     }
 
     public function buscarNomeClienteAjax(): void
@@ -74,7 +77,9 @@ final class CarrinhoController extends Controller
         $produtoId = (int) $this->request->postString('produto', '0');
         $telefone = trim($this->request->postString('telefone'));
         $nome = trim($this->request->postString('nome'));
-        $mesa = trim($this->request->postString('mesa'));
+        $mesaPost = trim($this->request->postString('mesa'));
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $mesa = $mesaPost !== '' ? $mesaPost : ($idAbMesa > 0 ? (string) $idAbMesa : '');
         $quantidade = max(1, (int) $this->request->postString('quantidade', '1'));
         $obs = trim($this->request->postString('obs'));
         $sabores = (int) $this->request->postString('sabores', '0');
@@ -154,6 +159,9 @@ final class CarrinhoController extends Controller
         $idsRaw = trim($this->request->postString('ids', ''));
         $obs = trim($this->request->postString('obs', ''));
         $bordaId = (int) $this->request->postString('borda', '0');
+        $mesaPost = trim($this->request->postString('mesa', ''));
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $mesa = $mesaPost !== '' ? $mesaPost : ($idAbMesa > 0 ? (string) $idAbMesa : '0');
 
         $ids = [];
         foreach (explode('-', $idsRaw) as $parte) {
@@ -171,7 +179,7 @@ final class CarrinhoController extends Controller
         $config = (new ConfiguracaoSistema())->obter();
         $regraMaisSabores = (string) ($config['mais_sabores'] ?? 'Média');
 
-        $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores);
+        $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores, $mesa);
         if ($carrinhoId <= 0) {
             $this->text('Não foi possível adicionar o item ao carrinho.');
             return;
@@ -184,8 +192,9 @@ final class CarrinhoController extends Controller
     {
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
 
-        $itens = $carrinhoModel->listarItens($sessao);
+        $itens = $carrinhoModel->listarItens($sessao, $idAbMesa > 0 ? $idAbMesa : null);
         $totalCarrinho = 0.0;
         foreach ($itens as $item) {
             $totalCarrinho += (float) ($item['total_item'] ?? 0);
@@ -202,22 +211,28 @@ final class CarrinhoController extends Controller
     {
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
 
         $id = (int) $this->request->postString('id', '0');
         $acao = trim($this->request->postString('acao', 'mais'));
 
-        $carrinhoModel->alterarQuantidade($sessao, $id, $acao);
+        $mensagem = $carrinhoModel->alterarQuantidade($sessao, $id, $acao, $idAbMesa > 0 ? $idAbMesa : null);
 
-        $this->text('Alterado com Sucesso');
+        $this->text($mensagem);
     }
 
     public function excluirAjax(): void
     {
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
 
         $id = (int) $this->request->postString('id', '0');
-        $carrinhoModel->excluir($sessao, $id);
+        if ($idAbMesa > 0) {
+            $carrinhoModel->excluirPorId($id);
+        } else {
+            $carrinhoModel->excluir($sessao, $id);
+        }
 
         $this->text('Excluido com Sucesso');
     }
@@ -226,8 +241,9 @@ final class CarrinhoController extends Controller
     {
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
 
-        $itens = $carrinhoModel->listarItens($sessao);
+        $itens = $carrinhoModel->listarItens($sessao, $idAbMesa > 0 ? $idAbMesa : null);
         $totalCarrinho = 0.0;
         foreach ($itens as $item) {
             $totalCarrinho += (float) ($item['total_item'] ?? 0);
@@ -244,6 +260,7 @@ final class CarrinhoController extends Controller
     {
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
 
         $id = (int) $this->request->postString('id', '0');
         $obs = trim($this->request->postString('obs'));
@@ -253,7 +270,7 @@ final class CarrinhoController extends Controller
             return;
         }
 
-        $carrinhoModel->atualizarObservacao($sessao, $id, $obs);
+        $carrinhoModel->atualizarObservacao($sessao, $id, $obs, $idAbMesa > 0 ? $idAbMesa : null);
         $this->text('Salvo com Sucesso');
     }
 

@@ -65,7 +65,9 @@ final class ConfiguracaoSistema
                     valor_km,
                     mais_sabores,
                     seletor_api,
-                    abrir_comprovante
+                    abrir_comprovante,
+                    comissao_garcon,
+                    couvert
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -106,7 +108,9 @@ final class ConfiguracaoSistema
                     :valor_km,
                     :mais_sabores,
                     :seletor_api,
-                    :abrir_comprovante
+                    :abrir_comprovante,
+                    :comissao_garcon,
+                    :couvert
                 )'
             );
 
@@ -151,6 +155,8 @@ final class ConfiguracaoSistema
                 ':mais_sabores' => 'Média',
                 ':seletor_api' => 'menuia',
                 ':abrir_comprovante' => 'Não',
+                ':comissao_garcon' => 10,
+                ':couvert' => 0.00,
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -213,7 +219,9 @@ final class ConfiguracaoSistema
                 valor_km = :valor_km,
                 mais_sabores = :mais_sabores,
                 seletor_api = :seletor_api,
-                abrir_comprovante = :abrir_comprovante
+                abrir_comprovante = :abrir_comprovante,
+                comissao_garcon = :comissao_garcon,
+                couvert = :couvert
             WHERE id = :id'
         );
 
@@ -235,6 +243,9 @@ final class ConfiguracaoSistema
         $seletorApiRaw = trim((string) ($dados['seletor_api'] ?? $atual['seletor_api']));
         $seletorApi = $seletorApiRaw === 'wm' ? 'wm' : 'menuia';
         $abrirComprovante = (($dados['abrir_comprovante'] ?? $atual['abrir_comprovante']) === 'Sim') ? 'Sim' : 'Não';
+        $comissaoGarcon = max(0, (int) ($dados['comissao_garcon'] ?? $atual['comissao_garcon']));
+        $couvertRaw = str_replace(',', '.', trim((string) ($dados['couvert'] ?? $atual['couvert'])));
+        $couvert = max(0.0, round((float) $couvertRaw, 2));
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -278,6 +289,8 @@ final class ConfiguracaoSistema
             ':mais_sabores' => $maisSabores,
             ':seletor_api' => $seletorApi,
             ':abrir_comprovante' => $abrirComprovante,
+            ':comissao_garcon' => $comissaoGarcon,
+            ':couvert' => $couvert,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -334,6 +347,8 @@ final class ConfiguracaoSistema
             'mais_sabores' => (string) ($row['mais_sabores'] ?? 'Média'),
             'seletor_api' => (string) ($row['seletor_api'] ?? 'menuia'),
             'abrir_comprovante' => (string) ($row['abrir_comprovante'] ?? 'Não'),
+            'comissao_garcon' => max(0, (int) ($row['comissao_garcon'] ?? 10)),
+            'couvert' => round((float) ($row['couvert'] ?? 0), 2),
         ];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Painel;
 
+use App\Models\AberturaMesa;
 use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
 use App\Models\ContaPagar;
@@ -293,6 +294,61 @@ final class RelatorioController extends BasePainelController
             'trocoFormatado' => $this->formatarMoeda($troco),
             'taxaEntregaFormatada' => $this->formatarMoeda($taxaEntrega),
             'valorDosItensFormatado' => $this->formatarMoeda($valorDosItens),
+        ]);
+    }
+
+    public function comprovanteMesa(): void
+    {
+        if ($this->exigirAutenticacao(false) === null) {
+            return;
+        }
+
+        $id = (int) $this->parametroRelatorio('id', '0');
+        $abertura = (new AberturaMesa())->buscarPorId($id);
+        if ($abertura === null) {
+            http_response_code(404);
+            $this->text('Abertura de mesa não encontrada.');
+            return;
+        }
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $itens = (new Carrinho())->listarItensPorMesa($id);
+        $totalMesa = 0.0;
+        foreach ($itens as $it) {
+            $totalMesa += (float) ($it['total_item'] ?? 0);
+        }
+
+        $comissaoPerc = (int) ($config['comissao_garcon'] ?? 10);
+        $couvertUnit = (float) ($config['couvert'] ?? 0);
+        $pessoas = max(1, (int) ($abertura['pessoas'] ?? 1));
+
+        if ((string) ($abertura['status'] ?? '') === 'Fechada') {
+            $totalComissao = (float) ($abertura['comissao_garcon'] ?? 0);
+            $totalCouvert = (float) ($abertura['couvert'] ?? 0);
+            $subtotal = (float) ($abertura['subtotal'] ?? ($totalMesa + $totalComissao + $totalCouvert));
+        } else {
+            $totalComissao = ($comissaoPerc > 0 && $totalMesa > 0) ? round(($totalMesa * $comissaoPerc) / 100, 2) : 0.0;
+            $totalCouvert = round($pessoas * $couvertUnit, 2);
+            $subtotal = round($totalMesa + $totalComissao + $totalCouvert, 2);
+        }
+
+        $impParam = trim($this->parametroRelatorio('imp', ''));
+        $imprimirAutomaticamente = $impParam !== 'Não' && ((string) ($config['impressao_automatica'] ?? 'Não')) === 'Sim';
+
+        $this->view->render('sistema/painel/rel/comprovante-mesa', [
+            'configSistema' => $config,
+            'abertura' => $abertura,
+            'itens' => $itens,
+            'imprimirAutomaticamente' => $imprimirAutomaticamente,
+            'fonteComprovante' => (int) ($config['fonte_comprovante'] ?? 11),
+            'dataFormatada' => $this->formatarDataBr((string) ($abertura['data'] ?? '')),
+            'horarioAbertura' => substr((string) ($abertura['horario_abertura'] ?? ''), 0, 5),
+            'totalMesaFormatado' => $this->formatarMoeda($totalMesa),
+            'totalComissao' => $totalComissao,
+            'totalComissaoFormatado' => $this->formatarMoeda($totalComissao),
+            'totalCouvert' => $totalCouvert,
+            'totalCouvertFormatado' => $this->formatarMoeda($totalCouvert),
+            'subtotalFormatado' => $this->formatarMoeda($subtotal),
         ]);
     }
 

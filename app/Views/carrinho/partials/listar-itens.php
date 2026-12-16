@@ -138,6 +138,12 @@ if (!isset($json) || !is_callable($json)) {
 				success: function(mensagem) {
 					if (mensagem.trim() == "Alterado com Sucesso") {
 						listarCarrinho();
+					} else if (mensagem.trim() !== "") {
+						if (typeof showToast === 'function') {
+							showToast(mensagem.trim());
+						} else {
+							alert(mensagem.trim());
+						}
 					}
 				}
 			});

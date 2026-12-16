@@ -16,9 +16,11 @@ use App\Controllers\Painel\CompraController;
 use App\Controllers\Painel\CupomController;
 use App\Controllers\Painel\DiaController;
 use App\Controllers\Painel\EstoqueController;
+use App\Controllers\Painel\FormaPgtoController;
 use App\Controllers\Painel\FornecedorController;
 use App\Controllers\Painel\GrupoController;
 use App\Controllers\Painel\MesaController;
+use App\Controllers\Painel\NovoPedidoController;
 use App\Controllers\Painel\PagarController;
 use App\Controllers\Painel\PedidoController;
 use App\Controllers\Painel\ProdutoController as PainelProdutoController;
@@ -32,8 +34,8 @@ use App\Core\Router;
 
 return static function (Router $router): void {
     // Rotas principais da loja (MVC + URLs amigáveis do Módulo 5)
-    $router->get('/', [HomeController::class, 'index']);
-    $router->get('/index', [HomeController::class, 'index']);
+    $router->match(['GET', 'POST'], '/', [HomeController::class, 'index']);
+    $router->match(['GET', 'POST'], '/index', [HomeController::class, 'index']);
     $router->get('/categoria-sabores-{url}', [ProdutoController::class, 'pizza']);
     $router->get('/categoria-{url}', [ProdutoController::class, 'itens']);
     $router->get('/2sabores-{url}', [ProdutoController::class, 'itensDoisSabores']);
@@ -110,7 +112,7 @@ return static function (Router $router): void {
     $router->post('/js/ajax/listar_status.php', [CarrinhoController::class, 'listarStatusPedidoAjax']);
 
     // Compatibilidade com URLs legadas da loja (.php)
-    $router->get('/index.php', [HomeController::class, 'index']);
+    $router->match(['GET', 'POST'], '/index.php', [HomeController::class, 'index']);
     $router->get('/itens.php', [ProdutoController::class, 'itens']);
     $router->get('/pizza.php', [ProdutoController::class, 'pizza']);
     $router->get('/itens2.php', [ProdutoController::class, 'itensDoisSabores']);
@@ -202,6 +204,22 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/mesas/listar', [MesaController::class, 'listar']);
     $router->post('/sistema/painel/mesas/salvar', [MesaController::class, 'salvar']);
     $router->post('/sistema/painel/mesas/excluir', [MesaController::class, 'excluir']);
+    $router->post('/sistema/painel/mesas/mudar-status', [MesaController::class, 'mudarStatus']);
+
+    // CRUD Formas de Pagamento (Módulo 16)
+    $router->post('/sistema/painel/formas_pgto/listar', [FormaPgtoController::class, 'listar']);
+    $router->post('/sistema/painel/formas_pgto/salvar', [FormaPgtoController::class, 'salvar']);
+    $router->post('/sistema/painel/formas_pgto/excluir', [FormaPgtoController::class, 'excluir']);
+
+    // Gestão de Mesas / Comandas (Módulo 16 - novo_pedido)
+    $router->post('/sistema/painel/novo_pedido/listar', [NovoPedidoController::class, 'listar']);
+    $router->post('/sistema/painel/novo_pedido/salvar', [NovoPedidoController::class, 'salvar']);
+    $router->post('/sistema/painel/novo_pedido/listar-carrinho', [NovoPedidoController::class, 'listarCarrinho']);
+    $router->post('/sistema/painel/novo_pedido/listar_carrinho.php', [NovoPedidoController::class, 'listarCarrinho']);
+    $router->post('/sistema/painel/novo_pedido/excluir-carrinho', [NovoPedidoController::class, 'excluirCarrinho']);
+    $router->post('/sistema/painel/novo_pedido/excluir_carrinho.php', [NovoPedidoController::class, 'excluirCarrinho']);
+    $router->post('/sistema/painel/novo_pedido/fechamento', [NovoPedidoController::class, 'fechamento']);
+    $router->post('/sistema/painel/novo_pedido/fechamento.php', [NovoPedidoController::class, 'fechamento']);
 
     // CRUD Cupons (Módulo 10)
     $router->post('/sistema/painel/cupons/listar', [CupomController::class, 'listar']);
@@ -325,6 +343,9 @@ return static function (Router $router): void {
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2', [RelatorioController::class, 'comprovanteCliente']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2.php', [RelatorioController::class, 'comprovanteCliente']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2_class.php', [RelatorioController::class, 'comprovanteCliente']);
+
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante-mesa', [RelatorioController::class, 'comprovanteMesa']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante_mesa.php', [RelatorioController::class, 'comprovanteMesa']);
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo-conta', [RelatorioController::class, 'reciboConta']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta_class.php', [RelatorioController::class, 'reciboConta']);

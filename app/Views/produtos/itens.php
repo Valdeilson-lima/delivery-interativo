@@ -7,6 +7,9 @@
 			<div class="navbar-brand">
 				<a href="<?= $e($url('')) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px"><?= $e($categoriaTitulo) ?></span>
+				<?php if (!empty($nomeMesaSessao)): ?>
+					<span class="badge bg-danger ms-1" style="font-size:11px;"><?= $e((string) $nomeMesaSessao) ?></span>
+				<?php endif; ?>
 			</div>
 
 			<?php $partial('partials/icone-carrinho'); ?>

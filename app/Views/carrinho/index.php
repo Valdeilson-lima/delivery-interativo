@@ -13,6 +13,9 @@
 			<div class="navbar-brand">
 				<a href="<?= $e($url('')) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px">RESUMO DO PEDIDO</span>
+				<?php if (!empty($nomeMesaSessao)): ?>
+					<span class="badge bg-danger ms-1" style="font-size:11px;"><?= $e((string) $nomeMesaSessao) ?></span>
+				<?php endif; ?>
 			</div>
 
 			<a class="text-dark" href="<?= $e($url('')) ?>">
@@ -41,7 +44,11 @@
 
 
 	<div class="d-grid gap-2 mt-4 abaixo">
-		<a href="<?= $e($url('finalizar')) ?>" class="btn btn-primary botao-carrinho">Finalizar Pedido</a>
+		<?php if (empty($nomeMesaSessao)): ?>
+			<a href="<?= $e($url('finalizar')) ?>" class="btn btn-primary botao-carrinho">Finalizar Pedido</a>
+		<?php else: ?>
+			<a href="<?= $e($url('')) ?>" class="btn btn-success botao-carrinho">Continuar Lançando na <?= $e((string) $nomeMesaSessao) ?></a>
+		<?php endif; ?>
 	</div>
 </div>
 

@@ -32,37 +32,58 @@ final class Carrinho
     }
 
     /**
-     * Retorna os itens em aberto (pedido = 0) do carrinho da sessão atual.
+     * Retorna os itens em aberto (pedido = 0) do carrinho da sessão atual ou de uma abertura de mesa.
      *
      * @return list<array<string, mixed>>
      */
-    public function listarItens(?string $sessao = null): array
+    public function listarItens(?string $sessao = null, ?int $aberturaMesaId = null): array
     {
+        $mesaIdAtiva = $aberturaMesaId !== null && $aberturaMesaId > 0 ? $aberturaMesaId : 0;
         $sessaoAtiva = $sessao ?? $this->obterSessao();
-        if ($sessaoAtiva === '') {
+        if ($mesaIdAtiva <= 0 && $sessaoAtiva === '') {
             return [];
         }
 
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            "SELECT
-                c.*,
-                COALESCE(c.nome_produto, '') AS nome_produto_tab,
-                COALESCE(p.nome, '') AS nome_produto_ref,
-                COALESCE(NULLIF(p.foto, ''), 'sem-foto.jpg') AS foto_produto,
-                COALESCE(v.sigla, '') AS sigla_variacao_raw,
-                COALESCE(b.nome, '') AS nome_borda_raw
-             FROM carrinho c
-             LEFT JOIN produtos p ON p.id = c.produto
-             LEFT JOIN variacoes v ON v.id = c.variacao
-             LEFT JOIN bordas b ON b.id = c.borda
-             WHERE c.sessao = :sessao AND c.pedido = 0 AND c.id_sabor = 0
-             ORDER BY c.id ASC"
-        );
-        $stmt->execute([':sessao' => $sessaoAtiva]);
+        if ($mesaIdAtiva > 0) {
+            $stmt = $pdo->prepare(
+                "SELECT
+                    c.*,
+                    COALESCE(c.nome_produto, '') AS nome_produto_tab,
+                    COALESCE(p.nome, '') AS nome_produto_ref,
+                    COALESCE(NULLIF(p.foto, ''), 'sem-foto.jpg') AS foto_produto,
+                    COALESCE(v.sigla, '') AS sigla_variacao_raw,
+                    COALESCE(b.nome, '') AS nome_borda_raw
+                 FROM carrinho c
+                 LEFT JOIN produtos p ON p.id = c.produto
+                 LEFT JOIN variacoes v ON v.id = c.variacao
+                 LEFT JOIN bordas b ON b.id = c.borda
+                 WHERE c.mesa = :mesa AND c.pedido = 0 AND c.id_sabor = 0
+                 ORDER BY c.id ASC"
+            );
+            $stmt->execute([':mesa' => (string) $mesaIdAtiva]);
+        } else {
+            $stmt = $pdo->prepare(
+                "SELECT
+                    c.*,
+                    COALESCE(c.nome_produto, '') AS nome_produto_tab,
+                    COALESCE(p.nome, '') AS nome_produto_ref,
+                    COALESCE(NULLIF(p.foto, ''), 'sem-foto.jpg') AS foto_produto,
+                    COALESCE(v.sigla, '') AS sigla_variacao_raw,
+                    COALESCE(b.nome, '') AS nome_borda_raw
+                 FROM carrinho c
+                 LEFT JOIN produtos p ON p.id = c.produto
+                 LEFT JOIN variacoes v ON v.id = c.variacao
+                 LEFT JOIN bordas b ON b.id = c.borda
+                 WHERE c.sessao = :sessao AND c.pedido = 0 AND c.id_sabor = 0
+                 ORDER BY c.id ASC"
+            );
+            $stmt->execute([':sessao' => $sessaoAtiva]);
+        }
         $rows = $stmt->fetchAll();
 
         $tempModel = new ItemTemporario();
+        $sessaoFiltro = $mesaIdAtiva > 0 ? null : $sessaoAtiva;
         foreach ($rows as &$row) {
             $id = (int) ($row['id'] ?? 0);
             $produtoId = (int) ($row['produto'] ?? 0);
@@ -80,7 +101,7 @@ final class Carrinho
             $siglaVariacao = $siglaRaw !== '' ? "({$siglaRaw})" : '';
 
             $ingredientes = $tempModel->listarIngredientesDoCarrinho($id);
-            $adicionais = $tempModel->listarAdicionaisDoCarrinho($id, $sessaoAtiva, $sabores > 0);
+            $adicionais = $tempModel->listarAdicionaisDoCarrinho($id, $sessaoFiltro, $sabores > 0);
             $subItens = [];
             $nomeProdutoTab = trim((string) ($row['nome_produto_tab'] ?? ''));
             $nomeProduto = trim((string) ($row['nome_produto_ref'] ?? ''));
@@ -154,7 +175,8 @@ final class Carrinho
         array $produtoIds,
         string $obs,
         int $bordaId,
-        string $regraMaisSabores = 'Média'
+        string $regraMaisSabores = 'Média',
+        string $mesa = '0'
     ): int {
         $idsLimpos = [];
         foreach ($produtoIds as $pid) {
@@ -253,11 +275,12 @@ final class Carrinho
                     nome_produto, sabores, borda
                  ) VALUES (
                     :sessao, 0, :produto, 1, :total_item, :obs, 0,
-                    CURRENT_DATE, 0, :categoria, 0, :variacao, '0', '',
+                    CURRENT_DATE, 0, :categoria, 0, :variacao, :mesa, '',
                     :nome_produto, :sabores, :borda
                  )
                  RETURNING id"
             );
+            $mesaVal = trim($mesa) !== '' ? mb_substr(trim($mesa), 0, 25) : '0';
             $stmt->execute([
                 ':sessao' => $sessao,
                 ':produto' => $primeiroIdProduto,
@@ -265,6 +288,7 @@ final class Carrinho
                 ':obs' => mb_substr(trim($obs), 0, 255),
                 ':categoria' => $categoriaId,
                 ':variacao' => $idVariacaoProduto,
+                ':mesa' => $mesaVal,
                 ':nome_produto' => $nomeProdutoFinal,
                 ':sabores' => $quantidadeSabores,
                 ':borda' => max(0, $bordaId),
@@ -457,45 +481,125 @@ final class Carrinho
         }
     }
 
-    public function alterarQuantidade(string $sessao, int $id, string $acao): bool
+    public function alterarQuantidade(string $sessao, int $id, string $acao, ?int $aberturaMesaId = null): string
     {
-        if ($sessao === '' || $id <= 0) {
-            return false;
+        $mesaIdAtiva = $aberturaMesaId !== null && $aberturaMesaId > 0 ? $aberturaMesaId : 0;
+        if (($mesaIdAtiva <= 0 && $sessao === '') || $id <= 0) {
+            return 'Item inválido!';
         }
 
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            'SELECT id, quantidade, total_item FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1'
-        );
-        $stmt->execute([
-            ':id' => $id,
-            ':sessao' => $sessao,
-        ]);
+        if ($mesaIdAtiva > 0) {
+            $stmt = $pdo->prepare(
+                'SELECT id, produto, quantidade, total_item FROM carrinho WHERE id = :id AND mesa = :mesa AND pedido = 0 LIMIT 1'
+            );
+            $stmt->execute([':id' => $id, ':mesa' => (string) $mesaIdAtiva]);
+        } else {
+            $stmt = $pdo->prepare(
+                'SELECT id, produto, quantidade, total_item FROM carrinho WHERE id = :id AND sessao = :sessao AND pedido = 0 LIMIT 1'
+            );
+            $stmt->execute([':id' => $id, ':sessao' => $sessao]);
+        }
         $row = $stmt->fetch();
 
         if (!is_array($row)) {
-            return false;
+            return 'Item não encontrado!';
         }
 
+        $produtoId = (int) ($row['produto'] ?? 0);
         $qtdAtual = max(1, (int) $row['quantidade']);
         $totalAtual = (float) $row['total_item'];
         $valorUnit = $totalAtual / $qtdAtual;
+
+        if ($acao === 'menos' && $qtdAtual <= 1) {
+            return 'Alterado com Sucesso';
+        }
+
+        // Valida e ajusta estoque do produto (Módulo 16)
+        if ($produtoId > 0) {
+            $prod = (new Produto())->buscarPorId($produtoId);
+            if ($prod !== null && (string) ($prod['tem_estoque'] ?? 'Não') === 'Sim') {
+                $estoqueAtual = (int) ($prod['estoque'] ?? 0);
+                if ($acao !== 'menos' && $estoqueAtual <= 0) {
+                    return 'Quantidade em Estoque insuficiente, possui apenas ' . $estoqueAtual . ' Itens';
+                }
+                $novoEstoque = $acao === 'menos' ? $estoqueAtual + 1 : max(0, $estoqueAtual - 1);
+                $pdo->prepare('UPDATE produtos SET estoque = :estoque WHERE id = :id')->execute([
+                    ':estoque' => $novoEstoque,
+                    ':id' => $produtoId,
+                ]);
+            }
+        }
 
         $novaQtd = $acao === 'menos' ? max(1, $qtdAtual - 1) : $qtdAtual + 1;
         $novoTotal = round($novaQtd * $valorUnit, 2);
 
         $update = $pdo->prepare(
-            'UPDATE carrinho SET quantidade = :quantidade, total_item = :total_item
-             WHERE id = :id AND sessao = :sessao AND pedido = 0'
+            'UPDATE carrinho SET quantidade = :quantidade, total_item = :total_item WHERE id = :id'
         );
         $update->execute([
             ':quantidade' => $novaQtd,
             ':total_item' => $novoTotal,
             ':id' => $id,
-            ':sessao' => $sessao,
         ]);
 
-        return true;
+        return 'Alterado com Sucesso';
+    }
+
+    public function excluirPorId(int $id): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $check = $pdo->prepare('SELECT produto, quantidade FROM carrinho WHERE id = :id LIMIT 1');
+            $check->execute([':id' => $id]);
+            $row = $check->fetch();
+
+            $pdo->prepare('DELETE FROM carrinho WHERE id = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM temp WHERE carrinho = :id')->execute([':id' => $id]);
+
+            if (is_array($row) && (int) ($row['produto'] ?? 0) > 0) {
+                $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'")
+                    ->execute([
+                        ':qtd' => max(1, (int) ($row['quantidade'] ?? 1)),
+                        ':id' => (int) $row['produto'],
+                    ]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function somarTotalPorMesa(int $aberturaMesaId): float
+    {
+        if ($aberturaMesaId <= 0) {
+            return 0.0;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT COALESCE(SUM(total_item), 0) FROM carrinho WHERE mesa = :mesa AND id_sabor = 0');
+        $stmt->execute([':mesa' => (string) $aberturaMesaId]);
+
+        return round((float) $stmt->fetchColumn(), 2);
+    }
+
+    /**
+     * Lista os itens vinculados a uma abertura de mesa (Módulo 16).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarItensPorMesa(int $aberturaMesaId): array
+    {
+        return $this->listarItens('', $aberturaMesaId);
     }
 
     public function excluir(string $sessao, int $id): void
@@ -559,21 +663,33 @@ final class Carrinho
         }
     }
 
-    public function atualizarObservacao(string $sessao, int $id, string $obs): bool
+    public function atualizarObservacao(string $sessao, int $id, string $obs, ?int $aberturaMesaId = null): bool
     {
-        if ($sessao === '' || $id <= 0) {
+        $mesaIdAtiva = $aberturaMesaId !== null && $aberturaMesaId > 0 ? $aberturaMesaId : 0;
+        if (($mesaIdAtiva <= 0 && $sessao === '') || $id <= 0) {
             return false;
         }
 
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            'UPDATE carrinho SET obs = :obs WHERE id = :id AND sessao = :sessao AND pedido = 0'
-        );
-        $stmt->execute([
-            ':obs' => mb_substr(trim($obs), 0, 255),
-            ':id' => $id,
-            ':sessao' => $sessao,
-        ]);
+        if ($mesaIdAtiva > 0) {
+            $stmt = $pdo->prepare(
+                'UPDATE carrinho SET obs = :obs WHERE id = :id AND mesa = :mesa AND pedido = 0'
+            );
+            $stmt->execute([
+                ':obs' => mb_substr(trim($obs), 0, 255),
+                ':id' => $id,
+                ':mesa' => (string) $mesaIdAtiva,
+            ]);
+        } else {
+            $stmt = $pdo->prepare(
+                'UPDATE carrinho SET obs = :obs WHERE id = :id AND sessao = :sessao AND pedido = 0'
+            );
+            $stmt->execute([
+                ':obs' => mb_substr(trim($obs), 0, 255),
+                ':id' => $id,
+                ':sessao' => $sessao,
+            ]);
+        }
 
         return $stmt->rowCount() > 0;
     }

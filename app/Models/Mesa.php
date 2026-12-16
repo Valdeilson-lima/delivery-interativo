@@ -28,6 +28,23 @@ final class Mesa
         return $pdo->query('SELECT * FROM mesas ORDER BY id ASC')->fetchAll();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorId(int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM mesas WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
     public function nomeEmUso(string $nome, int $ignorarId = 0): bool
     {
         $pdo = Database::connection();
@@ -43,13 +60,27 @@ final class Mesa
         $pdo = Database::connection();
 
         if ($id <= 0) {
-            $stmt = $pdo->prepare('INSERT INTO mesas (nome) VALUES (:nome)');
+            $stmt = $pdo->prepare("INSERT INTO mesas (nome, ativo, status) VALUES (:nome, 'Sim', 'Fechada')");
             $stmt->execute([':nome' => $nome]);
             return;
         }
 
         $stmt = $pdo->prepare('UPDATE mesas SET nome = :nome WHERE id = :id');
         $stmt->execute([':nome' => $nome, ':id' => $id]);
+    }
+
+    public function alterarStatusAtivo(int $id, string $ativo): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE mesas SET ativo = :ativo WHERE id = :id');
+        $stmt->execute([
+            ':ativo' => $ativo === 'Sim' ? 'Sim' : 'Não',
+            ':id' => $id,
+        ]);
     }
 
     public function excluir(int $id): void

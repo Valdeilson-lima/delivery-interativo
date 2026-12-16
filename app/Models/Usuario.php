@@ -117,6 +117,22 @@ final class Usuario
     }
 
     /**
+     * Lista garçons e atendentes ativos para abertura/fechamento de mesas (Módulo 16).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarGarcons(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT id, nome, nivel FROM usuarios
+             WHERE nivel IN ('Garçon', 'Atendente', 'Gerente', 'Administrador')
+             ORDER BY nome ASC"
+        )->fetchAll();
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function buscarPorId(int $id): ?array

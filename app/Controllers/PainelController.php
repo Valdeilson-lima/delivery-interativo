@@ -14,6 +14,7 @@ use App\Models\Cliente;
 use App\Models\ConfiguracaoSistema;
 use App\Models\ContaPagar;
 use App\Models\ContaReceber;
+use App\Models\FormaPgto;
 use App\Models\Fornecedor;
 use App\Models\GrupoAcesso;
 use App\Models\Produto;
@@ -46,6 +47,7 @@ final class PainelController extends BasePainelController
         'mesas',
         'cupons',
         'adicionais',
+        'formas_pgto',
         'produtos',
         'categorias',
         'estoque',
@@ -158,6 +160,9 @@ final class PainelController extends BasePainelController
             $dadosPagina['categorias'] = (new Categoria())->listarOrdenadoPorId();
         } elseif ($pagina === 'novo_pedido') {
             $dadosPagina['categoriasVitrine'] = (new Categoria())->listarVitrine();
+            $dadosPagina['garcons'] = (new Usuario())->listarGarcons();
+            $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
+            $dadosPagina['idUsuarioLogado'] = (int) ($usuario['id'] ?? 0);
         }
 
         $this->render('sistema/painel/index', $dadosPagina);
@@ -310,6 +315,8 @@ final class PainelController extends BasePainelController
             'mais_sabores' => trim($this->request->postString('mais_sabores', 'Média')),
             'seletor_api' => trim($this->request->postString('seletor_api', 'menuia')),
             'abrir_comprovante' => trim($this->request->postString('abrir_comprovante', 'Não')),
+            'comissao_garcon' => (int) $this->request->postString('comissao_garcon', '10'),
+            'couvert' => trim($this->request->postString('couvert', '0')),
         ]);
 
         $this->text('Editado com Sucesso');

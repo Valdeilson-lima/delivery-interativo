@@ -38,6 +38,8 @@ $valorKm = (int) ($configSistema['valor_km'] ?? 0);
 $maisSaboresConfig = (string) ($configSistema['mais_sabores'] ?? 'Média');
 $seletorApi = (string) ($configSistema['seletor_api'] ?? 'menuia');
 $abrirComprovante = (string) ($configSistema['abrir_comprovante'] ?? 'Não');
+$comissaoGarcon = (int) ($configSistema['comissao_garcon'] ?? 10);
+$couvert = number_format((float) ($configSistema['couvert'] ?? 0), 2, '.', '');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -268,6 +270,7 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=mesas')) ?>"><i class="fa fa-angle-right"></i> Mesas</a></li>
 									<li class="<?= $e($pCls('cupons')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cupons')) ?>"><i class="fa fa-angle-right"></i> Cupons de Desconto</a></li>
 									<li class="<?= $e($pCls('adicionais')) ?>"><a href="<?= $e($url('sistema/painel?pagina=adicionais')) ?>"><i class="fa fa-angle-right"></i> Adicionais</a></li>
+									<li class="<?= $e($pCls('formas_pgto')) ?>"><a href="<?= $e($url('sistema/painel?pagina=formas_pgto')) ?>"><i class="fa fa-angle-right"></i> Formas de Pagamento</a></li>
 								</ul>
 							</li>
 
@@ -763,7 +766,7 @@ if ($totalPedidosIniciados > 1) {
 					</div>
 
 					<div class="row">
-						<div class="col-md-4">
+						<div class="col-md-3">
 								<label>Seletor API WhatsApp</label>
 								<select class="form-control" name="seletor_api">
 									<option value="menuia" <?= $seletorApi === 'menuia' ? 'selected' : '' ?>>Menuia</option>
@@ -771,12 +774,22 @@ if ($totalPedidosIniciados > 1) {
 								</select>
 						</div>
 
-						<div class="col-md-4">
-								<label>Abrir Comprovante ao Finalizar</label>
+						<div class="col-md-3">
+								<label>Abrir Comprovante</label>
 								<select class="form-control" name="abrir_comprovante">
 									<option value="Sim" <?= $abrirComprovante === 'Sim' ? 'selected' : '' ?>>Sim</option>
 									<option value="Não" <?= $abrirComprovante === 'Não' ? 'selected' : '' ?>>Não</option>
 								</select>
+						</div>
+
+						<div class="col-md-3">
+								<label>Comissão Garçon %</label>
+								<input type="number" name="comissao_garcon" id="comissao_garcon" class="form-control" value="<?= $e((string) $comissaoGarcon) ?>" min="0" placeholder="10">
+						</div>
+
+						<div class="col-md-3">
+								<label>Taxa Couvert R$</label>
+								<input type="text" name="couvert" id="couvert" class="form-control" value="<?= $e($couvert) ?>" placeholder="0.00">
 						</div>
 					</div>
 

@@ -58,4 +58,19 @@ final class MesaController extends BasePainelController
 
         $this->text('Excluído com Sucesso');
     }
+
+    public function mudarStatus(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao', 'Sim'));
+        if ($id > 0) {
+            (new Mesa())->alterarStatusAtivo($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso');
+    }
 }
