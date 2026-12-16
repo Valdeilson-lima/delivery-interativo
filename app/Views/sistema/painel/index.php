@@ -37,6 +37,7 @@ $distanciaEntregaKm = (int) ($configSistema['distancia_entrega_km'] ?? 0);
 $valorKm = (int) ($configSistema['valor_km'] ?? 0);
 $maisSaboresConfig = (string) ($configSistema['mais_sabores'] ?? 'Média');
 $seletorApi = (string) ($configSistema['seletor_api'] ?? 'menuia');
+$abrirComprovante = (string) ($configSistema['abrir_comprovante'] ?? 'Não');
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -266,6 +267,7 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('banner_rotativo')) ?>"><a href="<?= $e($url('sistema/painel?pagina=banner_rotativo')) ?>"><i class="fa fa-angle-right"></i> Banner Rotativo</a></li>
 									<li class="<?= $e($pCls('mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=mesas')) ?>"><i class="fa fa-angle-right"></i> Mesas</a></li>
 									<li class="<?= $e($pCls('cupons')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cupons')) ?>"><i class="fa fa-angle-right"></i> Cupons de Desconto</a></li>
+									<li class="<?= $e($pCls('adicionais')) ?>"><a href="<?= $e($url('sistema/painel?pagina=adicionais')) ?>"><i class="fa fa-angle-right"></i> Adicionais</a></li>
 								</ul>
 							</li>
 
@@ -766,6 +768,14 @@ if ($totalPedidosIniciados > 1) {
 								<select class="form-control" name="seletor_api">
 									<option value="menuia" <?= $seletorApi === 'menuia' ? 'selected' : '' ?>>Menuia</option>
 									<option value="wm" <?= $seletorApi === 'wm' ? 'selected' : '' ?>>WordMensagens</option>
+								</select>
+						</div>
+
+						<div class="col-md-4">
+								<label>Abrir Comprovante ao Finalizar</label>
+								<select class="form-control" name="abrir_comprovante">
+									<option value="Sim" <?= $abrirComprovante === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $abrirComprovante === 'Não' ? 'selected' : '' ?>>Não</option>
 								</select>
 						</div>
 					</div>

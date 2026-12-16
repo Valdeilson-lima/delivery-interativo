@@ -5,11 +5,12 @@
 		$idTemp = (int) ($adc['id_temp'] ?? 0);
 		$idCarAdc = (int) ($adc['carrinho_id'] ?? $carrinhoId);
 		$nomeAdc = (string) ($adc['nome'] ?? '');
+		$qtdAdc = max(1, (int) ($adc['quantidade'] ?? 1));
 		$valorAdc = (float) ($adc['valor'] ?? 0);
 		$valorAdcF = (string) ($adc['valor_formatado'] ?? '0,00');
 		?>
 		<i class="bi bi-check-lg text-success"></i>
-		<?= $e($nomeAdc) ?> <span class="text-danger">(R$ <?= $e($valorAdcF) ?>)</span>
+		<?= $qtdAdc > 1 ? $e((string) $qtdAdc) . 'x ' : '' ?><?= $e($nomeAdc) ?> <span class="text-danger">(R$ <?= $e($valorAdcF) ?>)</span>
 		<a href="#" onclick="return excluirAdc(<?= $js($idTemp) ?>, <?= $js($idCarAdc) ?>, <?= $js($valorAdc) ?>, <?= $js($idSaborAtual) ?>)"><i class="bi bi-trash text-danger"></i></a>
 		<hr>
 	<?php endforeach; ?>

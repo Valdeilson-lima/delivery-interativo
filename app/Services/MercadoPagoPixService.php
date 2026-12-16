@@ -81,6 +81,7 @@ final class MercadoPagoPixService
             CURLOPT_HTTPHEADER => [
                 'accept: application/json',
                 'content-type: application/json',
+                'X-Idempotency-Key: ' . date('Y-m-d-H:i:s-') . random_int(0, 99999),
                 'Authorization: Bearer ' . $this->accessToken,
             ],
         ]);
@@ -132,6 +133,7 @@ final class MercadoPagoPixService
             CURLOPT_HTTPHEADER => [
                 'accept: application/json',
                 'content-type: application/json',
+                'X-Idempotency-Key: ' . date('Y-m-d-H:i:s-') . random_int(0, 99999),
                 'Authorization: Bearer ' . $this->accessToken,
             ],
         ]);

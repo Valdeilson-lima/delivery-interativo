@@ -64,12 +64,14 @@ final class Grade
         string $valorItem,
         string $texto,
         int $limite,
-        string $nomeComprovante
+        string $nomeComprovante,
+        string $adicional = 'Não'
     ): int {
         $pdo = Database::connection();
+        $ehAdicional = $adicional === 'Sim' ? 'Sim' : 'Não';
         $stmt = $pdo->prepare(
-            "INSERT INTO grades (produto, tipo_item, valor_item, texto, limite, ativo, nome_comprovante)
-             VALUES (:produto, :tipo_item, :valor_item, :texto, :limite, 'Sim', :nome_comprovante)
+            "INSERT INTO grades (produto, tipo_item, valor_item, texto, limite, ativo, nome_comprovante, adicional)
+             VALUES (:produto, :tipo_item, :valor_item, :texto, :limite, 'Sim', :nome_comprovante, :adicional)
              RETURNING id"
         );
         $stmt->execute([
@@ -79,9 +81,46 @@ final class Grade
             ':texto' => mb_substr($texto, 0, 70),
             ':limite' => max(0, $limite),
             ':nome_comprovante' => mb_substr($nomeComprovante, 0, 70),
+            ':adicional' => $ehAdicional,
         ]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    public function atualizarGrade(
+        int $id,
+        string $tipoItem,
+        string $valorItem,
+        string $texto,
+        int $limite,
+        string $nomeComprovante,
+        string $adicional = 'Não'
+    ): void {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $ehAdicional = $adicional === 'Sim' ? 'Sim' : 'Não';
+        $stmt = $pdo->prepare(
+            'UPDATE grades
+             SET tipo_item = :tipo_item,
+                 valor_item = :valor_item,
+                 texto = :texto,
+                 limite = :limite,
+                 nome_comprovante = :nome_comprovante,
+                 adicional = :adicional
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':tipo_item' => mb_substr($tipoItem, 0, 30),
+            ':valor_item' => mb_substr($valorItem, 0, 30),
+            ':texto' => mb_substr($texto, 0, 70),
+            ':limite' => max(0, $limite),
+            ':nome_comprovante' => mb_substr($nomeComprovante, 0, 70),
+            ':adicional' => $ehAdicional,
+            ':id' => $id,
+        ]);
     }
 
     public function alterarStatusGrade(int $id, string $ativo): void
@@ -132,12 +171,18 @@ final class Grade
         return $stmt->fetchAll();
     }
 
-    public function criarItem(int $produtoId, int $gradeId, string $texto, float $valor, int $limite): int
-    {
+    public function criarItem(
+        int $produtoId,
+        int $gradeId,
+        string $texto,
+        float $valor,
+        int $limite,
+        int $adicionalId = 0
+    ): int {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            "INSERT INTO itens_grade (produto, grade, texto, valor, limite, ativo)
-             VALUES (:produto, :grade, :texto, :valor, :limite, 'Sim')
+            "INSERT INTO itens_grade (produto, grade, texto, valor, limite, ativo, adicional)
+             VALUES (:produto, :grade, :texto, :valor, :limite, 'Sim', :adicional)
              RETURNING id"
         );
         $stmt->execute([
@@ -146,9 +191,39 @@ final class Grade
             ':texto' => mb_substr($texto, 0, 70),
             ':valor' => round($valor, 2),
             ':limite' => max(0, $limite),
+            ':adicional' => max(0, $adicionalId),
         ]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    public function atualizarItem(
+        int $id,
+        string $texto,
+        float $valor,
+        int $limite,
+        int $adicionalId = 0
+    ): void {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'UPDATE itens_grade
+             SET texto = :texto,
+                 valor = :valor,
+                 limite = :limite,
+                 adicional = :adicional
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':texto' => mb_substr($texto, 0, 70),
+            ':valor' => round($valor, 2),
+            ':limite' => max(0, $limite),
+            ':adicional' => max(0, $adicionalId),
+            ':id' => $id,
+        ]);
     }
 
     public function alterarStatusItem(int $id, string $ativo): void

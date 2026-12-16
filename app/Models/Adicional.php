@@ -84,4 +84,124 @@ final class Adicional
             ':id' => $id,
         ]);
     }
+
+    // ==================== ADICIONAIS GLOBAIS (Módulo 15) ====================
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarGlobais(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query('SELECT * FROM adicionais WHERE produto = 0 ORDER BY id DESC')->fetchAll();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listarGlobaisOrdenadoPorNome(bool $apenasAtivos = false): array
+    {
+        $pdo = Database::connection();
+        $sql = 'SELECT * FROM adicionais WHERE produto = 0';
+        if ($apenasAtivos) {
+            $sql .= " AND ativo = 'Sim'";
+        }
+        $sql .= ' ORDER BY nome ASC';
+
+        return $pdo->query($sql)->fetchAll();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorId(int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM adicionais WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    public function nomeGlobalEmUso(string $nome, int $ignorarId = 0): bool
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT id FROM adicionais WHERE produto = 0 AND LOWER(nome) = LOWER(:nome) AND id <> :id LIMIT 1'
+        );
+        $stmt->execute([
+            ':nome' => trim($nome),
+            ':id' => $ignorarId,
+        ]);
+
+        return $stmt->fetch() !== false;
+    }
+
+    public function salvarGlobal(int $id, string $nome, float $valor): void
+    {
+        $pdo = Database::connection();
+        $nomeLimpo = mb_substr(trim($nome), 0, 50);
+        $valorLimpo = round($valor, 2);
+
+        if ($id <= 0) {
+            $stmt = $pdo->prepare(
+                "INSERT INTO adicionais (produto, nome, valor, ativo) VALUES (0, :nome, :valor, 'Sim')"
+            );
+            $stmt->execute([
+                ':nome' => $nomeLimpo,
+                ':valor' => $valorLimpo,
+            ]);
+            return;
+        }
+
+        $stmt = $pdo->prepare('UPDATE adicionais SET nome = :nome, valor = :valor WHERE id = :id');
+        $stmt->execute([
+            ':nome' => $nomeLimpo,
+            ':valor' => $valorLimpo,
+            ':id' => $id,
+        ]);
+
+        // Propaga atualização de nome/valor para os itens de grade vinculados a este adicional
+        $cascade = $pdo->prepare('UPDATE itens_grade SET valor = :valor, texto = :texto WHERE adicional = :id');
+        $cascade->execute([
+            ':valor' => $valorLimpo,
+            ':texto' => $nomeLimpo,
+            ':id' => $id,
+        ]);
+    }
+
+    public function excluirGlobal(int $id): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $pdo->prepare('DELETE FROM adicionais WHERE id = :id')->execute([':id' => $id]);
+        $pdo->prepare('DELETE FROM itens_grade WHERE adicional = :id')->execute([':id' => $id]);
+    }
+
+    public function alterarStatusGlobal(int $id, string $ativo): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $status = $ativo === 'Sim' ? 'Sim' : 'Não';
+        $pdo = Database::connection();
+        $pdo->prepare('UPDATE adicionais SET ativo = :ativo WHERE id = :id')->execute([
+            ':ativo' => $status,
+            ':id' => $id,
+        ]);
+        $pdo->prepare('UPDATE itens_grade SET ativo = :ativo WHERE adicional = :id')->execute([
+            ':ativo' => $status,
+            ':id' => $id,
+        ]);
+    }
 }

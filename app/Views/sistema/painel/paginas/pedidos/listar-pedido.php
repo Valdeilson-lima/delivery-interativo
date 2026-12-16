@@ -58,7 +58,7 @@ $fonte = max(8, (int) ($fonteComprovante ?? 11));
 
 			<?php if (!empty($adicionais)): ?>
 				<div align="left" class="col-md-12" style="margin-left: 15px">
-					<small><b>(<?= count($adicionais) ?>) <?= count($adicionais) > 1 ? 'Adicionais' : 'Adicional' ?> : </b><?= $e(implode(', ', array_map(static fn (array $a): string => (string) ($a['nome'] ?? ''), $adicionais))) ?></small>
+					<small><b>(<?= count($adicionais) ?>) <?= count($adicionais) > 1 ? 'Adicionais' : 'Adicional' ?> : </b><?= $e(implode(', ', array_map(static fn (array $a): string => (((int) ($a['quantidade'] ?? 1)) > 1 ? '(' . (int) $a['quantidade'] . ') ' : '') . (string) ($a['nome'] ?? ''), $adicionais))) ?></small>
 				</div>
 			<?php endif; ?>
 

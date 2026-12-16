@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Controllers\Painel\BasePainelController;
 use App\Core\Session;
+use App\Models\Adicional;
 use App\Models\Bairro;
 use App\Models\Cargo;
 use App\Models\Categoria;
@@ -44,6 +45,7 @@ final class PainelController extends BasePainelController
         'banner_rotativo',
         'mesas',
         'cupons',
+        'adicionais',
         'produtos',
         'categorias',
         'estoque',
@@ -137,6 +139,7 @@ final class PainelController extends BasePainelController
             $dadosPagina['bairros'] = (new Bairro())->listarOrdenadoPorNome();
         } elseif ($pagina === 'produtos') {
             $dadosPagina['categorias'] = (new Categoria())->listarOrdenadoPorId();
+            $dadosPagina['adicionaisGlobais'] = (new Adicional())->listarGlobaisOrdenadoPorNome();
         } elseif ($pagina === 'pagar') {
             $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
             $dadosPagina['funcionarios'] = (new Usuario())->listarOrdenadoPorNome();
@@ -306,6 +309,7 @@ final class PainelController extends BasePainelController
             'valor_km' => (int) $this->request->postString('valor_km', '0'),
             'mais_sabores' => trim($this->request->postString('mais_sabores', 'Média')),
             'seletor_api' => trim($this->request->postString('seletor_api', 'menuia')),
+            'abrir_comprovante' => trim($this->request->postString('abrir_comprovante', 'Não')),
         ]);
 
         $this->text('Editado com Sucesso');

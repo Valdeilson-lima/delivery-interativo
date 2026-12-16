@@ -53,6 +53,66 @@ final class ItemTemporario
         ]);
     }
 
+    /**
+     * Define a quantidade de um adicional da categoria (Módulo 15: pizza com +/- nos adicionais).
+     */
+    public function definirQuantidadeAdicionalCategoria(string $sessao, int $adicionalId, int $quantidade): void
+    {
+        if ($sessao === '' || $adicionalId <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+
+        if ($quantidade <= 0) {
+            $pdo->prepare(
+                "DELETE FROM temp
+                 WHERE id_item = :id_item AND sessao = :sessao AND tabela = 'adicionais' AND carrinho = 0 AND COALESCE(categoria, '') = 'Sim'"
+            )->execute([
+                ':id_item' => $adicionalId,
+                ':sessao' => $sessao,
+            ]);
+            return;
+        }
+
+        $adc = (new AdicionalCategoria())->buscarPorId($adicionalId);
+        $valorAdc = $adc !== null ? (float) ($adc['valor'] ?? 0) : 0.0;
+
+        $check = $pdo->prepare(
+            "SELECT id FROM temp
+             WHERE id_item = :id_item AND sessao = :sessao AND tabela = 'adicionais' AND carrinho = 0 AND COALESCE(categoria, '') = 'Sim'
+             LIMIT 1"
+        );
+        $check->execute([
+            ':id_item' => $adicionalId,
+            ':sessao' => $sessao,
+        ]);
+
+        if ($check->fetch() !== false) {
+            $pdo->prepare(
+                "UPDATE temp
+                 SET quantidade = :quantidade, valor_item = :valor_item
+                 WHERE id_item = :id_item AND sessao = :sessao AND tabela = 'adicionais' AND carrinho = 0 AND COALESCE(categoria, '') = 'Sim'"
+            )->execute([
+                ':quantidade' => $quantidade,
+                ':valor_item' => round($valorAdc, 2),
+                ':id_item' => $adicionalId,
+                ':sessao' => $sessao,
+            ]);
+            return;
+        }
+
+        $pdo->prepare(
+            "INSERT INTO temp (sessao, tabela, id_item, carrinho, data, categoria, quantidade, valor_item)
+             VALUES (:sessao, 'adicionais', :id_item, 0, CURRENT_DATE, 'Sim', :quantidade, :valor_item)"
+        )->execute([
+            ':sessao' => $sessao,
+            ':id_item' => $adicionalId,
+            ':quantidade' => $quantidade,
+            ':valor_item' => round($valorAdc, 2),
+        ]);
+    }
+
     public function limparPendentes(string $sessao): void
     {
         if ($sessao === '') {
@@ -447,7 +507,7 @@ final class ItemTemporario
 
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            "SELECT COALESCE(SUM(ac.valor), 0)
+            "SELECT COALESCE(SUM(ac.valor * GREATEST(1, COALESCE(t.quantidade, 1))), 0)
              FROM temp t
              INNER JOIN adicionais_cat ac ON ac.id = t.id_item
              WHERE t.sessao = :sessao
@@ -571,6 +631,7 @@ final class ItemTemporario
             $sql = "SELECT
                         t.id AS id_temp,
                         t.id_item,
+                        GREATEST(1, COALESCE(t.quantidade, 1)) AS quantidade,
                         COALESCE(ac.nome, '') AS nome,
                         COALESCE(ac.valor, 0) AS valor
                     FROM temp t
@@ -581,6 +642,7 @@ final class ItemTemporario
             $sql = "SELECT
                         t.id AS id_temp,
                         t.id_item,
+                        GREATEST(1, COALESCE(t.quantidade, 1)) AS quantidade,
                         CASE
                             WHEN COALESCE(t.categoria, '') = 'Sim' THEN COALESCE(ac.nome, '')
                             ELSE COALESCE(a.nome, '')
@@ -613,7 +675,11 @@ final class ItemTemporario
         $rows = $stmt->fetchAll();
 
         foreach ($rows as &$row) {
-            $row['valor'] = (float) ($row['valor'] ?? 0);
+            $qtdTemp = max(1, (int) ($row['quantidade'] ?? 1));
+            $valorUnit = (float) ($row['valor'] ?? 0);
+            $row['quantidade'] = $qtdTemp;
+            $row['valor_unitario'] = $valorUnit;
+            $row['valor'] = round($valorUnit * $qtdTemp, 2);
             $row['valor_formatado'] = Variacao::formatarValor($row['valor']);
         }
         unset($row);
@@ -683,6 +749,7 @@ final class ItemTemporario
         $stmt = $pdo->prepare(
             "SELECT
                 t.id,
+                GREATEST(1, COALESCE(t.quantidade, 1)) AS quantidade,
                 CASE
                     WHEN COALESCE(t.categoria, '') = 'Sim' THEN COALESCE(ac.valor, 0)
                     ELSE COALESCE(a.valor, 0)
@@ -710,7 +777,8 @@ final class ItemTemporario
         $del = $pdo->prepare('DELETE FROM temp WHERE id = :id');
         $del->execute([':id' => $tempId]);
 
-        return (float) ($row['valor'] ?? 0);
+        $qtdTemp = max(1, (int) ($row['quantidade'] ?? 1));
+        return round(((float) ($row['valor'] ?? 0)) * $qtdTemp, 2);
     }
 
     public function limparAntigos(int $diasApagar): void

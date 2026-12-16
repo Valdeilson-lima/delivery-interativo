@@ -411,7 +411,7 @@
 			<div class="modal-body">
 				<form id="form-grades">
 					<div class="row">
-						<div class="col-md-5">
+						<div class="col-md-4">
 							<div class="form-group">
 								<label>Texto / Título</label>
 								<input maxlength="70" type="text" class="form-control" id="texto_grade" name="texto" placeholder="Ex: Selecione um Tamanho" required>
@@ -423,9 +423,18 @@
 								<input maxlength="70" type="text" class="form-control" id="nome_comprovante_grade" name="nome_comprovante" placeholder="Ex: Tamanho">
 							</div>
 						</div>
-						<div class="col-md-3">
+						<div class="col-md-2">
 							<div class="form-group">
-								<label>Limite (0 = ilimitado)</label>
+								<label>É Adicional?</label>
+								<select class="form-control" id="adicional_grade_flag" name="adicional">
+									<option value="Não">Não</option>
+									<option value="Sim">Sim</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-2">
+							<div class="form-group">
+								<label>Limite</label>
 								<input type="number" class="form-control" id="limite_grade" name="limite" value="0" min="0">
 							</div>
 						</div>
@@ -454,10 +463,11 @@
 							</div>
 						</div>
 						<div class="col-md-2" style="margin-top: 22px">
-							<button type="submit" class="btn btn-primary">Salvar</button>
+							<button id="btn_grade" type="submit" class="btn btn-primary">Salvar</button>
 						</div>
 					</div>
 					<input type="hidden" id="id_grades" name="id">
+					<input type="hidden" id="id_grade_editar" name="id_grade_editar">
 				</form>
 				<br>
 				<small><div id="mensagem-grades" align="center"></div></small>
@@ -481,30 +491,45 @@
 			<div class="modal-body">
 				<form id="form-itens">
 					<div class="row">
-						<div class="col-md-5">
+						<div class="col-md-12" id="div_nome">
 							<div class="form-group">
 								<label>Nome do Item</label>
-								<input maxlength="70" type="text" class="form-control" id="texto_item_grade" name="texto" placeholder="Ex: Bacon / Grande" required>
+								<input maxlength="70" type="text" class="form-control" id="texto_item_grade" name="texto" placeholder="Ex: Bacon / Grande">
 							</div>
 						</div>
-						<div class="col-md-3">
+						<div class="col-md-12" id="div_adicional" style="display:none;">
+							<div class="form-group">
+								<label>Escolher Adicional</label>
+								<select class="form-control" id="adicional_grade" name="adicional" style="width:100%;" onchange="alterarValorAdicional()">
+									<option value="">Selecione um Adicional</option>
+									<?php foreach (($adicionaisGlobais ?? []) as $adcG): ?>
+										<option value="<?= (int) ($adcG['id'] ?? 0) ?>"><?= $e((string) ($adcG['nome'] ?? '')) ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-5">
 							<div class="form-group">
 								<label>Valor</label>
 								<input type="text" class="form-control" id="valor_item_g" name="valor" value="0" placeholder="0,00">
 							</div>
 						</div>
-						<div class="col-md-2">
+						<div class="col-md-4">
 							<div class="form-group">
 								<label>Limite</label>
 								<input type="number" class="form-control" id="limite_item_g" name="limite" value="0" min="0">
 							</div>
 						</div>
-						<div class="col-md-2" style="margin-top: 22px">
-							<button type="submit" class="btn btn-primary">Salvar</button>
+						<div class="col-md-3" style="margin-top: 22px">
+							<button id="btn_itens" type="submit" class="btn btn-primary">Salvar</button>
 						</div>
 					</div>
 					<input type="hidden" id="id_item" name="id">
 					<input type="hidden" id="id_item_produto" name="id_item_produto">
+					<input type="hidden" id="e_adicional" name="e_adicional" value="Não">
+					<input type="hidden" id="id_item_editar" name="id_item_editar">
 				</form>
 				<br>
 				<small><div id="mensagem-itens" align="center"></div></small>
@@ -846,6 +871,9 @@
 		$('#texto_grade').val('');
 		$('#nome_comprovante_grade').val('');
 		$('#limite_grade').val('0');
+		$('#adicional_grade_flag').val('Não');
+		$('#id_grade_editar').val('');
+		$('#btn_grade').text('Salvar');
 	}
 
 	function listarGrades(id) {
@@ -922,6 +950,28 @@
 		$('#texto_item_grade').val('');
 		$('#valor_item_g').val('0');
 		$('#limite_item_g').val('0');
+		$('#adicional_grade').val('');
+		$('#id_item_editar').val('');
+		$('#btn_itens').text('Salvar');
+	}
+
+	function alterarValorAdicional() {
+		var adicional = $('#adicional_grade').val();
+		var e_adicional = $('#e_adicional').val();
+		if (e_adicional !== 'Sim' || !adicional) {
+			return;
+		}
+		$.ajax({
+			url: painelEndpoint('listar-valor-adicional'),
+			method: 'POST',
+			data: { adicional: adicional },
+			dataType: 'text',
+			success: function (result) {
+				if (result.trim() !== '') {
+					$('#valor_item_g').val(result.trim());
+				}
+			}
+		});
 	}
 
 	function listarItensGrade(id) {

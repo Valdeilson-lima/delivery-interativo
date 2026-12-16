@@ -21,6 +21,8 @@
 		$limiteTxt = $limite === 0 ? 'ilimitado' : (string) $limite;
 		$ativo = (string) ($g['ativo'] ?? 'Sim');
 		$produtoId = (int) ($g['produto'] ?? 0);
+		$nomeComprovante = (string) ($g['nome_comprovante'] ?? '');
+		$adicional = (string) ($g['adicional'] ?? 'Não');
 
 		if ($ativo === 'Sim') {
 			$icone = 'fa-check-square';
@@ -53,7 +55,9 @@
 
 				<big><a href="#" onclick="ativarGrades(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
 
-				<big><a href="#" onclick="addItensGrade(<?= $js($id) ?>, <?= $js($produtoId) ?>, <?= $js($texto) ?>)" title="Adicionar Itens"><i class="fa fa-plus text-verde"></i></a></big>
+				<big><a href="#" onclick="addItensGrade(<?= $js($id) ?>, <?= $js($produtoId) ?>, <?= $js($texto) ?>, <?= $js($adicional) ?>); return false;" title="Adicionar Itens"><i class="fa fa-plus text-verde"></i></a></big>
+
+				<big><a href="#" onclick="editarGrade(<?= $js($id) ?>, <?= $js($tipoItem) ?>, <?= $js($valorItem) ?>, <?= $js($texto) ?>, <?= $js($limite) ?>, <?= $js($nomeComprovante) ?>, <?= $js($adicional) ?>); return false;" title="Editar Grade"><i class="fa fa-edit text-primary"></i></a></big>
 			</td>
 		</tr>
 	<?php endforeach; ?>
@@ -66,12 +70,33 @@
 <?php endif; ?>
 
 <script type="text/javascript">
-	function addItensGrade(id, produto, texto) {
+	function addItensGrade(id, produto, texto, adicional) {
 		$('#titulo_nome_itens').text(texto);
 		$('#id_item').val(id);
 		$('#id_item_produto').val(produto);
+		$('#e_adicional').val(adicional === 'Sim' ? 'Sim' : 'Não');
+
+		if (adicional === 'Sim') {
+			$('#div_adicional').show();
+			$('#div_nome').hide();
+		} else {
+			$('#div_adicional').hide();
+			$('#div_nome').show();
+		}
+
 		listarItensGrade(id);
 		$('#modalItens').modal('show');
 		limparCamposItens();
+	}
+
+	function editarGrade(id, tipo_item, valor_item, texto, limite, nome_comprovante, adicional) {
+		$('#id_grade_editar').val(id);
+		$('#tipo_item_grade').val(tipo_item);
+		$('#valor_item_grade').val(valor_item);
+		$('#texto_grade').val(texto);
+		$('#limite_grade').val(limite);
+		$('#nome_comprovante_grade').val(nome_comprovante);
+		$('#adicional_grade_flag').val(adicional === 'Sim' ? 'Sim' : 'Não');
+		$('#btn_grade').text('Editar');
 	}
 </script>

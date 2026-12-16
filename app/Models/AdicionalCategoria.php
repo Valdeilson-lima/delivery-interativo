@@ -48,15 +48,16 @@ final class AdicionalCategoria
         return is_array($row) ? $row : null;
     }
 
-    public function existeNomeNaCategoria(int $categoriaId, string $nome): bool
+    public function existeNomeNaCategoria(int $categoriaId, string $nome, int $ignorarId = 0): bool
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'SELECT id FROM adicionais_cat WHERE categoria = :categoria AND LOWER(nome) = LOWER(:nome) LIMIT 1'
+            'SELECT id FROM adicionais_cat WHERE categoria = :categoria AND LOWER(nome) = LOWER(:nome) AND id <> :id LIMIT 1'
         );
         $stmt->execute([
             ':categoria' => $categoriaId,
             ':nome' => $nome,
+            ':id' => $ignorarId,
         ]);
 
         return $stmt->fetch() !== false;
@@ -77,6 +78,23 @@ final class AdicionalCategoria
         ]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    public function atualizar(int $id, string $nome, float $valor): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'UPDATE adicionais_cat SET nome = :nome, valor = :valor WHERE id = :id'
+        );
+        $stmt->execute([
+            ':nome' => mb_substr($nome, 0, 50),
+            ':valor' => round($valor, 2),
+            ':id' => $id,
+        ]);
     }
 
     public function alterarStatus(int $id, string $ativo): void

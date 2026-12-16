@@ -42,6 +42,11 @@ final class ProdutoController extends Controller
             return;
         }
 
+        $sessao = (new Carrinho())->obterSessao();
+        if ($sessao !== '') {
+            (new ItemTemporario())->limparPendentes($sessao);
+        }
+
         $produtoModel = new Produto();
         $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id']);
 
@@ -125,6 +130,11 @@ final class ProdutoController extends Controller
         if ((string) ($categoria['mais_sabores'] ?? 'Não') === 'Sim') {
             $this->redirect('categoria-sabores-' . rawurlencode((string) ($categoria['url'] ?? '')));
             return;
+        }
+
+        $sessao = (new Carrinho())->obterSessao();
+        if ($sessao !== '') {
+            (new ItemTemporario())->limparPendentes($sessao);
         }
 
         $produtoModel = new Produto();
@@ -255,6 +265,15 @@ final class ProdutoController extends Controller
     {
         $sessao = (new Carrinho())->obterOuCriarSessao();
         $id = (int) $this->request->postString('id', '0');
+        $quantidadePost = $this->request->post('quantidade');
+
+        if ($quantidadePost !== null && trim((string) $quantidadePost) !== '') {
+            $quantidade = max(0, (int) $quantidadePost);
+            (new ItemTemporario())->definirQuantidadeAdicionalCategoria($sessao, $id, $quantidade);
+            $this->text('Alterado com Sucesso');
+            return;
+        }
+
         $acao = trim($this->request->postString('acao', 'Sim'));
         $cat = trim($this->request->postString('cat', ''));
 

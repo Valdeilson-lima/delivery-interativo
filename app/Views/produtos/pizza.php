@@ -125,17 +125,13 @@
 				$nomeAdc = (string) ($adc['nome'] ?? '');
 				$valorAdcF = (string) ($adc['valor_formatado'] ?? '0,00');
 				?>
-				<li id="li_adc_<?= $e((string) $idAdc) ?>" class="list-group-item d-flex justify-content-between align-items-start">
-					<div class="row" style="width:100%;">
-						<div class="col-10">
-							<div class="me-auto">
-								<div class="titulo-item">
-									<input class="form-check-input" type="checkbox" value="<?= $e((string) $idAdc) ?>" id="adicional_<?= $e((string) $idAdc) ?>" style="margin-top: 5px" onchange="func_adicional(<?= $js((string) $idAdc) ?>)">
-									<small><span onclick="selectAdc(<?= $js((string) $idAdc) ?>)" style="width:100%; cursor:pointer;"><?= $e($nomeAdc) ?> / R$ <?= $e($valorAdcF) ?></span></small>
-								</div>
-							</div>
-						</div>
-					</div>
+				<li id="li_adc_<?= $e((string) $idAdc) ?>" class="list-group-item d-flex justify-content-between align-items-center">
+					<span style="font-size: 13px;"><?= $e($nomeAdc) ?> <span class="text-success fw-semibold">(R$ <?= $e($valorAdcF) ?>)</span></span>
+					<span class="d-flex align-items-center gap-1" style="font-size:16px;">
+						<button type="button" onclick="dimAdc(<?= $js($idAdc) ?>)" style="background:transparent; border:none; padding:2px 4px;"><i class="bi bi-dash-circle-fill text-danger"></i></button>
+						<b><input id="quantidade_item_<?= $e((string) $idAdc) ?>" value="0" readonly style="background:transparent; border:none; width:26px; text-align:center; font-weight:700;"></b>
+						<button type="button" onclick="aumAdc(<?= $js($idAdc) ?>)" style="background:transparent; border:none; padding:2px 4px;"><i class="bi bi-plus-circle-fill text-success"></i></button>
+					</span>
 				</li>
 			<?php endforeach; ?>
 		<?php endif; ?>
@@ -258,19 +254,27 @@
 		atualizarResumoSabores();
 	}
 
-	function func_adicional(id) {
-		var val = $('#adicional_' + id).val();
-		var marcado = $('#adicional_' + id).is(":checked");
-		var acao = marcado ? 'Sim' : 'Não';
-		$('#li_adc_' + id).toggleClass('di-selected', marcado);
-		adicionar(val, acao, 'Sim');
+	function aumAdc(id) {
+		var quant = parseInt($('#quantidade_item_' + id).val() || '0', 10);
+		var quantidade = quant + 1;
+		$('#quantidade_item_' + id).val(quantidade);
+		$('#li_adc_' + id).addClass('di-selected');
+		salvarAdicionalQtd(id, quantidade);
 	}
 
-	function adicionar(id, acao, cat) {
+	function dimAdc(id) {
+		var quant = parseInt($('#quantidade_item_' + id).val() || '0', 10);
+		var quantidade = Math.max(0, quant - 1);
+		$('#quantidade_item_' + id).val(quantidade);
+		$('#li_adc_' + id).toggleClass('di-selected', quantidade > 0);
+		salvarAdicionalQtd(id, quantidade);
+	}
+
+	function salvarAdicionalQtd(id, quantidade) {
 		$.ajax({
 			url: urlAdicionais,
 			method: 'POST',
-			data: {id: id, acao: acao, cat: cat},
+			data: {id: id, quantidade: quantidade, cat: 'Sim'},
 			dataType: "text"
 		});
 	}
@@ -283,18 +287,6 @@
 	function selectBorda(id) {
 		$('#borda_' + id).prop('checked', true);
 		selecionarBorda(id);
-	}
-
-	function selectAdc(id) {
-		var acao;
-		if ($('#adicional_' + id).is(":checked")) {
-			acao = 'Não';
-			$('#adicional_' + id).prop('checked', false);
-		} else {
-			acao = 'Sim';
-			$('#adicional_' + id).prop('checked', true);
-		}
-		adicionar(id, acao, 'Sim');
 	}
 
 	function selectPizzas(id) {

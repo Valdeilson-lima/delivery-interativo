@@ -167,10 +167,11 @@
 							</div>
 						</div>
 						<div class="col-md-3">
-							<button type="submit" class="btn btn-primary">Salvar</button>
+							<button id="btn_adc" type="submit" class="btn btn-primary">Salvar</button>
 						</div>
 					</div>
 					<input type="hidden" id="id_adc" name="id">
+					<input type="hidden" id="id_adc_editar" name="id_adc_editar">
 				</form>
 				<br>
 				<small><div id="mensagem-adc" align="center"></div></small>
@@ -302,6 +303,15 @@
 	function limparCamposAdc() {
 		$('#nome_adc').val('');
 		$('#valor_adc').val('');
+		$('#id_adc_editar').val('');
+		$('#btn_adc').text('Salvar');
+	}
+
+	function editarAdc(id, nome, valor) {
+		$('#id_adc_editar').val(id);
+		$('#nome_adc').val(nome);
+		$('#valor_adc').val(valor);
+		$('#btn_adc').text('Editar');
 	}
 
 	function listarAdicionais(id) {

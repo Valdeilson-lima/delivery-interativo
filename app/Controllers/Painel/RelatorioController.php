@@ -296,6 +296,55 @@ final class RelatorioController extends BasePainelController
         ]);
     }
 
+    public function comprovanteCliente(): void
+    {
+        $id = (int) $this->parametroRelatorio('id', '0');
+        $pedido = (new Venda())->buscarPorIdComCliente($id);
+        if ($pedido === null) {
+            http_response_code(404);
+            $this->text('Pedido não encontrado.');
+            return;
+        }
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $itens = (new Carrinho())->listarItensPorPedido($id);
+
+        $valor = (float) ($pedido['valor'] ?? 0);
+        $totalPago = (float) ($pedido['total_pago'] ?? 0);
+        $troco = (float) ($pedido['troco'] ?? 0);
+        $taxaEntrega = (float) ($pedido['taxa_entrega'] ?? 0);
+        $cupom = (float) ($pedido['cupom'] ?? 0);
+        $valorDosItens = max(0.0, $valor - $taxaEntrega + $cupom);
+
+        $tipoPgto = (string) ($pedido['tipo_pgto'] ?? '');
+        if ($tipoPgto === 'Cartão de Crédito') {
+            $tipoPgto = 'Crédito';
+        } elseif ($tipoPgto === 'Cartão de Débito') {
+            $tipoPgto = 'Débito';
+        }
+
+        $this->renderizarRelatorio(
+            'sistema/painel/rel/comprovante',
+            [
+                'configSistema' => $config,
+                'pedido' => $pedido,
+                'itens' => $itens,
+                'tipoPgtoExibicao' => $tipoPgto,
+                'imprimirAutomaticamente' => false,
+                'fonteComprovante' => (int) ($config['fonte_comprovante'] ?? 11),
+                'dataFormatada' => $this->formatarDataBr((string) ($pedido['data'] ?? '')),
+                'valorFormatado' => $this->formatarMoeda($valor),
+                'totalPagoFormatado' => $this->formatarMoeda($totalPago),
+                'trocoFormatado' => $this->formatarMoeda($troco),
+                'taxaEntregaFormatada' => $this->formatarMoeda($taxaEntrega),
+                'valorDosItensFormatado' => $this->formatarMoeda($valorDosItens),
+            ],
+            $config,
+            'comprovante_' . $id . '.pdf',
+            [0, 0, 420.28, 600.89]
+        );
+    }
+
     public function reciboConta(): void
     {
         if ($this->exigirAutenticacao(false) === null) {

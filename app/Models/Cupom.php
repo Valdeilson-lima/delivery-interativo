@@ -47,17 +47,19 @@ final class Cupom
         float $valor,
         ?string $data = null,
         int $quantidade = 1,
-        float $valorMinimo = 0.0
+        float $valorMinimo = 0.0,
+        string $tipo = 'R$'
     ): void {
         $pdo = Database::connection();
         $dataVal = ($data !== null && trim($data) !== '' && trim($data) !== '0000-00-00') ? trim($data) : null;
         $qtdVal = max(0, $quantidade);
         $minVal = max(0.0, round($valorMinimo, 2));
+        $tipoVal = trim($tipo) === '%' ? '%' : 'R$';
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
-                'INSERT INTO cupons (codigo, valor, data, quantidade, valor_minimo)
-                 VALUES (:codigo, :valor, :data, :quantidade, :valor_minimo)'
+                'INSERT INTO cupons (codigo, valor, data, quantidade, valor_minimo, tipo)
+                 VALUES (:codigo, :valor, :data, :quantidade, :valor_minimo, :tipo)'
             );
             $stmt->execute([
                 ':codigo' => trim($codigo),
@@ -65,13 +67,14 @@ final class Cupom
                 ':data' => $dataVal,
                 ':quantidade' => $qtdVal,
                 ':valor_minimo' => $minVal,
+                ':tipo' => $tipoVal,
             ]);
             return;
         }
 
         $stmt = $pdo->prepare(
             'UPDATE cupons
-             SET codigo = :codigo, valor = :valor, data = :data, quantidade = :quantidade, valor_minimo = :valor_minimo
+             SET codigo = :codigo, valor = :valor, data = :data, quantidade = :quantidade, valor_minimo = :valor_minimo, tipo = :tipo
              WHERE id = :id'
         );
         $stmt->execute([
@@ -80,6 +83,7 @@ final class Cupom
             ':data' => $dataVal,
             ':quantidade' => $qtdVal,
             ':valor_minimo' => $minVal,
+            ':tipo' => $tipoVal,
             ':id' => $id,
         ]);
     }
@@ -131,9 +135,16 @@ final class Cupom
 
         $this->decrementarQuantidade((int) $cupom['id']);
 
+        $valorRaw = (float) ($cupom['valor'] ?? 0);
+        $tipo = trim((string) ($cupom['tipo'] ?? 'R$'));
+        $valorDesconto = $tipo === '%'
+            ? round(($valorRaw * $totalFinal) / 100, 2)
+            : round($valorRaw, 2);
+
         return [
             'status' => 'ok',
-            'valor' => (float) ($cupom['valor'] ?? 0),
+            'valor' => $valorDesconto,
+            'tipo' => $tipo,
         ];
     }
 }

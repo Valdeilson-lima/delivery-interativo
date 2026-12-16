@@ -202,21 +202,26 @@ final class CategoriaController extends BasePainelController
         }
 
         $categoriaId = (int) $this->request->postString('id', '0');
+        $idAdcEditar = (int) $this->request->postString('id_adc_editar', '0');
         $nome = trim($this->request->postString('nome'));
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
 
-        if ($categoriaId <= 0 || $nome === '') {
+        if (($idAdcEditar <= 0 && $categoriaId <= 0) || $nome === '') {
             $this->text('Preencha o nome do adicional!');
             return;
         }
 
         $model = new AdicionalCategoria();
-        if ($model->existeNomeNaCategoria($categoriaId, $nome)) {
+        if ($categoriaId > 0 && $model->existeNomeNaCategoria($categoriaId, $nome, $idAdcEditar)) {
             $this->text('Adicional já Cadastrado, escolha outro!!');
             return;
         }
 
-        $model->criar($categoriaId, $nome, $valor);
+        if ($idAdcEditar > 0) {
+            $model->atualizar($idAdcEditar, $nome, $valor);
+        } else {
+            $model->criar($categoriaId, $nome, $valor);
+        }
         $this->text('Salvo com Sucesso');
     }
 

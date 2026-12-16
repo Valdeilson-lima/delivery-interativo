@@ -64,7 +64,8 @@ final class ConfiguracaoSistema
                     distancia_entrega_km,
                     valor_km,
                     mais_sabores,
-                    seletor_api
+                    seletor_api,
+                    abrir_comprovante
                 ) VALUES (
                     :nome_sistema,
                     :email_sistema,
@@ -104,7 +105,8 @@ final class ConfiguracaoSistema
                     :distancia_entrega_km,
                     :valor_km,
                     :mais_sabores,
-                    :seletor_api
+                    :seletor_api,
+                    :abrir_comprovante
                 )'
             );
 
@@ -148,6 +150,7 @@ final class ConfiguracaoSistema
                 ':valor_km' => 0,
                 ':mais_sabores' => 'Média',
                 ':seletor_api' => 'menuia',
+                ':abrir_comprovante' => 'Não',
             ]);
 
             $stmt = $pdo->query('SELECT * FROM config ORDER BY id ASC LIMIT 1');
@@ -209,7 +212,8 @@ final class ConfiguracaoSistema
                 distancia_entrega_km = :distancia_entrega_km,
                 valor_km = :valor_km,
                 mais_sabores = :mais_sabores,
-                seletor_api = :seletor_api
+                seletor_api = :seletor_api,
+                abrir_comprovante = :abrir_comprovante
             WHERE id = :id'
         );
 
@@ -230,6 +234,7 @@ final class ConfiguracaoSistema
         $maisSabores = $maisSaboresRaw === 'Maior Valor' ? 'Maior Valor' : 'Média';
         $seletorApiRaw = trim((string) ($dados['seletor_api'] ?? $atual['seletor_api']));
         $seletorApi = $seletorApiRaw === 'wm' ? 'wm' : 'menuia';
+        $abrirComprovante = (($dados['abrir_comprovante'] ?? $atual['abrir_comprovante']) === 'Sim') ? 'Sim' : 'Não';
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -272,6 +277,7 @@ final class ConfiguracaoSistema
             ':valor_km' => $valorKm,
             ':mais_sabores' => $maisSabores,
             ':seletor_api' => $seletorApi,
+            ':abrir_comprovante' => $abrirComprovante,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -327,6 +333,7 @@ final class ConfiguracaoSistema
             'valor_km' => max(0, (int) ($row['valor_km'] ?? 0)),
             'mais_sabores' => (string) ($row['mais_sabores'] ?? 'Média'),
             'seletor_api' => (string) ($row['seletor_api'] ?? 'menuia'),
+            'abrir_comprovante' => (string) ($row['abrir_comprovante'] ?? 'Não'),
         ];
     }
 }

@@ -314,6 +314,10 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			<span class="previsao_entrega mx-2">Previsão <?= (int) ($configSistema['previsao_entrega'] ?? 50) ?> Minutos</span>
 		</span>
 		<br>
+		<div id="desconto_div" style="display:none; font-size:13px; color:#198754;">
+			<span><b>Desconto do Cupom</b></span>
+			<span class="direita"><b>- R$ <span id="total_cupom">0,00</span></b></span>
+		</div>
 		<big>
 			<span><b>TOTAL À PAGAR</b></span>
 			<span class="direita"> <b>R$ <span id="total-carrinho-finalizar"><?= $e($totalCarrinhoFormatado) ?></span></b></span>
@@ -337,6 +341,11 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 	var urlGerarPix = <?= $json($url('loja/pix/gerar')) ?>;
 	var urlInserirPedido = <?= $json($url('loja/pedido/inserir')) ?>;
 	var urlHomeFinalizar = <?= $json($url('')) ?>;
+	var urlPedidoBase = <?= $json($url('pedido/')) ?>;
+	var urlComprovanteCliente = <?= $json($url('sistema/painel/rel/comprovante2')) ?>;
+	var urlNovoPedidoPainel = <?= $json($url('sistema/painel?pagina=novo_pedido')) ?>;
+	var abrirComprovanteLoja = <?= $json((string) ($configSistema['abrir_comprovante'] ?? 'Não')) ?>;
+	var modoBalcaoFinalizar = <?= $json(!empty($modoBalcao)) ?>;
 
 	$(document).ready(function() {
 		document.getElementById('area-endereco').style.display = "none";
@@ -572,11 +581,22 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			success: function(result) {
 				$('#botao_finalizar').show();
 				$('#div_img').hide();
-				if (result.trim() === '0') {
+				var resposta = result.trim();
+
+				if (resposta === '0') {
 					alert('Sem Itens no Carrinho!');
 					window.location = urlHomeFinalizar;
 					return;
 				}
+				if (resposta === 'Pagamento nao realizado!!') {
+					alert('Realize o Pagamento antes de Prosseguir!!');
+					return;
+				}
+
+				var partes = resposta.split('*');
+				var horaPrevista = (partes[0] || '').trim();
+				var idPedido = (partes[2] || '').trim();
+
 				alert('Pedido Finalizado!');
 
 				if (statusWhatsappLoja === 'Sim' && whatsappSistema !== '') {
@@ -587,13 +607,22 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 							+ '*\nTotal: R$ *' + totalCompraFinalF
 							+ '*\nEntrega: *' + entrega
 							+ '*\nPagamento: *' + pagamento
-							+ '*\nCliente: *' + nomeClientePedido
-							+ '*\nPrevisão de Entrega: *' + result.trim() + '*'
+							+ '*\nCliente: *' + (nomeClienteForm || nomeClientePedido)
+							+ '*\nPrevisão de Entrega: *' + horaPrevista + '*'
 						);
 					a.click();
 				}
 
-				window.location = urlHomeFinalizar;
+				if (modoBalcaoFinalizar) {
+					window.location = urlNovoPedidoPainel;
+				} else if (idPedido !== '') {
+					if (abrirComprovanteLoja === 'Sim') {
+						window.open(urlComprovanteCliente + '?id=' + encodeURIComponent(idPedido) + '&enviar=sim', '_blank');
+					}
+					window.location = urlPedidoBase + encodeURIComponent(idPedido);
+				} else {
+					window.location = urlHomeFinalizar;
+				}
 			}
 		});
 
@@ -677,6 +706,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				} else {
 					$('#total-carrinho-finalizar').text(partes[0]);
 					$('#cupom-valor-input').val(partes[1] || '0');
+					$('#total_cupom').text(partes[2] || partes[1] || '0,00');
+					$('#desconto_div').show();
 					$('#area-cupom').hide();
 					alert('Cupom Inserido!');
 				}

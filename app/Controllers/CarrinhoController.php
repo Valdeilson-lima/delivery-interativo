@@ -168,7 +168,7 @@ final class CarrinhoController extends Controller
             return;
         }
 
-        $config = $this->configuracao();
+        $config = (new ConfiguracaoSistema())->obter();
         $regraMaisSabores = (string) ($config['mais_sabores'] ?? 'Média');
 
         $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores);
@@ -384,6 +384,18 @@ final class CarrinhoController extends Controller
 
     public function gerarPixAjax(): void
     {
+        $config = (new ConfiguracaoSistema())->obter();
+        $chavePix = trim((string) ($config['chave_pix'] ?? ''));
+        $tipoChave = trim((string) ($config['tipo_chave'] ?? ''));
+
+        if ($chavePix !== '') {
+            $tipoEsc = htmlspecialchars($tipoChave, ENT_QUOTES, 'UTF-8');
+            $chaveEsc = htmlspecialchars($chavePix, ENT_QUOTES, 'UTF-8');
+            echo '<b>Chave Pix</b><br>';
+            echo '<b>' . $tipoEsc . '</b> : ' . $chaveEsc;
+            return;
+        }
+
         $valor = (float) str_replace(',', '.', trim($this->request->postString('valor', '0')));
         $pixService = new MercadoPagoPixService();
         $res = $pixService->gerarPix($valor);
@@ -398,7 +410,7 @@ final class CarrinhoController extends Controller
         $idRef = htmlspecialchars((string) ($res['id_ref'] ?? ''), ENT_QUOTES, 'UTF-8');
 
         echo "<img style='display:block;' width='200px' id='base64image' src='data:image/jpeg;base64, {$qrBase64}'/>";
-        echo ' <a style="margin-left:15px" class="link-neutro" href="#" onClick="copiar()"><i class="bi bi-clipboard text-primary"></i> <span><small><small>Copiar Chave Pix <br><input type="text" id="chave_pix_copia" value="' . $codigoPix . '" style="background: transparent; border:none; width:1px" readonly></small></small></span> </a>';
+        echo ' <a style="margin-left:15px" class="link-neutro" href="#" onClick="copiar()"><i class="bi bi-clipboard text-primary"></i> <span><small><small>Copiar Chave Pix <br><input type="text" id="chave_pix_copia" value="' . $codigoPix . '" style="background: transparent; border:none; width:100px; opacity:0" readonly></small></small></span> </a>';
         echo '<input type="hidden" id="codigo_pix" value="' . $idRef . '">';
     }
 
@@ -435,7 +447,9 @@ final class CarrinhoController extends Controller
 
         $valorCupom = (float) ($resultado['valor'] ?? 0);
         $valorTotal = max(0.0, round($totalFinal - $valorCupom, 2));
-        $this->text(Variacao::formatarValor($valorTotal) . '**' . $valorCupom);
+        $this->text(
+            Variacao::formatarValor($valorTotal) . '**' . $valorCupom . '**' . Variacao::formatarValor($valorCupom)
+        );
     }
 
     public function inserirPedidoAjax(): void
@@ -466,15 +480,21 @@ final class CarrinhoController extends Controller
         $cidade = trim($this->request->postString('cidade'));
         $taxaInformadaRaw = str_replace(',', '.', trim($this->request->postString('taxa_entrega', '')));
 
+        $config = (new ConfiguracaoSistema())->obter();
+        $pixService = new MercadoPagoPixService();
         $pago = 'Não';
         if ($codigoPix !== '') {
-            $statusApi = (new MercadoPagoPixService())->verificarStatus($codigoPix);
+            $statusApi = $pixService->verificarStatus($codigoPix);
             if ($statusApi === 'approved') {
                 $pago = 'Sim';
             }
         }
 
-        $config = (new ConfiguracaoSistema())->obter();
+        if ($pagamento === 'Pix' && $pago === 'Não' && trim((string) ($config['chave_pix'] ?? '')) === '' && $pixService->possuiToken()) {
+            $this->text('Pagamento nao realizado!!');
+            return;
+        }
+
         $usaDistancia = ((string) ($config['entrega_distancia'] ?? 'Não')) === 'Sim'
             && trim((string) ($config['chave_api_maps'] ?? '')) !== '';
 
@@ -558,6 +578,14 @@ final class CarrinhoController extends Controller
                 if (!empty($it['nome_borda'])) {
                     $mensagem .= '   _Borda: ' . (string) $it['nome_borda'] . '_%0A';
                 }
+                if (!empty($it['adicionais'])) {
+                    $qtdAdc = count($it['adicionais']);
+                    $mensagem .= ' *' . $qtdAdc . ($qtdAdc > 1 ? ' Tipos de Adicionais' : ' Tipo de Adicional') . '* %0A';
+                    foreach ($it['adicionais'] as $adc) {
+                        $qAdc = max(1, (int) ($adc['quantidade'] ?? 1));
+                        $mensagem .= '```(' . $qAdc . ') ' . (string) ($adc['nome'] ?? '') . '```%0A';
+                    }
+                }
                 foreach (($it['grades_selecionadas'] ?? []) as $gr) {
                     $itensTxt = [];
                     foreach (($gr['itens'] ?? []) as $gi) {
@@ -590,6 +618,80 @@ final class CarrinhoController extends Controller
             );
         }
 
-        $this->text($horaPedido);
+        $this->text($horaPedido . '*Pedido Finalizado*' . $pedidoId);
+    }
+
+    public function listarGradesCarrinhoAjax(): void
+    {
+        $carrinhoId = (int) $this->request->postString('id', '0');
+        $produtoId = (int) $this->request->postString('produto', '0');
+
+        $grades = (new ItemTemporario())->listarGradesDoCarrinho($carrinhoId, $produtoId);
+        $this->view->render('carrinho/partials/listar-grades', [
+            'grades' => $grades,
+        ]);
+    }
+
+    public function acompanharPedido(): void
+    {
+        $id = (int) $this->request->routeOrQuery('id', '0');
+        $pedido = $id > 0 ? (new Venda())->buscarPorIdComCliente($id) : null;
+        if ($pedido === null) {
+            $this->redirect('');
+            return;
+        }
+
+        $config = (new ConfiguracaoSistema())->obter();
+        $itens = (new Carrinho())->listarItensPorPedido($id);
+        $valor = (float) ($pedido['valor'] ?? 0);
+        $taxaEntrega = (float) ($pedido['taxa_entrega'] ?? 0);
+        $cupom = (float) ($pedido['cupom'] ?? 0);
+        $valorDosItens = max(0.0, $valor - $taxaEntrega + $cupom);
+        $previsao = max(0, (int) ($config['previsao_entrega'] ?? 50));
+        $horaTs = strtotime((string) ($pedido['hora'] ?? 'now'));
+        $horaPrevisao = $horaTs !== false
+            ? date('H:i', strtotime("+{$previsao} minutes", $horaTs))
+            : substr((string) ($pedido['hora'] ?? '00:00'), 0, 5);
+
+        $this->render('pedidos/acompanhar', [
+            'pedido' => $pedido,
+            'itens' => $itens,
+            'numeroPedido' => (int) ($pedido['pedido'] ?? 0) > 0 ? (int) $pedido['pedido'] : $id,
+            'valorFormatado' => Variacao::formatarValor($valor),
+            'taxaEntregaFormatada' => Variacao::formatarValor($taxaEntrega),
+            'cupomFormatado' => Variacao::formatarValor($cupom),
+            'valorDosItensFormatado' => Variacao::formatarValor($valorDosItens),
+            'horaPrevisao' => $horaPrevisao,
+            'possuiTokenPix' => (new MercadoPagoPixService())->possuiToken(),
+        ]);
+    }
+
+    public function listarStatusPedidoAjax(): void
+    {
+        $id = (int) $this->request->postString('id', '0');
+        $pedido = $id > 0 ? (new Venda())->buscarPorIdComCliente($id) : null;
+        $status = (string) ($pedido['status'] ?? 'Iniciado');
+
+        $ordem = [
+            'Iniciado' => 1,
+            'Aceito' => 2,
+            'Preparando' => 3,
+            'Entrega' => 4,
+            'Finalizado' => 5,
+        ];
+        $nivelAtual = $ordem[$status] ?? 1;
+
+        $etapas = [
+            ['nivel' => 1, 'label' => 'Pedido Enviado'],
+            ['nivel' => 2, 'label' => 'Pedido Aceito'],
+            ['nivel' => 3, 'label' => 'Pedido em Produção'],
+            ['nivel' => 4, 'label' => 'Em Rota de Entrega'],
+            ['nivel' => 5, 'label' => 'Entregue'],
+        ];
+
+        $this->view->render('pedidos/partials/listar-status', [
+            'etapas' => $etapas,
+            'nivelAtual' => $nivelAtual,
+        ]);
     }
 }

@@ -23,6 +23,7 @@ final class CupomController extends BasePainelController
                 ? $this->formatarDataBr($dataRaw)
                 : '';
             $c['quantidade'] = (int) ($c['quantidade'] ?? 0);
+            $c['tipo'] = trim((string) ($c['tipo'] ?? 'R$')) === '%' ? '%' : 'R$';
         }
         unset($c);
 
@@ -44,6 +45,7 @@ final class CupomController extends BasePainelController
         $quantidadeRaw = trim($this->request->postString('quantidade', '1'));
         $quantidade = $quantidadeRaw === '' ? 1 : max(0, (int) $quantidadeRaw);
         $valorMinimo = (float) str_replace(',', '.', trim($this->request->postString('valor_minimo', '0')));
+        $tipo = trim($this->request->postString('tipo', 'R$'));
 
         if ($codigo === '') {
             $this->text('Digite o Código do Cupom!');
@@ -56,7 +58,7 @@ final class CupomController extends BasePainelController
             return;
         }
 
-        $model->salvar($id, $codigo, $valor, $data !== '' ? $data : null, $quantidade, $valorMinimo);
+        $model->salvar($id, $codigo, $valor, $data !== '' ? $data : null, $quantidade, $valorMinimo, $tipo);
         $this->text('Salvo com Sucesso');
     }
 

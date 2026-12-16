@@ -13,6 +13,7 @@
 		<?php
 		$id = (int) ($a['id'] ?? 0);
 		$nome = (string) ($a['nome'] ?? '');
+		$valorRaw = (string) ($a['valor'] ?? '0');
 		$valorF = (string) ($a['valor_formatado'] ?? '0,00');
 		$ativo = (string) ($a['ativo'] ?? 'Sim');
 
@@ -44,6 +45,8 @@
 				</li>
 
 				<big><a href="#" onclick="ativarAdc(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
+
+				<big><a href="#" onclick="editarAdc(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($valorRaw) ?>); return false;" title="Editar Adicional"><i class="fa fa-edit text-primary"></i></a></big>
 			</td>
 		</tr>
 	<?php endforeach; ?>

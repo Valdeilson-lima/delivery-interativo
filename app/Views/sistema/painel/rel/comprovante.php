@@ -168,7 +168,10 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 				<?php
 				$qtdAdc = count($adicionais);
 				$textoAdc = '(' . $qtdAdc . ') ' . ($qtdAdc > 1 ? 'Adicionais' : 'Adicional');
-				$nomesAdc = array_map(static fn (array $a): string => (string) ($a['nome'] ?? ''), $adicionais);
+				$nomesAdc = array_map(
+					static fn (array $a): string => (((int) ($a['quantidade'] ?? 1)) > 1 ? '(' . (int) $a['quantidade'] . ') ' : '') . (string) ($a['nome'] ?? ''),
+					$adicionais
+				);
 				?>
 				<tr>
 					<td colspan="2" width="80%">

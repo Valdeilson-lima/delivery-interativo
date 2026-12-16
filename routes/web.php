@@ -6,6 +6,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CarrinhoController;
 use App\Controllers\HomeController;
 use App\Controllers\Painel\AcessoController;
+use App\Controllers\Painel\AdicionalController;
 use App\Controllers\Painel\BairroController;
 use App\Controllers\Painel\BannerRotativoController;
 use App\Controllers\Painel\CargoController;
@@ -45,6 +46,8 @@ return static function (Router $router): void {
     $router->get('/observacoes', [ProdutoController::class, 'observacoes']);
     $router->match(['GET', 'POST'], '/carrinho', [CarrinhoController::class, 'index']);
     $router->get('/finalizar', [CarrinhoController::class, 'finalizar']);
+    $router->get('/pedido/{id}', [CarrinhoController::class, 'acompanharPedido']);
+    $router->get('/pedido', [CarrinhoController::class, 'acompanharPedido']);
 
     // Endpoints AJAX da loja (MVC + aliases de compatibilidade /js/ajax/*.php)
     $router->post('/loja/adicionais/listar', [ProdutoController::class, 'listarAdicionaisAjax']);
@@ -94,6 +97,8 @@ return static function (Router $router): void {
     $router->post('/js/ajax/editar-obs-carrinho.php', [CarrinhoController::class, 'editarObsAjax']);
     $router->post('/loja/carrinho/adicionais', [CarrinhoController::class, 'listarAdicionaisCarrinhoAjax']);
     $router->post('/js/ajax/listar-adc-carrinho.php', [CarrinhoController::class, 'listarAdicionaisCarrinhoAjax']);
+    $router->post('/loja/carrinho/grades', [CarrinhoController::class, 'listarGradesCarrinhoAjax']);
+    $router->post('/js/ajax/listar-grades-carrinho.php', [CarrinhoController::class, 'listarGradesCarrinhoAjax']);
     $router->post('/loja/carrinho/adicionais/excluir', [CarrinhoController::class, 'excluirAdicionalAjax']);
     $router->post('/js/ajax/excluir-adicionais.php', [CarrinhoController::class, 'excluirAdicionalAjax']);
 
@@ -101,6 +106,8 @@ return static function (Router $router): void {
     $router->post('/js/ajax/calcular-frete.php', [CarrinhoController::class, 'calcularFreteAjax']);
     $router->post('/loja/pedido/inserir', [CarrinhoController::class, 'inserirPedidoAjax']);
     $router->post('/js/ajax/inserir-pedido.php', [CarrinhoController::class, 'inserirPedidoAjax']);
+    $router->post('/loja/pedido/status', [CarrinhoController::class, 'listarStatusPedidoAjax']);
+    $router->post('/js/ajax/listar_status.php', [CarrinhoController::class, 'listarStatusPedidoAjax']);
 
     // Compatibilidade com URLs legadas da loja (.php)
     $router->get('/index.php', [HomeController::class, 'index']);
@@ -112,6 +119,7 @@ return static function (Router $router): void {
     $router->get('/observacoes.php', [ProdutoController::class, 'observacoes']);
     $router->match(['GET', 'POST'], '/carrinho.php', [CarrinhoController::class, 'index']);
     $router->get('/finalizar.php', [CarrinhoController::class, 'finalizar']);
+    $router->get('/pedido.php', [CarrinhoController::class, 'acompanharPedido']);
 
     // Autenticação e recuperação segura de senha
     $router->get('/sistema', [AuthController::class, 'loginForm']);
@@ -200,6 +208,12 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/cupons/salvar', [CupomController::class, 'salvar']);
     $router->post('/sistema/painel/cupons/excluir', [CupomController::class, 'excluir']);
 
+    // CRUD Adicionais Globais (Módulo 15)
+    $router->post('/sistema/painel/adicionais/listar', [AdicionalController::class, 'listar']);
+    $router->post('/sistema/painel/adicionais/salvar', [AdicionalController::class, 'salvar']);
+    $router->post('/sistema/painel/adicionais/excluir', [AdicionalController::class, 'excluir']);
+    $router->post('/sistema/painel/adicionais/mudar-status', [AdicionalController::class, 'mudarStatus']);
+
     // CRUD Categorias
     $router->post('/sistema/painel/categorias/listar', [CategoriaController::class, 'listar']);
     $router->post('/sistema/painel/categorias/salvar', [CategoriaController::class, 'salvar']);
@@ -256,6 +270,8 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/produtos/inserir-itens', [PainelProdutoController::class, 'inserirItensGrade']);
     $router->post('/sistema/painel/produtos/excluir-item', [PainelProdutoController::class, 'excluirItemGrade']);
     $router->post('/sistema/painel/produtos/mudar-status-itens', [PainelProdutoController::class, 'mudarStatusItemGrade']);
+    $router->post('/sistema/painel/produtos/listar-valor-adicional', [PainelProdutoController::class, 'listarValorAdicional']);
+    $router->post('/sistema/painel/produtos/listar_valor_adicional.php', [PainelProdutoController::class, 'listarValorAdicional']);
 
     // Estoque, Entradas e Saídas
     $router->post('/sistema/painel/estoque/listar', [EstoqueController::class, 'listarEstoque']);
@@ -306,6 +322,9 @@ return static function (Router $router): void {
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante', [RelatorioController::class, 'comprovante']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante.php', [RelatorioController::class, 'comprovante']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2', [RelatorioController::class, 'comprovanteCliente']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2.php', [RelatorioController::class, 'comprovanteCliente']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante2_class.php', [RelatorioController::class, 'comprovanteCliente']);
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo-conta', [RelatorioController::class, 'reciboConta']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta_class.php', [RelatorioController::class, 'reciboConta']);

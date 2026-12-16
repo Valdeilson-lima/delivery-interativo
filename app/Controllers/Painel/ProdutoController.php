@@ -527,18 +527,25 @@ final class ProdutoController extends BasePainelController
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
+        $idGradeEditar = (int) $this->request->postString('id_grade_editar', '0');
         $texto = trim($this->request->postString('texto'));
         $tipoItem = trim($this->request->postString('tipo_item', 'Múltiplo'));
         $valorItem = trim($this->request->postString('valor_item', 'Agregado'));
         $limite = (int) $this->request->postString('limite', '0');
         $nomeComprovante = trim($this->request->postString('nome_comprovante'));
+        $adicional = trim($this->request->postString('adicional', 'Não'));
 
-        if ($produtoId <= 0 || $texto === '') {
+        if (($idGradeEditar <= 0 && $produtoId <= 0) || $texto === '') {
             $this->text('Preencha o texto da grade!');
             return;
         }
 
-        (new Grade())->criarGrade($produtoId, $tipoItem, $valorItem, $texto, $limite, $nomeComprovante);
+        $model = new Grade();
+        if ($idGradeEditar > 0) {
+            $model->atualizarGrade($idGradeEditar, $tipoItem, $valorItem, $texto, $limite, $nomeComprovante, $adicional);
+        } else {
+            $model->criarGrade($produtoId, $tipoItem, $valorItem, $texto, $limite, $nomeComprovante, $adicional);
+        }
         $this->text('Salvo com Sucesso');
     }
 
@@ -599,17 +606,57 @@ final class ProdutoController extends BasePainelController
 
         $gradeId = (int) $this->request->postString('id', '0');
         $produtoId = (int) $this->request->postString('id_item_produto', '0');
+        $idItemEditar = (int) $this->request->postString('id_item_editar', '0');
         $texto = trim($this->request->postString('texto'));
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
         $limite = (int) $this->request->postString('limite', '0');
+        $adicionalId = (int) $this->request->postString('adicional', '0');
+        $eAdicional = trim($this->request->postString('e_adicional', 'Não'));
 
-        if ($gradeId <= 0 || $texto === '') {
-            $this->text('Preencha o nome do item!');
+        if ($eAdicional === 'Sim' && $adicionalId <= 0) {
+            $this->text('Selecione um adicional!');
             return;
         }
 
-        (new Grade())->criarItem($produtoId, $gradeId, $texto, $valor, $limite);
+        if ($eAdicional !== 'Sim' && $texto === '') {
+            $this->text('Digite o Texto do Item!');
+            return;
+        }
+
+        if ($eAdicional === 'Sim') {
+            $adcRow = (new Adicional())->buscarPorId($adicionalId);
+            if ($adcRow === null) {
+                $this->text('Adicional não encontrado!');
+                return;
+            }
+            $texto = trim((string) ($adcRow['nome'] ?? $texto));
+        } else {
+            $adicionalId = 0;
+        }
+
+        if ($idItemEditar <= 0 && $gradeId <= 0) {
+            $this->text('Grade inválida!');
+            return;
+        }
+
+        $model = new Grade();
+        if ($idItemEditar > 0) {
+            $model->atualizarItem($idItemEditar, $texto, $valor, $limite, $adicionalId);
+        } else {
+            $model->criarItem($produtoId, $gradeId, $texto, $valor, $limite, $adicionalId);
+        }
         $this->text('Salvo com Sucesso');
+    }
+
+    public function listarValorAdicional(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $adicionalId = (int) $this->request->postString('adicional', '0');
+        $adc = (new Adicional())->buscarPorId($adicionalId);
+        $this->text($adc !== null ? (string) ($adc['valor'] ?? '') : '');
     }
 
     public function excluirItemGrade(): void

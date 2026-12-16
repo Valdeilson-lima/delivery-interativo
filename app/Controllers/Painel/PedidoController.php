@@ -6,6 +6,7 @@ namespace App\Controllers\Painel;
 
 use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
+use App\Models\Usuario;
 use App\Models\Venda;
 use App\Services\WhatsAppService;
 use DateTimeImmutable;
@@ -224,7 +225,8 @@ final class PedidoController extends BasePainelController
                     (string) ($config['instancia'] ?? ''),
                     (string) ($config['token'] ?? ''),
                     $telefone,
-                    $mensagem
+                    $mensagem,
+                    (string) ($config['seletor_api'] ?? 'menuia')
                 );
             }
         }
@@ -246,31 +248,84 @@ final class PedidoController extends BasePainelController
             $vendaModel->definirEntregador($id, $entregador);
 
             $config = (new ConfiguracaoSistema())->obter();
-            if ((string) ($config['status_whatsapp'] ?? '') === 'Api') {
+            if ((string) ($config['status_whatsapp'] ?? '') === 'Api' && $entregador > 0) {
                 $pedido = $vendaModel->buscarPorIdComCliente($id);
-                if ($pedido !== null && !empty($pedido['telefone_cliente'])) {
+                $entregadorRow = (new Usuario())->buscarPorId($entregador);
+                $telEntregador = trim((string) ($entregadorRow['telefone'] ?? ''));
+
+                if ($pedido !== null && $telEntregador !== '') {
                     $nPedido = (int) ($pedido['pedido'] ?? 0) > 0 ? (int) $pedido['pedido'] : $id;
-                    $telWhats = WhatsAppService::formatarTelefoneWhats((string) $pedido['telefone_cliente']);
+                    $telWhats = WhatsAppService::formatarTelefoneWhats($telEntregador);
                     $valorF = $this->formatarMoeda((float) ($pedido['valor'] ?? 0));
+                    $previsaoMin = max(0, (int) ($config['previsao_entrega'] ?? 50));
+                    $horaTs = strtotime((string) ($pedido['hora'] ?? 'now'));
+                    $horaPrevisao = $horaTs !== false
+                        ? date('H:i', strtotime("+{$previsaoMin} minutes", $horaTs))
+                        : '';
+
                     $mensagem = '*Pedido:* ' . $nPedido . '%0A';
                     $mensagem .= '*Cliente:* ' . (string) ($pedido['nome_cliente'] ?? '') . '%0A';
                     $mensagem .= '*Telefone:* ' . (string) ($pedido['telefone_cliente'] ?? '') . '%0A';
                     $mensagem .= '*Valor:* R$ ' . $valorF . '%0A';
                     $mensagem .= '*Pagamento:* ' . (string) ($pedido['tipo_pgto'] ?? '') . '%0A';
+                    if ($horaPrevisao !== '') {
+                        $mensagem .= '*Previsão Entrega:* ' . $horaPrevisao . '%0A';
+                    }
+                    $mensagem .= '%0A________________________________%0A%0A';
+                    $mensagem .= '*_Detalhes do Pedido_* %0A';
+
+                    $itensPedido = (new Carrinho())->listarItensPorPedido($id);
+                    foreach ($itensPedido as $it) {
+                        $sigla = trim((string) ($it['sigla_variacao'] ?? ''));
+                        $mensagem .= '%0A✅' . (int) ($it['quantidade'] ?? 1) . ' - ' . (string) ($it['nome_produto'] ?? '') . ($sigla !== '' ? ' ' . $sigla : '') . '%0A';
+                        if (!empty($it['nome_borda'])) {
+                            $mensagem .= ' - ' . (string) $it['nome_borda'] . '%0A';
+                        }
+                        if (!empty($it['adicionais'])) {
+                            $qtdAdc = count($it['adicionais']);
+                            $mensagem .= ' *' . $qtdAdc . ($qtdAdc > 1 ? ' Tipos de Adicionais' : ' Tipo de Adicional') . '* %0A';
+                            foreach ($it['adicionais'] as $adc) {
+                                $qAdc = max(1, (int) ($adc['quantidade'] ?? 1));
+                                $mensagem .= '```(' . $qAdc . ') ' . (string) ($adc['nome'] ?? '') . '```%0A';
+                            }
+                        }
+                        foreach (($it['grades_selecionadas'] ?? []) as $gr) {
+                            $itensTxt = [];
+                            foreach (($gr['itens'] ?? []) as $gi) {
+                                $prefixoQtd = ((string) ($gr['tipo_item'] ?? '') === 'Múltiplo') ? '(' . (int) ($gi['quantidade'] ?? 1) . ')' : '';
+                                $itensTxt[] = $prefixoQtd . (string) ($gi['texto'] ?? '');
+                            }
+                            if ($itensTxt !== []) {
+                                $mensagem .= '*' . (string) ($gr['nome_comprovante'] ?? '') . '* %0A```' . implode(', ', $itensTxt) . '```%0A';
+                            }
+                        }
+                        if (!empty($it['obs'])) {
+                            $mensagem .= ' ```Observações: ' . (string) $it['obs'] . '```%0A';
+                        }
+                    }
+
+                    $obsPedido = trim((string) ($pedido['obs'] ?? ''));
+                    if ($obsPedido !== '') {
+                        $mensagem .= '%0A*Observações do Pedido*%0A_' . $obsPedido . '_%0A';
+                    }
+
                     if ((string) ($pedido['entrega'] ?? '') === 'Delivery') {
                         $end = trim(
                             (string) ($pedido['rua_cliente'] ?? '') . ' ' .
                             (string) ($pedido['numero_cliente'] ?? '') . ' ' .
                             (string) ($pedido['complemento_cliente'] ?? '') . ' ' .
-                            (string) ($pedido['bairro_cliente'] ?? '')
+                            (string) ($pedido['bairro_cliente'] ?? '') . ' ' .
+                            (string) ($pedido['cidade_cliente'] ?? '')
                         );
                         $mensagem .= '%0A*Endereço do Cliente*%0A_' . $end . '_';
                     }
+
                     (new WhatsAppService())->enviarTexto(
                         (string) ($config['instancia'] ?? ''),
                         (string) ($config['token'] ?? ''),
                         $telWhats,
-                        $mensagem
+                        $mensagem,
+                        (string) ($config['seletor_api'] ?? 'menuia')
                     );
                 }
             }
