@@ -15,9 +15,10 @@ final class Categoria
      *
      * @return list<array<string, mixed>>
      */
-    public function listarVitrine(): array
+    public function listarVitrine(bool $incluirNaoDelivery = false): array
     {
         $pdo = Database::connection();
+        $filtroDelivery = $incluirNaoDelivery ? '' : " AND COALESCE(NULLIF(c.delivery, ''), 'Sim') <> 'Não'";
 
         $rows = $pdo->query(
             "SELECT
@@ -30,7 +31,7 @@ final class Categoria
                       AND (p.tem_estoque <> 'Sim' OR p.estoque > 0)
                 ) AS tem_produtos_disponiveis
              FROM categorias c
-             WHERE c.ativo = 'Sim'
+             WHERE c.ativo = 'Sim'{$filtroDelivery}
              ORDER BY c.id ASC"
         )->fetchAll();
 
@@ -117,7 +118,7 @@ final class Categoria
     }
 
     /**
-     * @param array{nome: string, descricao: string, cor: string, foto: string, url?: string, mais_sabores?: string} $dados
+     * @param array{nome: string, descricao: string, cor: string, foto: string, url?: string, mais_sabores?: string, delivery?: string} $dados
      */
     public function salvar(int $id, array $dados): void
     {
@@ -126,11 +127,12 @@ final class Categoria
             ? trim($dados['url'])
             : Slug::gerar($dados['nome']);
         $maisSabores = (($dados['mais_sabores'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
+        $delivery = (($dados['delivery'] ?? 'Sim') === 'Não') ? 'Não' : 'Sim';
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
-                'INSERT INTO categorias (nome, descricao, cor, ativo, foto, url, mais_sabores)
-                 VALUES (:nome, :descricao, :cor, :ativo, :foto, :url, :mais_sabores)'
+                'INSERT INTO categorias (nome, descricao, cor, ativo, foto, url, mais_sabores, delivery)
+                 VALUES (:nome, :descricao, :cor, :ativo, :foto, :url, :mais_sabores, :delivery)'
             );
             $stmt->execute([
                 ':nome' => $dados['nome'],
@@ -140,6 +142,7 @@ final class Categoria
                 ':foto' => $dados['foto'],
                 ':url' => $url,
                 ':mais_sabores' => $maisSabores,
+                ':delivery' => $delivery,
             ]);
             return;
         }
@@ -151,7 +154,8 @@ final class Categoria
                 cor = :cor,
                 foto = :foto,
                 url = :url,
-                mais_sabores = :mais_sabores
+                mais_sabores = :mais_sabores,
+                delivery = :delivery
              WHERE id = :id'
         );
         $stmt->execute([
@@ -161,6 +165,7 @@ final class Categoria
             ':foto' => $dados['foto'],
             ':url' => $url,
             ':mais_sabores' => $maisSabores,
+            ':delivery' => $delivery,
             ':id' => $id,
         ]);
     }

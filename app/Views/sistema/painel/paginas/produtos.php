@@ -85,13 +85,13 @@
 					</div>
 
 					<div class="row">
-						<div class="col-md-4">
+						<div class="col-md-2">
 							<div class="form-group">
-								<label for="guarnicoes">Qtd Guarnições</label>
+								<label for="guarnicoes">Qtd Guarn.</label>
 								<input type="number" class="form-control" id="guarnicoes" name="guarnicoes" placeholder="Se Houver" value="0">
 							</div>
 						</div>
-						<div class="col-md-4">
+						<div class="col-md-2">
 							<div class="form-group">
 								<label for="promocao">Promoção?</label>
 								<select class="form-control" id="promocao" name="promocao" style="width:100%;">
@@ -100,12 +100,30 @@
 								</select>
 							</div>
 						</div>
-						<div class="col-md-4">
+						<div class="col-md-2">
 							<div class="form-group">
 								<label for="combo">Combo?</label>
 								<select class="form-control" id="combo" name="combo" style="width:100%;">
 									<option value="Não">Não</option>
 									<option value="Sim">Sim</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="delivery">Delivery?</label>
+								<select class="form-control" id="delivery" name="delivery" style="width:100%;">
+									<option value="Sim">Sim</option>
+									<option value="Não">Não</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="preparado">Preparado Cozinha?</label>
+								<select class="form-control" id="preparado" name="preparado" style="width:100%;">
+									<option value="Sim">Sim</option>
+									<option value="Não">Não</option>
 								</select>
 							</div>
 						</div>

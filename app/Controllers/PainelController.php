@@ -33,6 +33,7 @@ final class PainelController extends BasePainelController
         'home',
         'pedidos',
         'pedidos_esteira',
+        'pedidos_mesa',
         'novo_pedido',
         'usuarios',
         'funcionarios',
@@ -54,6 +55,7 @@ final class PainelController extends BasePainelController
         'entradas',
         'saidas',
         'vendas',
+        'lista_pedidos_mesas',
         'pagar',
         'receber',
         'compras',
@@ -150,7 +152,7 @@ final class PainelController extends BasePainelController
         } elseif ($pagina === 'compras') {
             $dadosPagina['produtosComEstoque'] = (new Produto())->listarComEstoqueOrdenadoPorNome();
             $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
-        } elseif ($pagina === 'pedidos' || $pagina === 'pedidos_esteira') {
+        } elseif ($pagina === 'pedidos' || $pagina === 'pedidos_esteira' || $pagina === 'pedidos_mesa') {
             $configSistema = (new ConfiguracaoSistema())->obter();
             $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
             $dadosPagina['entregadores'] = (new Usuario())->listarEntregadores();
@@ -159,8 +161,10 @@ final class PainelController extends BasePainelController
         } elseif ($pagina === 'banner_rotativo') {
             $dadosPagina['categorias'] = (new Categoria())->listarOrdenadoPorId();
         } elseif ($pagina === 'novo_pedido') {
-            $dadosPagina['categoriasVitrine'] = (new Categoria())->listarVitrine();
-            $dadosPagina['garcons'] = (new Usuario())->listarGarcons();
+            $usuarioModel = new Usuario();
+            $dadosPagina['categoriasVitrine'] = (new Categoria())->listarVitrine(true);
+            $dadosPagina['garcons'] = $usuarioModel->listarGarcons();
+            $dadosPagina['gerentes'] = $usuarioModel->listarGerentes();
             $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
             $dadosPagina['idUsuarioLogado'] = (int) ($usuario['id'] ?? 0);
         }

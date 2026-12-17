@@ -14,12 +14,13 @@ final class Produto
      *
      * @return list<array<string, mixed>>
      */
-    public function listarVitrinePorCategoria(int $categoriaId): array
+    public function listarVitrinePorCategoria(int $categoriaId, bool $incluirNaoDelivery = false): array
     {
         $pdo = Database::connection();
+        $filtroDelivery = $incluirNaoDelivery ? '' : " AND COALESCE(NULLIF(delivery, ''), 'Sim') <> 'Não'";
 
         $stmt = $pdo->prepare(
-            "SELECT * FROM produtos WHERE categoria = :categoria AND ativo = 'Sim' ORDER BY id ASC"
+            "SELECT * FROM produtos WHERE categoria = :categoria AND ativo = 'Sim'{$filtroDelivery} ORDER BY id ASC"
         );
         $stmt->execute([':categoria' => $categoriaId]);
         $produtos = $stmt->fetchAll();
@@ -130,16 +131,17 @@ final class Produto
      *
      * @return list<array<string, mixed>>
      */
-    public function listarVitrinePorFlag(string $flag): array
+    public function listarVitrinePorFlag(string $flag, bool $incluirNaoDelivery = false): array
     {
         if (!in_array($flag, ['combo', 'promocao'], true)) {
             return [];
         }
 
         $pdo = Database::connection();
+        $filtroDelivery = $incluirNaoDelivery ? '' : " AND COALESCE(NULLIF(delivery, ''), 'Sim') <> 'Não'";
         $produtos = $pdo->query(
             "SELECT * FROM produtos
-             WHERE ativo = 'Sim' AND {$flag} = 'Sim'
+             WHERE ativo = 'Sim' AND {$flag} = 'Sim'{$filtroDelivery}
              ORDER BY id ASC"
         )->fetchAll();
 
@@ -417,15 +419,17 @@ final class Produto
         $guarnicoes = max(0, (int) ($dados['guarnicoes'] ?? 0));
         $promocao = (($dados['promocao'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
         $combo = (($dados['combo'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
+        $delivery = (($dados['delivery'] ?? 'Sim') === 'Não') ? 'Não' : 'Sim';
+        $preparado = (($dados['preparado'] ?? 'Sim') === 'Não') ? 'Não' : 'Sim';
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
                 'INSERT INTO produtos (
                     nome, categoria, valor_compra, valor_venda, descricao,
-                    foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes, promocao, combo
+                    foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes, promocao, combo, delivery, preparado
                 ) VALUES (
                     :nome, :categoria, :valor_compra, :valor_venda, :descricao,
-                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes, :promocao, :combo
+                    :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes, :promocao, :combo, :delivery, :preparado
                 )'
             );
             $stmt->execute([
@@ -442,6 +446,8 @@ final class Produto
                 ':guarnicoes' => $guarnicoes,
                 ':promocao' => $promocao,
                 ':combo' => $combo,
+                ':delivery' => $delivery,
+                ':preparado' => $preparado,
             ]);
             return;
         }
@@ -459,7 +465,9 @@ final class Produto
                 url = :url,
                 guarnicoes = :guarnicoes,
                 promocao = :promocao,
-                combo = :combo
+                combo = :combo,
+                delivery = :delivery,
+                preparado = :preparado
              WHERE id = :id'
         );
         $stmt->execute([
@@ -475,6 +483,8 @@ final class Produto
             ':guarnicoes' => $guarnicoes,
             ':promocao' => $promocao,
             ':combo' => $combo,
+            ':delivery' => $delivery,
+            ':preparado' => $preparado,
             ':id' => $id,
         ]);
     }

@@ -240,6 +240,12 @@ if ($totalPedidosIniciados > 1) {
 								</a>
 							</li>
 
+							<li class="treeview <?= $e($pCls('pedidos_mesa')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=pedidos_mesa')) ?>">
+									<i class="fa fa-table"></i> <span>Pedidos Mesa</span>
+								</a>
+							</li>
+
 							<li class="treeview <?= $e($mCls('menu_pessoas')) ?>">
 								<a href="#">
 									<i class="fa fa-users"></i>
@@ -297,6 +303,7 @@ if ($totalPedidosIniciados > 1) {
 								</a>
 								<ul class="treeview-menu">
 									<li class="<?= $e($pCls('vendas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=vendas')) ?>"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
+									<li class="<?= $e($pCls('lista_pedidos_mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=lista_pedidos_mesas')) ?>"><i class="fa fa-angle-right"></i> Lista Pedidos Mesas</a></li>
 									<li class="<?= $e($pCls('pagar')) ?>"><a href="<?= $e($url('sistema/painel?pagina=pagar')) ?>"><i class="fa fa-angle-right"></i> Contas à Pagar</a></li>
 									<li class="<?= $e($pCls('receber')) ?>"><a href="<?= $e($url('sistema/painel?pagina=receber')) ?>"><i class="fa fa-angle-right"></i> Contas à Receber</a></li>
 									<li class="<?= $e($pCls('compras')) ?>"><a href="<?= $e($url('sistema/painel?pagina=compras')) ?>"><i class="fa fa-angle-right"></i> Compras</a></li>
@@ -319,8 +326,19 @@ if ($totalPedidosIniciados > 1) {
 
 							<li class="treeview <?= $e($pCls('novo_pedido')) ?>">
 								<a href="<?= $e($url('sistema/painel?pagina=novo_pedido')) ?>">
-									<i class="fa fa-columns"></i> <span>Novo Pedido</span>
+									<i class="fa fa-columns"></i> <span>Pedido Mesa</span>
 								</a>
+							</li>
+
+							<li class="treeview <?= $e($pCls('pedido_balcao')) ?>">
+								<form method="POST" action="<?= $e($url('index')) ?>" target="_blank" style="margin:0;">
+									<input type="hidden" name="id_mesa" value="">
+									<input type="hidden" name="id_abertura_mesa" value="">
+									<input type="hidden" name="pedido_balcao" value="Sim">
+									<button type="submit" style="background:transparent; color:#b8c7ce; border:none; outline:none; font-size:14px; padding:12px 5px 12px 15px; width:100%; text-align:left;">
+										<i class="fa fa-calculator"></i> <span style="margin-left:5px;">Pedido Balcão</span>
+									</button>
+								</form>
 							</li>
 
 						</ul>

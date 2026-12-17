@@ -346,8 +346,20 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 	var urlNovoPedidoPainel = <?= $json($url('sistema/painel?pagina=novo_pedido')) ?>;
 	var abrirComprovanteLoja = <?= $json((string) ($configSistema['abrir_comprovante'] ?? 'Não')) ?>;
 	var modoBalcaoFinalizar = <?= $json(!empty($modoBalcao)) ?>;
+	var pedidoBalcaoSessao = <?= $json(!empty($pedidoBalcaoSessao)) ?>;
 
 	$(document).ready(function() {
+		if (!pedidoBalcaoSessao) {
+			try {
+				if (!$('#nome').val() && localStorage.nome_cli_del) {
+					$('#nome').val(localStorage.nome_cli_del);
+				}
+				if (!$('#telefone').val() && localStorage.telefone_cli_del) {
+					$('#telefone').val(localStorage.telefone_cli_del);
+				}
+			} catch (e) {}
+		}
+
 		document.getElementById('area-endereco').style.display = "none";
 		document.getElementById('area-obs').style.display = "none";
 		document.getElementById('area-taxa').style.display = "none";
@@ -613,7 +625,12 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 					a.click();
 				}
 
-				if (modoBalcaoFinalizar) {
+				if (pedidoBalcaoSessao) {
+					window.close();
+					setTimeout(function() {
+						window.location = urlNovoPedidoPainel;
+					}, 300);
+				} else if (modoBalcaoFinalizar) {
 					window.location = urlNovoPedidoPainel;
 				} else if (idPedido !== '') {
 					if (abrirComprovanteLoja === 'Sim') {

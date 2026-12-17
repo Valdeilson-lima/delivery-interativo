@@ -1,6 +1,7 @@
 <?php
 $pag = 'novo_pedido';
 $garconsLista = is_array($garcons ?? null) ? $garcons : [];
+$gerentesLista = is_array($gerentes ?? null) ? $gerentes : [];
 $formasPgtoLista = is_array($formasPgto ?? null) ? $formasPgto : [];
 $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 ?>
@@ -96,6 +97,7 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 				<form method="POST" action="<?= $e($url('index')) ?>" target="_blank">
 					<input type="hidden" name="id_mesa" id="id_itens">
 					<input type="hidden" name="id_abertura_mesa" id="id_abertura_mesa">
+					<input type="hidden" name="pedido_balcao" value="">
 					<button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> Adicionar Itens</button>
 				</form>
 			</div>
@@ -154,6 +156,13 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 							</div>
 						</div>
 
+						<div class="col-md-2">
+							<div class="form-group">
+								<label for="total_valor_fechamento" title="Valor Adiantado">AV</label>
+								<input style="color:red;" readonly type="text" class="form-control" id="total_valor_fechamento" name="total_valor_fechamento" value="0.00">
+							</div>
+						</div>
+
 						<div class="col-md-3">
 							<div class="form-group">
 								<label for="subtotal_fechamento">Subtotal</label>
@@ -161,7 +170,7 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 							</div>
 						</div>
 
-						<div class="col-md-6">
+						<div class="col-md-4">
 							<div class="form-group">
 								<label for="forma_pgto">Forma de Pagamento</label>
 								<select class="form-control" id="forma_pgto" name="forma_pgto">
@@ -201,20 +210,103 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 	</div>
 </div>
 
+<!-- Modal Adiantamento de Valores (Módulo 17) -->
+<div class="modal fade" id="modalValores" tabindex="-1" role="dialog" aria-labelledby="modalValoresLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">Lançar Valor - Mesa <span id="nome_valor"></span></h4>
+				<button id="btn-fechar-valor" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<form id="form-valor" method="post">
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label for="nome_ad">Nome</label>
+								<input class="form-control" type="text" name="nome" id="nome_ad" placeholder="Nome / Descrição">
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="valor_ad">Valor</label>
+								<input class="form-control" type="text" name="valor" id="valor_ad" placeholder="0,00" required>
+							</div>
+						</div>
+						<div class="col-md-3" style="margin-top:25px">
+							<button type="submit" class="btn btn-primary">Inserir</button>
+						</div>
+					</div>
+
+					<hr>
+					<small><div id="listar-valor"></div></small>
+					<br>
+					<small><div align="center" id="mensagem-valor"></div></small>
+
+					<input type="hidden" name="id" id="id_valor">
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Excluir Item com Senha do Gerente (Módulo 17) -->
+<div class="modal fade" id="modalExcluir" tabindex="-1" role="dialog" aria-labelledby="modalExcluirLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">Excluir Registro - <span id="nome_modal"></span></h4>
+				<button id="btn-fechar-excluir" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<div class="row">
+					<div class="col-md-7">
+						<label for="gerente">Gerente</label>
+						<select class="form-control sel40" id="gerente" name="gerente" style="width:100%;">
+							<option value="">Selecione um Gerente</option>
+							<?php foreach ($gerentesLista as $ger): ?>
+								<option value="<?= (int) ($ger['id'] ?? 0) ?>"><?= $e((string) ($ger['nome'] ?? '')) ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="col-md-3" style="padding:0 5px">
+						<div class="form-group">
+							<label for="senha_gerente">Senha</label>
+							<input type="password" class="form-control" id="senha_gerente" name="senha" placeholder="Senha">
+						</div>
+					</div>
+					<div class="col-md-2" style="margin-top: 23px">
+						<button type="button" class="btn btn-primary" onclick="confirmarExclusaoItemMesa()">Ok</button>
+					</div>
+				</div>
+
+				<br>
+				<small><div align="center" id="mensagem-excluir-modal"></div></small>
+				<input type="hidden" name="id_car_excluir" id="id_car_excluir">
+			</div>
+		</div>
+	</div>
+</div>
+
 <script type="text/javascript">var pag = "<?= $e($pag) ?>";</script>
 <script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
 
 <script type="text/javascript">
 	$(document).ready(function() {
-		setInterval(listar, 60000);
+		setInterval(listar, 20000);
 		setInterval(function() {
 			if ($('#modalItens').hasClass('in') || $('#modalItens').is(':visible')) {
 				listarCarrinho();
 			}
-		}, 15000);
+		}, 20000);
 
 		$('.sel2').select2({ dropdownParent: $('#modalAbertura') });
 		$('.sel3').select2({ dropdownParent: $('#modalFechamento') });
+		$('.sel40').select2({ dropdownParent: $('#modalExcluir') });
 	});
 
 	function listarCarrinho() {
@@ -234,11 +326,28 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 		});
 	}
 
+	function listarValores() {
+		var id = $('#id_valor').val();
+		if (!id) {
+			return;
+		}
+		$.ajax({
+			url: painelEndpoint('listar-valores'),
+			method: 'POST',
+			data: { id: id },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar-valor').html(result);
+			}
+		});
+	}
+
 	function calcularFechamento() {
 		var comissao = parseFloat(String($('#comissao_fechamento').val() || '0').replace(',', '.')) || 0;
 		var couvert = parseFloat(String($('#couvert_fechamento').val() || '0').replace(',', '.')) || 0;
 		var totalItens = parseFloat(String($('#total_itens_fechamento').val() || '0').replace(',', '.')) || 0;
-		var subtotal = comissao + couvert + totalItens;
+		var totalValor = parseFloat(String($('#total_valor_fechamento').val() || '0').replace(',', '.')) || 0;
+		var subtotal = Math.max(0, comissao + couvert + totalItens - totalValor);
 		$('#subtotal_fechamento').val(subtotal.toFixed(2));
 	}
 
@@ -264,4 +373,58 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 			processData: false
 		});
 	});
+
+	$('#form-valor').submit(function(event) {
+		event.preventDefault();
+		var formData = new FormData(this);
+
+		$.ajax({
+			url: painelEndpoint('salvar-valor'),
+			type: 'POST',
+			data: formData,
+			success: function(mensagem) {
+				$('#mensagem-valor').text('').removeClass();
+				if (mensagem.trim() === 'Salvo com Sucesso') {
+					$('#nome_ad').val('');
+					$('#valor_ad').val('');
+					listarValores();
+					listar();
+				} else {
+					$('#mensagem-valor').addClass('text-danger').text(mensagem);
+				}
+			},
+			cache: false,
+			contentType: false,
+			processData: false
+		});
+	});
+
+	function confirmarExclusaoItemMesa() {
+		var id = $('#id_car_excluir').val();
+		var gerente = $('#gerente').val();
+		var senha = $('#senha_gerente').val();
+
+		if (!gerente || !senha) {
+			alert('Selecione um Gerente e preencha a senha!');
+			return;
+		}
+
+		$.ajax({
+			url: painelEndpoint('excluir-carrinho'),
+			method: 'POST',
+			data: { id: id, gerente: gerente, senha: senha },
+			dataType: 'text',
+			success: function(mensagem) {
+				$('#mensagem-excluir-modal').text('').removeClass();
+				if (mensagem.trim() === 'Excluído com Sucesso') {
+					$('#btn-fechar-excluir').click();
+					$('#senha_gerente').val('');
+					listar();
+					listarCarrinho();
+				} else {
+					$('#mensagem-excluir-modal').addClass('text-danger').text(mensagem);
+				}
+			}
+		});
+	}
 </script>

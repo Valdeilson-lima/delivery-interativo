@@ -181,6 +181,42 @@
 	</div>
 </div>
 
+<!-- Modal Entregas-->
+<div class="modal fade" id="modalEntregas" tabindex="-1" role="dialog" aria-labelledby="modalEntregasLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="modalEntregasLabel"><span id="nome_entrega"></span> / Total: <span class="text-danger" id="total_pagar"></span></h4>
+				<button id="btn-fechar-entrega" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<div id="listar_entregas"></div>
+				<input type="hidden" id="id_entrega">
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Comissoes (Módulo 17)-->
+<div class="modal fade" id="modalComissoes" tabindex="-1" role="dialog" aria-labelledby="modalComissoesLabel" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title" id="modalComissoesLabel"><span id="nome_comissao"></span> / Total: <span class="text-danger" id="total_pagar_comissoes"></span></h4>
+				<button id="btn-fechar-comissao" type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<div class="modal-body">
+				<div id="listar_comissoes"></div>
+				<input type="hidden" id="id_comissao">
+			</div>
+		</div>
+	</div>
+</div>
+
 <script type="text/javascript">var pag = <?= $json($pag) ?>;</script>
 <script src="<?= $e($asset('painel/js/ajax.js')) ?>"></script>
 
@@ -199,5 +235,29 @@
 		} else {
 			target.src = "";
 		}
+	}
+
+	function listarEntregas(id) {
+		$.ajax({
+			url: basePainelUrl + '/funcionarios/listar-entregas',
+			method: 'POST',
+			data: { id: id },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar_entregas').html(result);
+			}
+		});
+	}
+
+	function listarComissoes(id) {
+		$.ajax({
+			url: basePainelUrl + '/funcionarios/listar-comissoes',
+			method: 'POST',
+			data: { id: id },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar_comissoes').html(result);
+			}
+		});
 	}
 </script>

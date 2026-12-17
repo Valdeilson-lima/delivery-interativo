@@ -131,7 +131,8 @@ final class AberturaMesa
         float $subtotal,
         string $formaPgto,
         string $obs,
-        int $usuarioId
+        int $usuarioId,
+        float $valorAdiantado = 0.0
     ): void {
         if ($idAbertura <= 0) {
             return;
@@ -151,7 +152,8 @@ final class AberturaMesa
                      comissao_garcon = :comissao,
                      couvert = :couvert,
                      subtotal = :subtotal,
-                     forma_pgto = :forma_pgto
+                     forma_pgto = :forma_pgto,
+                     valor_adiantado = :valor_adiantado
                  WHERE id = :id"
             );
             $stmt->execute([
@@ -162,6 +164,7 @@ final class AberturaMesa
                 ':couvert' => round($couvert, 2),
                 ':subtotal' => round($subtotal, 2),
                 ':forma_pgto' => mb_substr(trim($formaPgto), 0, 35),
+                ':valor_adiantado' => round(max(0.0, $valorAdiantado), 2),
                 ':id' => $idAbertura,
             ]);
 
@@ -215,5 +218,34 @@ final class AberturaMesa
             }
             throw $e;
         }
+    }
+
+    /**
+     * Lista aberturas de mesa fechadas em um intervalo de datas (Módulo 17 - Lista Pedidos Mesas).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarFechadasPorPeriodo(string $dataInicial, string $dataFinal): array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                am.*,
+                COALESCE(m.nome, '') AS nome_mesa,
+                COALESCE(u.nome, '') AS nome_garcon
+             FROM abertura_mesa am
+             LEFT JOIN mesas m ON m.id = am.mesa
+             LEFT JOIN usuarios u ON u.id = am.garcon
+             WHERE am.status = 'Fechada'
+               AND am.data >= :data_inicial
+               AND am.data <= :data_final
+             ORDER BY am.data ASC, am.horario_abertura DESC"
+        );
+        $stmt->execute([
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ]);
+
+        return $stmt->fetchAll();
     }
 }

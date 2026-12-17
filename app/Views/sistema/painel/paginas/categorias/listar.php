@@ -7,6 +7,7 @@
 	<th class="esc">Descrição</th>
 	<th class="esc">Cor</th>
 	<th class="esc">Mais Sabores</th>
+	<th class="esc">Delivery</th>
 	<th class="esc">Foto</th>
 	<th>Ações</th>
 	</tr>
@@ -20,6 +21,7 @@
 		$descricaoF = (string) ($c['descricao_resumida'] ?? '');
 		$cor = (string) ($c['cor'] ?? 'azul');
 		$maisSabores = (string) ($c['mais_sabores'] ?? 'Não');
+		$delivery = (string) ($c['delivery'] ?? 'Sim');
 		$ocultarAd = $maisSabores === 'Sim' ? '' : 'ocultar';
 		$foto = (string) ($c['foto'] ?: 'sem-foto.jpg');
 		$ativo = (string) ($c['ativo'] ?? 'Sim');
@@ -41,9 +43,10 @@
 			<td class="esc"><?= $e($descricaoF) ?></td>
 			<td class="esc"><div class="divcor <?= $e($cor) ?>"></div></td>
 			<td class="esc"><?= $e($maisSabores) ?></td>
+			<td class="esc"><?= $e($delivery) ?></td>
 			<td class="esc"><img src="<?= $e($asset('painel/images/categorias/' . $foto)) ?>" width="30px"></td>
 			<td>
-				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($descricao) ?>, <?= $js($foto) ?>, <?= $js($cor) ?>, <?= $js($maisSabores) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($descricao) ?>, <?= $js($foto) ?>, <?= $js($cor) ?>, <?= $js($maisSabores) ?>, <?= $js($delivery) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
 				<li class="dropdown head-dpdn2" style="display: inline-block;">
 					<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -83,12 +86,13 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, nome, descricao, foto, cor, mais_sabores) {
+	function editar(id, nome, descricao, foto, cor, mais_sabores, delivery) {
 		$('#id').val(id);
 		$('#nome').val(nome);
 		$('#descricao').val(descricao);
 		$('#cor').val(cor).change();
 		$('#mais_sabores').val(mais_sabores || 'Não').change();
+		$('#delivery').val(delivery || 'Sim').change();
 
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
@@ -100,6 +104,7 @@
 		$('#id').val('');
 		$('#nome').val('');
 		$('#descricao').val('');
+		$('#delivery').val('Sim').change();
 		$('#foto').val('');
 		$('#target').attr('src', basePainelAssets + '/images/categorias/sem-foto.jpg');
 	}

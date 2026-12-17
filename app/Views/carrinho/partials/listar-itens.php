@@ -74,7 +74,9 @@ if (!isset($json) || !is_callable($json)) {
 				</div>
 			<?php endif; ?>
 
-			<a href="#" onclick="return excluir(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
+			<?php if (empty($ocultarExcluir)): ?>
+				<a href="#" onclick="return excluir(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
+			<?php endif; ?>
 
 			<div id="popup-excluir<?= $id ?>" class="overlay-excluir">
 				<div class="popup">

@@ -34,6 +34,70 @@ final class PedidoController extends BasePainelController
         $this->view->render('sistema/painel/paginas/pedidos/listar-esteira', $dados);
     }
 
+    public function listarMesa(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $statusFiltro = trim($this->request->postString('status'));
+        $ultPedido = trim($this->request->postString('ult_pedido'));
+
+        $carrinhoModel = new Carrinho();
+        $resumo = $carrinhoModel->resumoPedidosMesa();
+        $itens = $carrinhoModel->listarPedidosMesa($statusFiltro);
+
+        $tocarAudio = ($ultPedido !== '' && (int) $ultPedido < $resumo['id_ult_pedido'])
+            || ($ultPedido === '' && $resumo['id_ult_pedido'] > 0);
+
+        foreach ($itens as &$it) {
+            $statusAtual = (string) ($it['status'] ?? '');
+            if ($statusAtual === 'Aguardando') {
+                $it['classe_alerta'] = 'text-danger';
+                $it['titulo_link'] = 'Mudar para Preparando!';
+                $it['cor_icone_link'] = 'text-primary';
+                $it['acao_link'] = 'Preparando';
+            } elseif ($statusAtual === 'Preparando') {
+                $it['classe_alerta'] = 'text-primary';
+                $it['titulo_link'] = 'Mudar para Pronto!';
+                $it['cor_icone_link'] = 'text-verde';
+                $it['acao_link'] = 'Pronto';
+            } else {
+                $it['classe_alerta'] = 'text-verde';
+                $it['titulo_link'] = 'Mudar para Finalizado!';
+                $it['cor_icone_link'] = 'text-verde';
+                $it['acao_link'] = 'Finalizado';
+            }
+        }
+        unset($it);
+
+        $this->view->render('sistema/painel/paginas/pedidos/listar-mesa', [
+            'itens' => $itens,
+            'totalPedidos' => $resumo['total_pedidos'],
+            'totalAguardando' => $resumo['total_aguardando'],
+            'totalPreparando' => $resumo['total_preparando'],
+            'totalPronto' => $resumo['total_pronto'],
+            'idUltPedido' => $resumo['id_ult_pedido'],
+            'tocarAudio' => $tocarAudio,
+        ]);
+    }
+
+    public function mudarStatusMesa(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        $acao = trim($this->request->postString('acao'));
+
+        if ($id > 0 && $acao !== '') {
+            (new Carrinho())->mudarStatusItemMesa($id, $acao);
+        }
+
+        $this->text('Alterado com Sucesso***');
+    }
+
     /**
      * @return array<string, mixed>|null
      */

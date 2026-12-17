@@ -22,16 +22,36 @@ final class HomeController extends Controller
             Session::remove('nome_mesa');
             Session::remove('id_ab_mesa');
         }
+        if (trim($this->request->queryString('sair_balcao', '')) === '1') {
+            Session::remove('pedido_balcao');
+        }
+
+        $pedidoBalcaoPost = trim($this->request->postString('pedido_balcao', ''));
+        $pedidoBalcaoQuery = trim($this->request->queryString('pedido_balcao', ''));
+        $pedidoBalcaoInformado = $pedidoBalcaoPost !== '' ? $pedidoBalcaoPost : $pedidoBalcaoQuery;
+
+        if ($pedidoBalcaoInformado === 'Sim') {
+            Session::remove('id_mesa');
+            Session::remove('nome_mesa');
+            Session::remove('id_ab_mesa');
+            Session::remove('sessao_usuario');
+            Session::set('pedido_balcao', 'Sim');
+        } elseif ($this->request->post('pedido_balcao') !== null && $pedidoBalcaoPost === '') {
+            Session::remove('pedido_balcao');
+        }
 
         $idMesaPost = (int) $this->request->postString('id_mesa', '0');
         $idMesaQuery = (int) $this->request->queryString('id_mesa', '0');
         $idMesa = $idMesaPost > 0 ? $idMesaPost : $idMesaQuery;
 
         if ($idMesa > 0) {
+            Session::remove('pedido_balcao');
             Session::set('id_mesa', $idMesa);
         } else {
             $idMesa = (int) Session::get('id_mesa', 0);
         }
+
+        $pedidoBalcaoAtivo = ((string) Session::get('pedido_balcao', '')) === 'Sim';
 
         $nomeMesa = '';
         $idAbMesa = 0;
@@ -54,18 +74,26 @@ final class HomeController extends Controller
             Session::set('id_ab_mesa', 0);
         }
 
+        $incluirNaoDelivery = $idMesa > 0 || $pedidoBalcaoAtivo;
+        $situacaoFuncionamento = (new Funcionamento())->situacao();
+        if ($incluirNaoDelivery) {
+            $situacaoFuncionamento['aberto'] = true;
+            $situacaoFuncionamento['imagem'] = 'aberto.png';
+        }
+
         $categoriaModel = new Categoria();
         $produtoModel = new Produto();
 
         $this->render('home/index', [
-            'categorias' => $categoriaModel->listarVitrine(),
-            'combos' => $produtoModel->listarVitrinePorFlag('combo'),
-            'promocoes' => $produtoModel->listarVitrinePorFlag('promocao'),
+            'categorias' => $categoriaModel->listarVitrine($incluirNaoDelivery),
+            'combos' => $produtoModel->listarVitrinePorFlag('combo', $incluirNaoDelivery),
+            'promocoes' => $produtoModel->listarVitrinePorFlag('promocao', $incluirNaoDelivery),
             'banners' => (new BannerRotativo())->listarVitrine(),
-            'situacaoFuncionamento' => (new Funcionamento())->situacao(),
+            'situacaoFuncionamento' => $situacaoFuncionamento,
             'idMesaSessao' => $idMesa,
             'nomeMesaSessao' => $nomeMesa,
             'idAbMesaSessao' => $idAbMesa,
+            'pedidoBalcaoSessao' => $pedidoBalcaoAtivo,
         ]);
     }
 }

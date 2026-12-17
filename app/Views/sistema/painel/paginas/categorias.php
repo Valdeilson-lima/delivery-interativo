@@ -62,15 +62,24 @@
 					</div>
 
 					<div class="row">
-						<div class="col-md-8">
+						<div class="col-md-3">
+							<div class="form-group">
+								<label for="delivery">Delivery</label>
+								<select class="form-control" id="delivery" name="delivery">
+									<option value="Sim">Sim</option>
+									<option value="Não">Não</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-6">
 							<div class="form-group">
 								<label>Foto</label>
 								<input class="form-control" type="file" name="foto" onChange="carregarImg();" id="foto">
 							</div>
 						</div>
-						<div class="col-md-4">
+						<div class="col-md-3">
 							<div id="divImg">
-								<img src="painel/images/categorias/sem-foto.jpg" width="80px" id="target">
+								<img src="<?= $e($asset('painel/images/categorias/sem-foto.jpg')) ?>" width="80px" id="target">
 							</div>
 						</div>
 					</div>

@@ -133,6 +133,41 @@ final class Usuario
     }
 
     /**
+     * Lista gerentes e administradores para autorização de exclusão de itens de mesa (Módulo 17).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarGerentes(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT id, nome, nivel FROM usuarios
+             WHERE nivel IN ('Gerente', 'Administrador')
+             ORDER BY nome ASC"
+        )->fetchAll();
+    }
+
+    public function verificarSenhaPorId(int $usuarioId, string $senha): bool
+    {
+        if ($usuarioId <= 0 || $senha === '') {
+            return false;
+        }
+
+        $usuario = $this->buscarPorId($usuarioId);
+        if ($usuario === null) {
+            return false;
+        }
+
+        $hashArmazenado = (string) ($usuario['senha_hash'] ?? '');
+        if ($hashArmazenado === '') {
+            return false;
+        }
+
+        return password_verify($senha, $hashArmazenado);
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function buscarPorId(int $id): ?array

@@ -21,6 +21,7 @@
 			$totalMesaF = (string) ($mc['total_mesa_formatado'] ?? '0,00');
 			$totalComissao = (float) ($mc['total_comissao'] ?? 0);
 			$totalCouvert = (float) ($mc['total_couvert'] ?? 0);
+			$totalValor = (float) ($mc['total_valor'] ?? 0);
 			$subtotal = (float) ($mc['subtotal'] ?? 0);
 			$ocultarBotoes = ($ativo === 'Sim' && $aberta) ? '' : 'ocultar';
 			$mostrarFechar = $aberta ? '' : 'ocultar';
@@ -28,7 +29,7 @@
 			?>
 			<div class="col-xs-12 col-sm-6 col-md-3 widget" style="margin-bottom: 12px;">
 				<div class="r3_counter_box" style="position:relative; padding: 14px; border-radius: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.08);">
-					<a href="#" class="<?= $e($mostrarFechar) ?>" onclick="fecharMesa(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($obs) ?>, <?= $js($idAbertura) ?>, <?= $js(number_format($totalCouvert, 2, '.', '')) ?>, <?= $js(number_format($totalComissao, 2, '.', '')) ?>, <?= $js(number_format($subtotal, 2, '.', '')) ?>, <?= $js($garcon) ?>, <?= $js(number_format($totalMesa, 2, '.', '')) ?>); return false;" title="Fechar Mesa" style="position:absolute; top:4px; right:10px; color:#dc3545; font-size:22px; font-weight:700; text-decoration:none;">
+					<a href="#" class="<?= $e($mostrarFechar) ?>" onclick="fecharMesa(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($obs) ?>, <?= $js($idAbertura) ?>, <?= $js(number_format($totalCouvert, 2, '.', '')) ?>, <?= $js(number_format($totalComissao, 2, '.', '')) ?>, <?= $js(number_format($subtotal, 2, '.', '')) ?>, <?= $js($garcon) ?>, <?= $js(number_format($totalMesa, 2, '.', '')) ?>, <?= $js(number_format($totalValor, 2, '.', '')) ?>); return false;" title="Fechar Mesa" style="position:absolute; top:4px; right:10px; color:#dc3545; font-size:22px; font-weight:700; text-decoration:none;">
 						&times;
 					</a>
 
@@ -52,6 +53,10 @@
 										<img src="<?= $e($asset('img/plus.png')) ?>" width="22" height="22" alt="Itens">
 									</a>
 								<?php endif; ?>
+
+								<a class="<?= $e($ocultarBotoes) ?>" href="#" onclick="adiantamentoMesa(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($idAbertura) ?>); return false;" title="Adiantamento">
+									<img src="<?= $e($asset('img/valor.png')) ?>" width="22" height="22" alt="Adiantamento">
+								</a>
 							</div>
 							<?php if ($aberta && $cliente !== ''): ?>
 								<small style="color:#444; font-weight:600;"><?= $e(mb_strimwidth($cliente, 0, 18, '...')) ?></small>
@@ -125,7 +130,7 @@
 		$('#pessoas').val('1');
 	}
 
-	function fecharMesa(id, nome, obs, idAbertura, couvert, comissao, subtotal, garcon, totalItens) {
+	function fecharMesa(id, nome, obs, idAbertura, couvert, comissao, subtotal, garcon, totalItens, totalValor) {
 		$('#id_fechamento').val(id);
 		$('#id_ab_fechamento').val(idAbertura);
 		$('#obs_fechamento').val(obs);
@@ -135,6 +140,17 @@
 		$('#subtotal_fechamento').val(subtotal);
 		$('#garcon_fechamento').val(String(garcon)).change();
 		$('#total_itens_fechamento').val(totalItens);
+		$('#total_valor_fechamento').val(totalValor || '0.00');
 		$('#modalFechamento').modal('show');
+	}
+
+	function adiantamentoMesa(id, nome, idAbertura) {
+		$('#nome_valor').text(nome);
+		$('#id_valor').val(idAbertura);
+		$('#mensagem-valor').text('');
+		$('#modalValores').modal('show');
+		setTimeout(function() {
+			listarValores();
+		}, 200);
 	}
 </script>

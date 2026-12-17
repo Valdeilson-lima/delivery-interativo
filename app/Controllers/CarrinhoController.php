@@ -92,6 +92,16 @@ final class CarrinhoController extends Controller
             return;
         }
 
+        $temEstoque = (string) ($produto['tem_estoque'] ?? 'Não');
+        $estoqueAtual = (int) ($produto['estoque'] ?? 0);
+        if ($temEstoque === 'Sim' && $quantidade > $estoqueAtual) {
+            $this->text('Quantidade em Estoque insuficiente, possui apenas ' . $estoqueAtual . ' Itens');
+            return;
+        }
+
+        $preparado = (string) ($produto['preparado'] ?? 'Sim');
+        $statusMesaItem = ($preparado === 'Sim' && $mesa !== '' && $mesa !== '0') ? 'Aguardando' : '';
+
         // Calcula o valor autoritativo no servidor (produto/variação + adicionais selecionados)
         $valorBase = (float) ($produto['valor_venda'] ?? 0);
         $variacaoId = 0;
@@ -144,7 +154,8 @@ final class CarrinhoController extends Controller
             $categoriaId,
             $valorBase,
             $mesa,
-            $nome
+            $nome,
+            $statusMesaItem
         );
 
         $this->text('Inserido com Sucesso');
@@ -204,6 +215,7 @@ final class CarrinhoController extends Controller
             'itens' => $itens,
             'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
             'totalItens' => count($itens),
+            'ocultarExcluir' => $idAbMesa > 0,
         ]);
     }
 
@@ -253,6 +265,7 @@ final class CarrinhoController extends Controller
             'itens' => $itens,
             'totalCarrinhoFormatado' => Variacao::formatarValor($totalCarrinho),
             'totalItens' => count($itens),
+            'ocultarExcluir' => $idAbMesa > 0,
         ]);
     }
 
@@ -377,6 +390,7 @@ final class CarrinhoController extends Controller
             'bairros' => $bairros,
             'esconderDelivery' => $esconderDelivery,
             'modoBalcao' => $modoBalcao,
+            'pedidoBalcaoSessao' => ((string) Session::get('pedido_balcao', '')) === 'Sim',
             'mesas' => $mesas,
             'mesaPedido' => $mesaPedido,
         ]);

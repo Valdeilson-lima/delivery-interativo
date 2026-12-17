@@ -8,6 +8,8 @@ use App\Models\AberturaMesa;
 use App\Models\Carrinho;
 use App\Models\ConfiguracaoSistema;
 use App\Models\Mesa;
+use App\Models\Usuario;
+use App\Models\ValorAdiantamento;
 
 final class NovoPedidoController extends BasePainelController
 {
@@ -20,6 +22,7 @@ final class NovoPedidoController extends BasePainelController
         $mesas = (new Mesa())->listarOrdenadoPorId();
         $aberturaModel = new AberturaMesa();
         $carrinhoModel = new Carrinho();
+        $adiantamentoModel = new ValorAdiantamento();
         $config = (new ConfiguracaoSistema())->obter();
         $comissaoPerc = (int) ($config['comissao_garcon'] ?? 10);
         $couvertUnit = (float) ($config['couvert'] ?? 0);
@@ -66,7 +69,8 @@ final class NovoPedidoController extends BasePainelController
                 ? round(($totalMesa * $comissaoPerc) / 100, 2)
                 : 0.0;
             $totalCouvert = ($aberta && $couvertUnit > 0) ? round($pessoas * $couvertUnit, 2) : 0.0;
-            $subtotal = round($totalMesa + $totalComissao + $totalCouvert, 2);
+            $totalAdiantado = ($aberta && $idAbertura > 0) ? $adiantamentoModel->somarPorAbertura($idAbertura) : 0.0;
+            $subtotal = round(max(0.0, $totalMesa + $totalComissao + $totalCouvert - $totalAdiantado), 2);
 
             $cards[] = [
                 'id' => $mesaId,
@@ -88,6 +92,8 @@ final class NovoPedidoController extends BasePainelController
                 'total_mesa_formatado' => $this->formatarMoeda($totalMesa),
                 'total_comissao' => $totalComissao,
                 'total_couvert' => $totalCouvert,
+                'total_valor' => $totalAdiantado,
+                'total_valor_formatado' => $this->formatarMoeda($totalAdiantado),
                 'subtotal' => $subtotal,
             ];
         }
@@ -137,10 +143,16 @@ final class NovoPedidoController extends BasePainelController
             $totalCarrinho += (float) ($it['total_item'] ?? 0);
         }
 
+        $totalValorAdiantado = $idAbertura > 0
+            ? (new ValorAdiantamento())->somarPorAbertura($idAbertura)
+            : 0.0;
+
         $this->view->render('sistema/painel/paginas/novo_pedido/listar-carrinho', [
             'itens' => $itens,
             'totalItens' => count($itens),
             'totalCarrinhoFormatado' => $this->formatarMoeda($totalCarrinho),
+            'totalValorAdiantado' => $totalValorAdiantado,
+            'totalValorAdiantadoFormatado' => $this->formatarMoeda($totalValorAdiantado),
         ]);
     }
 
@@ -151,8 +163,82 @@ final class NovoPedidoController extends BasePainelController
         }
 
         $id = (int) $this->request->postString('id', '0');
+        $gerenteId = (int) $this->request->postString('gerente', '0');
+        $senha = $this->request->postString('senha', '');
+
+        if ($gerenteId <= 0 || trim($senha) === '') {
+            $this->text('Selecione um Gerente e preencha a senha!');
+            return;
+        }
+
+        if (!(new Usuario())->verificarSenhaPorId($gerenteId, $senha)) {
+            $this->text('Senha incorreta!!');
+            return;
+        }
+
         if ($id > 0) {
             (new Carrinho())->excluirPorId($id);
+        }
+
+        $this->text('Excluído com Sucesso');
+    }
+
+    public function listarValores(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $aberturaId = (int) $this->request->postString('id', '0');
+        $valores = $aberturaId > 0 ? (new ValorAdiantamento())->listarPorAbertura($aberturaId) : [];
+
+        $totalValor = 0.0;
+        foreach ($valores as &$v) {
+            $val = (float) ($v['valor'] ?? 0);
+            $totalValor += $val;
+            $v['valor_formatado'] = $this->formatarMoeda($val);
+        }
+        unset($v);
+
+        $this->view->render('sistema/painel/paginas/novo_pedido/listar-valores', [
+            'valores' => $valores,
+            'totalValorFormatado' => $this->formatarMoeda($totalValor),
+        ]);
+    }
+
+    public function salvarValor(): void
+    {
+        $usuario = $this->exigirAutenticacao();
+        if ($usuario === null) {
+            return;
+        }
+
+        $aberturaId = (int) $this->request->postString('id', '0');
+        $nome = trim($this->request->postString('nome'));
+        $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+
+        if ($aberturaId <= 0) {
+            $this->text('Abertura de mesa inválida!');
+            return;
+        }
+        if ($valor <= 0) {
+            $this->text('Informe um valor maior que zero!');
+            return;
+        }
+
+        (new ValorAdiantamento())->salvar($aberturaId, $nome, $valor, (int) $usuario['id']);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function excluirValor(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $id = (int) $this->request->postString('id', '0');
+        if ($id > 0) {
+            (new ValorAdiantamento())->excluir($id);
         }
 
         $this->text('Excluído com Sucesso');
@@ -174,10 +260,11 @@ final class NovoPedidoController extends BasePainelController
         $totalItens = $this->parseDecimal($this->request->postString('total_itens', '0'));
         $comissao = $this->parseDecimal($this->request->postString('comissao', '0'));
         $couvert = $this->parseDecimal($this->request->postString('couvert', '0'));
-        $subtotal = $this->parseDecimal($this->request->postString('subtotal', '0'));
-        if ($subtotal <= 0) {
-            $subtotal = round($totalItens + $comissao + $couvert, 2);
-        }
+        $valorAdiantado = $this->parseDecimal($this->request->postString('total_valor_fechamento', '0'));
+        $subtotalRaw = trim($this->request->postString('subtotal', ''));
+        $subtotal = $subtotalRaw !== ''
+            ? max(0.0, $this->parseDecimal($subtotalRaw))
+            : max(0.0, round($totalItens + $comissao + $couvert - $valorAdiantado, 2));
 
         if ($idAbertura <= 0) {
             $this->text('Abertura de mesa inválida!');
@@ -194,7 +281,8 @@ final class NovoPedidoController extends BasePainelController
             $subtotal,
             $formaPgto,
             $obs,
-            (int) $usuario['id']
+            (int) $usuario['id'],
+            $valorAdiantado
         );
 
         $this->text('Salvo com Sucesso');

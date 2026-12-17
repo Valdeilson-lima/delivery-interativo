@@ -47,8 +47,11 @@ final class ProdutoController extends Controller
             (new ItemTemporario())->limparPendentes($sessao);
         }
 
+        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
+            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
+
         $produtoModel = new Produto();
-        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id']);
+        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id'], $incluirNaoDelivery);
 
         $this->render('produtos/itens', [
             'categoria' => $categoria,
@@ -81,7 +84,9 @@ final class ProdutoController extends Controller
         $categoriaId = (int) $categoria['id'];
         $variacoesCat = (new VariacaoCategoria())->listarPorCategoria($categoriaId, 'ASC');
         $bordas = (new Borda())->listarPorCategoria($categoriaId, true);
-        $produtos = (new Produto())->listarVitrinePorCategoria($categoriaId);
+        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
+            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
+        $produtos = (new Produto())->listarVitrinePorCategoria($categoriaId, $incluirNaoDelivery);
         $adicionaisCat = (new AdicionalCategoria())->listarPorCategoria($categoriaId, true);
 
         foreach ($bordas as &$b) {
@@ -141,8 +146,11 @@ final class ProdutoController extends Controller
             (new ItemTemporario())->limparPendentes($sessao);
         }
 
+        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
+            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
+
         $produtoModel = new Produto();
-        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id']);
+        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id'], $incluirNaoDelivery);
 
         $this->render('produtos/itens', [
             'categoria' => $categoria,
@@ -402,8 +410,9 @@ final class ProdutoController extends Controller
     {
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
         $nomeMesaSessao = (string) Session::get('nome_mesa', '');
+        $pedidoBalcaoSessao = ((string) Session::get('pedido_balcao', '')) === 'Sim';
         $situacao = (new Funcionamento())->situacao();
-        if (!$situacao['aberto'] && $idAbMesa <= 0) {
+        if (!$situacao['aberto'] && $idAbMesa <= 0 && !$pedidoBalcaoSessao) {
             $mensagemJs = json_encode($situacao['mensagem'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $urlHomeJs = json_encode($this->request->url(''), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             echo "<script>window.alert({$mensagemJs}); window.location={$urlHomeJs};</script>";

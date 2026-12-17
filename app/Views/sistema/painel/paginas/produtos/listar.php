@@ -8,6 +8,7 @@
 	<th class="esc">Valor Compra</th>
 	<th class="esc">Valor Venda</th>
 	<th class="esc">Estoque</th>
+	<th class="esc">Delivery</th>
 	<th>Ações</th>
 	</tr>
 	</thead>
@@ -33,6 +34,8 @@
 		$guarnicoes = (int) ($p['guarnicoes'] ?? 0);
 		$promocao = (string) ($p['promocao'] ?? 'Não');
 		$combo = (string) ($p['combo'] ?? 'Não');
+		$delivery = (string) ($p['delivery'] ?? 'Sim');
+		$preparado = (string) ($p['preparado'] ?? 'Sim');
 		$ativo = (string) ($p['ativo'] ?? 'Sim');
 		$alertaEstoque = (string) ($p['alerta_estoque'] ?? '');
 
@@ -57,8 +60,9 @@
 			<td class="esc">R$ <?= $e($valorCompraF) ?></td>
 			<td class="esc">R$ <?= $e($valorVendaF) ?></td>
 			<td class="esc"><?= $estoque ?></td>
+			<td class="esc"><?= $e($delivery) ?></td>
 			<td>
-				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($guarnicoes) ?>, <?= $js($promocao) ?>, <?= $js($combo) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($guarnicoes) ?>, <?= $js($promocao) ?>, <?= $js($combo) ?>, <?= $js($preparado) ?>, <?= $js($delivery) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
 				<big><a href="#" onclick="mostrar(<?= $js($nome) ?>, <?= $js($nomeCat) ?>, <?= $js($descricao) ?>, <?= $js($valorCompraF) ?>, <?= $js($valorVendaF) ?>, <?= $js($estoque) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>)" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
 
@@ -106,7 +110,7 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque, guarnicoes, promocao, combo) {
+	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque, guarnicoes, promocao, combo, preparado, delivery) {
 		$('#id').val(id);
 		$('#nome').val(nome);
 		$('#valor_venda').val(valor_venda);
@@ -118,6 +122,8 @@
 		$('#guarnicoes').val(guarnicoes || 0);
 		$('#promocao').val(promocao || 'Não').change();
 		$('#combo').val(combo || 'Não').change();
+		$('#preparado').val(preparado || 'Sim').change();
+		$('#delivery').val(delivery || 'Sim').change();
 
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
@@ -131,6 +137,8 @@
 		$('#guarnicoes').val('0');
 		$('#promocao').val('Não').change();
 		$('#combo').val('Não').change();
+		$('#preparado').val('Sim').change();
+		$('#delivery').val('Sim').change();
 		$('#valor_compra').val('');
 		$('#valor_venda').val('');
 		$('#descricao').val('');

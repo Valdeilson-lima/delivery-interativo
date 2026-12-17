@@ -459,4 +459,83 @@ final class ContaPagar
 
         return $stmt->fetchAll();
     }
+
+    /**
+     * Lista comissões pendentes de pagamento de um funcionário/garçom (Módulo 17).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarComissoesPendentesPorFuncionario(int $funcionarioId): array
+    {
+        if ($funcionarioId <= 0) {
+            return [];
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT * FROM pagar
+             WHERE funcionario = :funcionario
+               AND pago = 'Não'
+               AND referencia = 'Comissão'
+             ORDER BY id ASC"
+        );
+        $stmt->execute([':funcionario' => $funcionarioId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Consolida e quita as comissões pendentes de um funcionário/garçom (Módulo 17).
+     */
+    public function pagarComissoesFuncionario(
+        int $funcionarioId,
+        float $valor,
+        string $dataPgto,
+        int $usuarioId
+    ): void {
+        if ($funcionarioId <= 0 || $valor <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+
+        try {
+            $del = $pdo->prepare(
+                "DELETE FROM pagar
+                 WHERE funcionario = :funcionario
+                   AND pago = 'Não'
+                   AND referencia = 'Comissão'"
+            );
+            $del->execute([':funcionario' => $funcionarioId]);
+
+            $ins = $pdo->prepare(
+                "INSERT INTO pagar (
+                    descricao, tipo, valor, data_lanc, data_venc, data_pgto,
+                    usuario_lanc, usuario_baixa, foto, pessoa, pago,
+                    produto, quantidade, funcionario, cliente, referencia
+                 ) VALUES (
+                    'Comissão', 'Comissão', :valor, :data_lanc, :data_venc, :data_pgto,
+                    :usuario_lanc, :usuario_baixa, 'sem-foto.jpg', 0, 'Sim',
+                    0, 0, :funcionario, 0, 'Comissão'
+                 )"
+            );
+            $ins->execute([
+                ':valor' => round($valor, 2),
+                ':data_lanc' => $dataPgto,
+                ':data_venc' => $dataPgto,
+                ':data_pgto' => $dataPgto,
+                ':usuario_lanc' => $usuarioId,
+                ':usuario_baixa' => $usuarioId,
+                ':funcionario' => $funcionarioId,
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

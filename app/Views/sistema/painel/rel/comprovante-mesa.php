@@ -123,6 +123,13 @@ $fonte = (int) ($fonteComprovante ?? 11);
 		</div>
 	<?php endif; ?>
 
+	<?php if ((float) ($valorAdiantado ?? 0) > 0): ?>
+		<div class="row valores">
+			<div class="col-6">Valor Adiantado</div>
+			<div class="col-6 text-end text-danger"><b>- R$ <?= $e($valorAdiantadoFormatado ?? '0,00') ?></b></div>
+		</div>
+	<?php endif; ?>
+
 	<div class="th"></div>
 
 	<div class="row valores">

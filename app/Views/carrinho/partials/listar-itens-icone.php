@@ -11,7 +11,9 @@
 		<li class="list-group-item" style="padding:5px">
 			<img src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="30px" alt="">
 			<span class="nome-produto"><b><small><?= $quantidade ?> <?= $e($nomeProduto) ?><?= $siglaVariacao !== '' ? ' ' . $e($siglaVariacao) : '' ?> <span class="text-success">R$ (<?= $e($valorUnitF) ?>)</span></small></b></span>
-			<a href="#popup1" onclick="return excluirCarrinhoIcone(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
+			<?php if (empty($ocultarExcluir)): ?>
+				<a href="#popup1" onclick="return excluirCarrinhoIcone(<?= $js($id) ?>)" class="link-neutro"><i class="bi bi-x-lg direita"></i></a>
+			<?php endif; ?>
 		</li>
 	<?php endforeach; ?>
 <?php else: ?>

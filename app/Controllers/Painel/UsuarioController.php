@@ -6,6 +6,7 @@ namespace App\Controllers\Painel;
 
 use App\Models\Acesso;
 use App\Models\ConfiguracaoSistema;
+use App\Models\ContaPagar;
 use App\Models\GrupoAcesso;
 use App\Models\Usuario;
 use App\Models\UsuarioPermissao;
@@ -303,6 +304,61 @@ final class UsuarioController extends BasePainelController
         ]);
 
         (new Venda())->marcarEntregasPagas($funcionario);
+        $this->text('Salvo com Sucesso');
+    }
+
+    public function listarComissoes(): void
+    {
+        if ($this->exigirAutenticacao() === null) {
+            return;
+        }
+
+        $idFunc = (int) $this->request->postString('id', '0');
+        $comissoes = $idFunc > 0 ? (new ContaPagar())->listarComissoesPendentesPorFuncionario($idFunc) : [];
+
+        $totalComissoes = 0.0;
+        foreach ($comissoes as &$c) {
+            $val = (float) ($c['valor'] ?? 0);
+            $totalComissoes += $val;
+            $c['valor_formatado'] = $this->formatarMoeda($val);
+            $c['data_formatada'] = $this->formatarDataBr((string) ($c['data_lanc'] ?? ''));
+        }
+        unset($c);
+
+        $this->view->render('sistema/painel/paginas/funcionarios/listar-comissoes', [
+            'comissoes' => $comissoes,
+            'totalComissoes' => round($totalComissoes, 2),
+            'totalComissoesFormatado' => $this->formatarMoeda($totalComissoes),
+            'dataAtual' => date('Y-m-d'),
+        ]);
+    }
+
+    public function pagarComissoes(): void
+    {
+        $usuario = $this->exigirAutenticacao();
+        if ($usuario === null) {
+            return;
+        }
+
+        $valor = $this->parseDecimal($this->request->postString('total', '0'));
+        $data = trim($this->request->postString('data', date('Y-m-d')));
+        if ($data === '') {
+            $data = date('Y-m-d');
+        }
+        $funcionario = (int) $this->request->postString('id_func', '0');
+
+        if ($valor <= 0 || $funcionario <= 0) {
+            $this->text('Insira um total maior que zero!');
+            return;
+        }
+
+        (new ContaPagar())->pagarComissoesFuncionario(
+            $funcionario,
+            $valor,
+            $data,
+            (int) $usuario['id']
+        );
+
         $this->text('Salvo com Sucesso');
     }
 }

@@ -56,6 +56,8 @@ final class ProdutoController extends BasePainelController
         $guarnicoes = (int) $this->request->postString('guarnicoes', '0');
         $promocao = trim($this->request->postString('promocao', 'Não'));
         $combo = trim($this->request->postString('combo', 'Não'));
+        $delivery = trim($this->request->postString('delivery', 'Sim'));
+        $preparado = trim($this->request->postString('preparado', 'Sim'));
 
         if ($categoria <= 0) {
             $this->text('Cadastre uma Categoria de Produtos para o Produto');
@@ -97,6 +99,8 @@ final class ProdutoController extends BasePainelController
             'guarnicoes' => $guarnicoes,
             'promocao' => $promocao === 'Sim' ? 'Sim' : 'Não',
             'combo' => $combo === 'Sim' ? 'Sim' : 'Não',
+            'delivery' => $delivery === 'Não' ? 'Não' : 'Sim',
+            'preparado' => $preparado === 'Não' ? 'Não' : 'Sim',
             'url' => Slug::gerar($nome),
         ]);
 

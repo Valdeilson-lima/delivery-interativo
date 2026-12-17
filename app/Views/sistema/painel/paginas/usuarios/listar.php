@@ -43,6 +43,10 @@
 			$acao = 'Sim';
 			$classeLinha = 'text-muted';
 		}
+
+		$nivelLower = mb_strtolower($nivel, 'UTF-8');
+		$ehEntregador = in_array($nivelLower, ['entregador', 'entregadores', 'motoboy', 'motoboys'], true);
+		$ehGarcon = in_array($nivelLower, ['garçon', 'garcom', 'garçom', 'garçonete', 'garconete'], true);
 		?>
 		<tr class="<?= $e($classeLinha) ?>">
 			<td><?= $e($nome) ?></td>
@@ -73,6 +77,13 @@
 				<?php if (!$modoFuncionarios): ?>
 					<big><a href="#" onclick="ativar(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
 					<big><a href="#" onclick="permissoes(<?= $js($id) ?>, <?= $js($nome) ?>)" title="Definir Permissões"><i class="fa fa-lock" style="color:blue; margin-left:3px"></i></a></big>
+				<?php else: ?>
+					<?php if ($ehEntregador): ?>
+						<big><a href="#" onclick="entregas(<?= $js($id) ?>, <?= $js($nome) ?>); return false;" title="Ver Entregas Pendentes"><i class="fa fa-usd text-verde"></i></a></big>
+					<?php endif; ?>
+					<?php if ($ehGarcon): ?>
+						<big><a href="#" onclick="comissoes(<?= $js($id) ?>, <?= $js($nome) ?>); return false;" title="Ver Comissões Pendentes"><i class="fa fa-usd text-verde"></i></a></big>
+					<?php endif; ?>
 				<?php endif; ?>
 			</td>
 		</tr>
@@ -157,5 +168,19 @@
 		$('#modalPermissoes').modal('show');
 		$('#mensagem-permissao').text('');
 		listarPermissoes(id);
+	}
+
+	function entregas(id, nome) {
+		$('#id_entrega').val(id);
+		$('#nome_entrega').text(nome);
+		listarEntregas(id);
+		$('#modalEntregas').modal('show');
+	}
+
+	function comissoes(id, nome) {
+		$('#id_comissao').val(id);
+		$('#nome_comissao').text(nome);
+		listarComissoes(id);
+		$('#modalComissoes').modal('show');
 	}
 </script>

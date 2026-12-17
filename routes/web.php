@@ -19,6 +19,7 @@ use App\Controllers\Painel\EstoqueController;
 use App\Controllers\Painel\FormaPgtoController;
 use App\Controllers\Painel\FornecedorController;
 use App\Controllers\Painel\GrupoController;
+use App\Controllers\Painel\ListaPedidosMesaController;
 use App\Controllers\Painel\MesaController;
 use App\Controllers\Painel\NovoPedidoController;
 use App\Controllers\Painel\PagarController;
@@ -161,6 +162,10 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/funcionarios/mudar-status', [UsuarioController::class, 'mudarStatus']);
     $router->post('/sistema/painel/funcionarios/listar-entregas', [UsuarioController::class, 'listarEntregas']);
     $router->post('/sistema/painel/funcionarios/pagar', [UsuarioController::class, 'pagarEntregador']);
+    $router->post('/sistema/painel/funcionarios/listar-comissoes', [UsuarioController::class, 'listarComissoes']);
+    $router->post('/sistema/painel/funcionarios/listar_comissoes.php', [UsuarioController::class, 'listarComissoes']);
+    $router->post('/sistema/painel/funcionarios/pagar-comissoes', [UsuarioController::class, 'pagarComissoes']);
+    $router->post('/sistema/painel/funcionarios/pagar_comissoes.php', [UsuarioController::class, 'pagarComissoes']);
 
     // CRUD Clientes
     $router->post('/sistema/painel/clientes/listar', [ClienteController::class, 'listar']);
@@ -211,7 +216,7 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/formas_pgto/salvar', [FormaPgtoController::class, 'salvar']);
     $router->post('/sistema/painel/formas_pgto/excluir', [FormaPgtoController::class, 'excluir']);
 
-    // Gestão de Mesas / Comandas (Módulo 16 - novo_pedido)
+    // Gestão de Mesas / Comandas (Módulo 16 e Módulo 17 - novo_pedido)
     $router->post('/sistema/painel/novo_pedido/listar', [NovoPedidoController::class, 'listar']);
     $router->post('/sistema/painel/novo_pedido/salvar', [NovoPedidoController::class, 'salvar']);
     $router->post('/sistema/painel/novo_pedido/listar-carrinho', [NovoPedidoController::class, 'listarCarrinho']);
@@ -220,6 +225,15 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/novo_pedido/excluir_carrinho.php', [NovoPedidoController::class, 'excluirCarrinho']);
     $router->post('/sistema/painel/novo_pedido/fechamento', [NovoPedidoController::class, 'fechamento']);
     $router->post('/sistema/painel/novo_pedido/fechamento.php', [NovoPedidoController::class, 'fechamento']);
+    $router->post('/sistema/painel/novo_pedido/listar-valores', [NovoPedidoController::class, 'listarValores']);
+    $router->post('/sistema/painel/novo_pedido/listar_valores.php', [NovoPedidoController::class, 'listarValores']);
+    $router->post('/sistema/painel/novo_pedido/salvar-valor', [NovoPedidoController::class, 'salvarValor']);
+    $router->post('/sistema/painel/novo_pedido/salvar_valor.php', [NovoPedidoController::class, 'salvarValor']);
+    $router->post('/sistema/painel/novo_pedido/excluir-valor', [NovoPedidoController::class, 'excluirValor']);
+    $router->post('/sistema/painel/novo_pedido/excluir_valor.php', [NovoPedidoController::class, 'excluirValor']);
+
+    // Lista / Histórico de Pedidos de Mesas (Módulo 17)
+    $router->post('/sistema/painel/lista_pedidos_mesas/listar', [ListaPedidosMesaController::class, 'listar']);
 
     // CRUD Cupons (Módulo 10)
     $router->post('/sistema/painel/cupons/listar', [CupomController::class, 'listar']);
@@ -319,6 +333,10 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/pedidos/listar', [PedidoController::class, 'listar']);
     $router->post('/sistema/painel/pedidos/listar-esteira', [PedidoController::class, 'listarEsteira']);
     $router->post('/sistema/painel/pedidos/listar_esteira.php', [PedidoController::class, 'listarEsteira']);
+    $router->post('/sistema/painel/pedidos/listar-mesa', [PedidoController::class, 'listarMesa']);
+    $router->post('/sistema/painel/pedidos/listar_mesa.php', [PedidoController::class, 'listarMesa']);
+    $router->post('/sistema/painel/pedidos/mudar-status-mesa', [PedidoController::class, 'mudarStatusMesa']);
+    $router->post('/sistema/painel/pedidos/mudar-status_mesa.php', [PedidoController::class, 'mudarStatusMesa']);
     $router->post('/sistema/painel/pedidos/listar-pedido', [PedidoController::class, 'listarPedido']);
     $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
     $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);

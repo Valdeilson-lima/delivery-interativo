@@ -10,6 +10,7 @@ use App\Models\ConfiguracaoSistema;
 use App\Models\ContaPagar;
 use App\Models\ContaReceber;
 use App\Models\Produto;
+use App\Models\ValorAdiantamento;
 use App\Models\Venda;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -325,11 +326,13 @@ final class RelatorioController extends BasePainelController
         if ((string) ($abertura['status'] ?? '') === 'Fechada') {
             $totalComissao = (float) ($abertura['comissao_garcon'] ?? 0);
             $totalCouvert = (float) ($abertura['couvert'] ?? 0);
-            $subtotal = (float) ($abertura['subtotal'] ?? ($totalMesa + $totalComissao + $totalCouvert));
+            $valorAdiantado = (float) ($abertura['valor_adiantado'] ?? 0);
+            $subtotal = (float) ($abertura['subtotal'] ?? max(0.0, $totalMesa + $totalComissao + $totalCouvert - $valorAdiantado));
         } else {
             $totalComissao = ($comissaoPerc > 0 && $totalMesa > 0) ? round(($totalMesa * $comissaoPerc) / 100, 2) : 0.0;
             $totalCouvert = round($pessoas * $couvertUnit, 2);
-            $subtotal = round($totalMesa + $totalComissao + $totalCouvert, 2);
+            $valorAdiantado = (new ValorAdiantamento())->somarPorAbertura($id);
+            $subtotal = round(max(0.0, $totalMesa + $totalComissao + $totalCouvert - $valorAdiantado), 2);
         }
 
         $impParam = trim($this->parametroRelatorio('imp', ''));
@@ -348,6 +351,8 @@ final class RelatorioController extends BasePainelController
             'totalComissaoFormatado' => $this->formatarMoeda($totalComissao),
             'totalCouvert' => $totalCouvert,
             'totalCouvertFormatado' => $this->formatarMoeda($totalCouvert),
+            'valorAdiantado' => $valorAdiantado,
+            'valorAdiantadoFormatado' => $this->formatarMoeda($valorAdiantado),
             'subtotalFormatado' => $this->formatarMoeda($subtotal),
         ]);
     }

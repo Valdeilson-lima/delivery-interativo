@@ -268,19 +268,20 @@ final class Carrinho
 
         $pdo->beginTransaction();
         try {
+            $mesaVal = trim($mesa) !== '' ? mb_substr(trim($mesa), 0, 25) : '0';
+            $statusMesa = ($mesaVal !== '' && $mesaVal !== '0') ? 'Aguardando' : '';
             $stmt = $pdo->prepare(
                 "INSERT INTO carrinho (
                     sessao, cliente, produto, quantidade, total_item, obs, pedido,
                     data, id_sabor, categoria, item, variacao, mesa, nome_cliente,
-                    nome_produto, sabores, borda
+                    nome_produto, sabores, borda, status, hora
                  ) VALUES (
                     :sessao, 0, :produto, 1, :total_item, :obs, 0,
                     CURRENT_DATE, 0, :categoria, 0, :variacao, :mesa, '',
-                    :nome_produto, :sabores, :borda
+                    :nome_produto, :sabores, :borda, :status, CURRENT_TIME
                  )
                  RETURNING id"
             );
-            $mesaVal = trim($mesa) !== '' ? mb_substr(trim($mesa), 0, 25) : '0';
             $stmt->execute([
                 ':sessao' => $sessao,
                 ':produto' => $primeiroIdProduto,
@@ -292,6 +293,7 @@ final class Carrinho
                 ':nome_produto' => $nomeProdutoFinal,
                 ':sabores' => $quantidadeSabores,
                 ':borda' => max(0, $bordaId),
+                ':status' => $statusMesa,
             ]);
 
             $carrinhoId = (int) $stmt->fetchColumn();
@@ -363,7 +365,8 @@ final class Carrinho
         int $categoriaId = 0,
         float $valorProdutoAtual = 0.0,
         string $mesa = '',
-        string $nomeCliente = ''
+        string $nomeCliente = '',
+        string $status = ''
     ): int {
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -399,10 +402,10 @@ final class Carrinho
             $stmt = $pdo->prepare(
                 'INSERT INTO carrinho (
                     sessao, cliente, produto, quantidade, total_item, obs, pedido,
-                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente, valor_unitario
+                    data, id_sabor, categoria, item, variacao, mesa, nome_cliente, valor_unitario, status, hora
                  ) VALUES (
                     :sessao, :cliente, :produto, :quantidade, :total_item, :obs, 0,
-                    CURRENT_DATE, :id_sabor, 0, 0, :variacao, :mesa, :nome_cliente, :valor_unitario
+                    CURRENT_DATE, :id_sabor, 0, 0, :variacao, :mesa, :nome_cliente, :valor_unitario, :status, CURRENT_TIME
                  )
                  RETURNING id'
             );
@@ -418,6 +421,7 @@ final class Carrinho
                 ':mesa' => mb_substr(trim($mesa), 0, 25),
                 ':nome_cliente' => mb_substr(trim($nomeCliente), 0, 50),
                 ':valor_unitario' => round($valorProdutoAtual > 0 ? $valorProdutoAtual : ($totalItem / max(1, $quantidade)), 2),
+                ':status' => mb_substr(trim($status), 0, 25),
             ]);
 
             $carrinhoId = (int) $stmt->fetchColumn();
@@ -1024,5 +1028,143 @@ final class Carrinho
             'itens' => $itens,
             'subtotal_formatado' => Variacao::formatarValor($subtotal),
         ];
+    }
+
+    /**
+     * Resumo de contadores da fila de cozinha / Pedidos Mesa (Módulo 17).
+     *
+     * @return array{
+     *     total_aguardando: int,
+     *     total_preparando: int,
+     *     total_pronto: int,
+     *     total_pedidos: int,
+     *     id_ult_pedido: int
+     * }
+     */
+    public function resumoPedidosMesa(): array
+    {
+        $pdo = Database::connection();
+        $condMesa = "mesa ~ '^[1-9][0-9]*$'";
+
+        $aguardando = (int) $pdo->query(
+            "SELECT COUNT(*) FROM carrinho WHERE status = 'Aguardando' AND {$condMesa}"
+        )->fetchColumn();
+
+        $preparando = (int) $pdo->query(
+            "SELECT COUNT(*) FROM carrinho WHERE status = 'Preparando' AND {$condMesa}"
+        )->fetchColumn();
+
+        $pronto = (int) $pdo->query(
+            "SELECT COUNT(*) FROM carrinho WHERE status = 'Pronto' AND {$condMesa}"
+        )->fetchColumn();
+
+        $ult = (int) $pdo->query(
+            "SELECT COALESCE(MAX(id), 0) FROM carrinho
+             WHERE status IN ('Aguardando', 'Preparando', 'Pronto') AND {$condMesa}"
+        )->fetchColumn();
+
+        return [
+            'total_aguardando' => $aguardando,
+            'total_preparando' => $preparando,
+            'total_pronto' => $pronto,
+            'total_pedidos' => $aguardando + $preparando + $pronto,
+            'id_ult_pedido' => $ult,
+        ];
+    }
+
+    /**
+     * Lista os itens de mesas em preparo na cozinha (Módulo 17 - pedidos_mesa).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarPedidosMesa(string $statusFiltro = ''): array
+    {
+        $pdo = Database::connection();
+        $where = [
+            "c.mesa ~ '^[1-9][0-9]*$'",
+            "c.status IN ('Aguardando', 'Preparando', 'Pronto')",
+        ];
+        $params = [];
+
+        if (in_array($statusFiltro, ['Aguardando', 'Preparando', 'Pronto'], true)) {
+            $where[] = 'c.status = :status';
+            $params[':status'] = $statusFiltro;
+        }
+
+        $sql = "SELECT
+                    c.*,
+                    COALESCE(c.nome_produto, '') AS nome_produto_tab,
+                    COALESCE(p.nome, '') AS nome_produto_ref,
+                    COALESCE(NULLIF(p.foto, ''), 'sem-foto.jpg') AS foto_produto,
+                    COALESCE(v.sigla, '') AS sigla_variacao_raw,
+                    COALESCE(b.nome, '') AS nome_borda_raw,
+                    COALESCE(m.nome, c.mesa) AS nome_mesa,
+                    COALESCE(u.nome, '') AS nome_garcon
+                FROM carrinho c
+                LEFT JOIN produtos p ON p.id = c.produto
+                LEFT JOIN variacoes v ON v.id = c.variacao
+                LEFT JOIN bordas b ON b.id = c.borda
+                LEFT JOIN abertura_mesa am ON am.id = CASE WHEN c.mesa ~ '^[0-9]+$' THEN CAST(c.mesa AS INTEGER) ELSE 0 END
+                LEFT JOIN mesas m ON m.id = am.mesa
+                LEFT JOIN usuarios u ON u.id = am.garcon
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY c.hora ASC NULLS LAST, c.id ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $tempModel = new ItemTemporario();
+        foreach ($rows as &$row) {
+            $id = (int) ($row['id'] ?? 0);
+            $produtoId = (int) ($row['produto'] ?? 0);
+            $sabores = (int) ($row['sabores'] ?? 0);
+            $siglaRaw = trim((string) ($row['sigla_variacao_raw'] ?? ''));
+            if ($siglaRaw === '') {
+                $siglaRaw = $tempModel->buscarVariacaoGradeDoCarrinho($id);
+            }
+
+            $nomeProdutoTab = trim((string) ($row['nome_produto_tab'] ?? ''));
+            $nomeProduto = trim((string) ($row['nome_produto_ref'] ?? ''));
+            if ($sabores > 0 && $nomeProdutoTab !== '') {
+                $nomeProduto = $nomeProdutoTab;
+            } elseif ($nomeProduto === '' && $nomeProdutoTab !== '') {
+                $nomeProduto = $nomeProdutoTab;
+            }
+            if ($nomeProduto === '') {
+                $nomeProduto = 'Produto';
+            }
+
+            $row['nome_produto'] = $nomeProduto;
+            $row['sigla_variacao'] = $siglaRaw !== '' ? "({$siglaRaw})" : '';
+            $row['nome_borda'] = trim((string) ($row['nome_borda_raw'] ?? ''));
+            $row['hora_curta'] = substr((string) ($row['hora'] ?? ''), 0, 5);
+            $row['adicionais'] = $tempModel->listarAdicionaisDoCarrinho($id, null, $sabores > 0);
+            $row['guarnicoes'] = $tempModel->listarGuarnicoesDoCarrinho($id);
+            $row['ingredientes_removidos'] = $tempModel->listarIngredientesDoCarrinho($id);
+            $row['grades_selecionadas'] = $tempModel->listarGradesDoCarrinho($id, $produtoId);
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    public function mudarStatusItemMesa(int $id, string $status): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $permitidos = ['Aguardando', 'Preparando', 'Pronto', 'Finalizado', 'Cancelado'];
+        if (!in_array($status, $permitidos, true)) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE carrinho SET status = :status WHERE id = :id');
+        $stmt->execute([
+            ':status' => $status,
+            ':id' => $id,
+        ]);
     }
 }
