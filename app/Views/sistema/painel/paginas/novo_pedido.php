@@ -223,7 +223,7 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 			<form id="form-valor" method="post">
 				<div class="modal-body">
 					<div class="row">
-						<div class="col-md-6">
+						<div class="col-md-5">
 							<div class="form-group">
 								<label for="nome_ad">Nome</label>
 								<input class="form-control" type="text" name="nome" id="nome_ad" placeholder="Nome / Descrição">
@@ -235,8 +235,25 @@ $idUserAtual = (int) ($idUsuarioLogado ?? 0);
 								<input class="form-control" type="text" name="valor" id="valor_ad" placeholder="0,00" required>
 							</div>
 						</div>
-						<div class="col-md-3" style="margin-top:25px">
-							<button type="submit" class="btn btn-primary">Inserir</button>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="forma_pgto_ad">Forma Pgto</label>
+								<select class="form-control" name="forma_pgto" id="forma_pgto_ad">
+									<?php if (!empty($formasPgtoLista)): ?>
+										<?php foreach ($formasPgtoLista as $fpAd): ?>
+											<?php $nomeFpAd = (string) ($fpAd['nome'] ?? ''); ?>
+											<option value="<?= $e($nomeFpAd) ?>"><?= $e($nomeFpAd) ?></option>
+										<?php endforeach; ?>
+									<?php else: ?>
+										<option value="Dinheiro">Dinheiro</option>
+									<?php endif; ?>
+								</select>
+							</div>
+						</div>
+					</div>
+					<div class="row" style="margin-bottom: 10px;">
+						<div class="col-md-12 text-right">
+							<button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> Inserir Adiantamento</button>
 						</div>
 					</div>
 

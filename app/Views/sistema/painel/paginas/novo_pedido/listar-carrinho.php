@@ -10,7 +10,7 @@
 					<th>Foto</th>
 					<th>Produto(s)</th>
 					<th>Total</th>
-					<th>Excluir</th>
+					<th>Ações</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -49,6 +49,7 @@
 						</td>
 						<td>R$ <?= $e($totalF) ?></td>
 						<td>
+							<a href="#" onclick="gerarComprovanteItemMesa(<?= $js($id) ?>); return false;" title="Imprimir Comprovante do Item" style="margin-right:8px;"><big><i class="fa fa-file-pdf-o text-info"></i></big></a>
 							<a href="#" onclick="abrirModalExcluirItemMesa(<?= $js($id) ?>, <?= $js($nomeProd) ?>); return false;" title="Excluir Item"><big><i class="fa fa-trash-o text-danger"></i></big></a>
 						</td>
 					</tr>
@@ -68,6 +69,10 @@
 <?php endif; ?>
 
 <script type="text/javascript">
+	function gerarComprovanteItemMesa(id) {
+		window.open(basePainelUrl + '/rel/comprovante-item-mesa?id=' + encodeURIComponent(id), '_blank');
+	}
+
 	function abrirModalExcluirItemMesa(id, nome) {
 		$('#nome_modal').text(nome);
 		$('#id_car_excluir').val(id);

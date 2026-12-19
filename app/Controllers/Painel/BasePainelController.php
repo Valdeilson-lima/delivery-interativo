@@ -7,6 +7,7 @@ namespace App\Controllers\Painel;
 use App\Core\Controller;
 use App\Core\Session;
 use App\Models\Usuario;
+use App\Models\UsuarioPermissao;
 
 abstract class BasePainelController extends Controller
 {
@@ -51,22 +52,38 @@ abstract class BasePainelController extends Controller
     }
 
     /**
-     * Converte string numérica (aceitando vírgula ou ponto) em float seguro para PostgreSQL.
+     * Garante autenticação e autorização em ao menos uma das chaves de permissão informadas.
+     *
+     * @param string|list<string> $chaves
+     * @return array<string, mixed>|null
      */
-    protected function parseDecimal(string $valor): float
+    protected function exigirPermissao(string|array $chaves, bool $ajax = true): ?array
     {
-        $limpo = trim($valor);
-        if ($limpo === '') {
-            return 0.0;
+        $usuario = $this->exigirAutenticacao($ajax);
+        if ($usuario === null) {
+            return null;
         }
 
-        $limpo = str_replace(['R$', ' '], '', $limpo);
-        if (str_contains($limpo, ',')) {
-            $limpo = str_replace('.', '', $limpo);
-            $limpo = str_replace(',', '.', $limpo);
+        if (((string) ($usuario['nivel'] ?? '')) === 'Administrador') {
+            return $usuario;
         }
 
-        return is_numeric($limpo) ? (float) $limpo : 0.0;
+        $requeridas = is_array($chaves) ? $chaves : [$chaves];
+        $chavesUsuario = (new UsuarioPermissao())->listarChavesPorUsuario((int) ($usuario['id'] ?? 0));
+
+        foreach ($requeridas as $chave) {
+            if (in_array($chave, $chavesUsuario, true)) {
+                return $usuario;
+            }
+        }
+
+        if ($ajax) {
+            $this->text('Acesso negado! Você não possui permissão para esta ação.', 403);
+        } else {
+            $this->redirect('sistema/painel');
+        }
+
+        return null;
     }
 
     protected function formatarDataBr(?string $data): string
@@ -94,10 +111,26 @@ abstract class BasePainelController extends Controller
         string $diretorioDestino,
         array $extensoesPermitidas,
         string $arquivoAtual,
-        string $arquivoPadrao
+        string $arquivoPadrao,
+        bool $removerAnterior = true
     ): array {
-        if ($arquivo === null || empty($arquivo['name'])) {
+        if ($arquivo === null) {
             return ['arquivo' => $arquivoAtual, 'erro' => null];
+        }
+
+        $codigoErro = (int) ($arquivo['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($codigoErro === UPLOAD_ERR_NO_FILE || empty($arquivo['name'])) {
+            return ['arquivo' => $arquivoAtual, 'erro' => null];
+        }
+
+        if ($codigoErro !== UPLOAD_ERR_OK) {
+            return ['arquivo' => $arquivoAtual, 'erro' => 'Erro ao enviar o arquivo (código ' . $codigoErro . ')!'];
+        }
+
+        $tamanhoMaximoBytes = 5 * 1024 * 1024;
+        $tamanho = (int) ($arquivo['size'] ?? 0);
+        if ($tamanho <= 0 || $tamanho > $tamanhoMaximoBytes) {
+            return ['arquivo' => $arquivoAtual, 'erro' => 'Tamanho de arquivo inválido (máximo permitido: 5 MB)!'];
         }
 
         $nomeOriginal = basename((string) $arquivo['name']);
@@ -107,18 +140,48 @@ abstract class BasePainelController extends Controller
             return ['arquivo' => $arquivoAtual, 'erro' => 'Extensão de Imagem não permitida!'];
         }
 
-        $nomeGerado = date('d-m-Y H:i:s') . '-' . $nomeOriginal;
-        $nomeGerado = preg_replace('/[ :]+/', '-', $nomeGerado) ?? $nomeOriginal;
+        $tmpName = (string) ($arquivo['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+            return ['arquivo' => $arquivoAtual, 'erro' => 'Erro ao enviar a imagem!'];
+        }
+
+        $mimePorExtensao = [
+            'jpg' => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png' => ['image/png'],
+            'gif' => ['image/gif'],
+            'webp' => ['image/webp'],
+            'pdf' => ['application/pdf'],
+            'zip' => ['application/zip', 'application/x-zip-compressed'],
+            'rar' => ['application/x-rar', 'application/x-rar-compressed', 'application/vnd.rar'],
+        ];
+
+        $extensoesImagem = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+        if (in_array($extensao, $extensoesImagem, true) && @getimagesize($tmpName) === false) {
+            return ['arquivo' => $arquivoAtual, 'erro' => 'O arquivo enviado não é uma imagem válida!'];
+        }
+
+        if (function_exists('finfo_open') && isset($mimePorExtensao[$extensao])) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mimeDetectado = $finfo !== false ? (string) finfo_file($finfo, $tmpName) : '';
+            if ($finfo !== false) {
+                finfo_close($finfo);
+            }
+            if ($mimeDetectado !== '' && !in_array($mimeDetectado, $mimePorExtensao[$extensao], true)) {
+                return ['arquivo' => $arquivoAtual, 'erro' => 'Tipo de arquivo não corresponde à extensão informada!'];
+            }
+        }
+
+        $nomeGerado = date('YmdHis') . '-' . bin2hex(random_bytes(8)) . '.' . $extensao;
 
         if (!is_dir($diretorioDestino)) {
             mkdir($diretorioDestino, 0775, true);
         }
 
-        $tmpName = (string) ($arquivo['tmp_name'] ?? '');
         $destino = $diretorioDestino . DIRECTORY_SEPARATOR . $nomeGerado;
 
-        if ($tmpName !== '' && move_uploaded_file($tmpName, $destino)) {
-            if ($arquivoAtual !== '' && $arquivoAtual !== $arquivoPadrao) {
+        if (move_uploaded_file($tmpName, $destino)) {
+            if ($removerAnterior && $arquivoAtual !== '' && $arquivoAtual !== $arquivoPadrao) {
                 $anterior = $diretorioDestino . DIRECTORY_SEPARATOR . basename($arquivoAtual);
                 if (is_file($anterior)) {
                     @unlink($anterior);

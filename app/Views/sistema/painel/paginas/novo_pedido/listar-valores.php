@@ -4,6 +4,7 @@
 			<thead>
 				<tr>
 					<th>Nome</th>
+					<th>Forma de Pagamento</th>
 					<th>Valor</th>
 					<th>Excluir</th>
 				</tr>
@@ -13,10 +14,12 @@
 					<?php
 					$idVal = (int) ($v['id'] ?? 0);
 					$nomeVal = trim((string) ($v['nome'] ?? '')) !== '' ? (string) $v['nome'] : 'Adiantamento';
+					$formaPgtoVal = trim((string) ($v['nome_forma_pgto'] ?? $v['forma_pgto'] ?? ''));
 					$valorF = (string) ($v['valor_formatado'] ?? '0,00');
 					?>
 					<tr>
 						<td><?= $e($nomeVal) ?></td>
+						<td><?= $e($formaPgtoVal !== '' ? $formaPgtoVal : '-') ?></td>
 						<td>R$ <?= $e($valorF) ?></td>
 						<td>
 							<li class="dropdown head-dpdn2" style="display: inline-block;">

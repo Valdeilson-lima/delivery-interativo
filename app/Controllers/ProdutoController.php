@@ -25,43 +25,7 @@ final class ProdutoController extends Controller
 {
     public function itens(): void
     {
-        [$slug, $sabores] = $this->extrairUrlESabores();
-        $categoriaModel = new Categoria();
-
-        $categoria = $slug !== ''
-            ? $categoriaModel->buscarPorUrl($slug)
-            : $categoriaModel->buscarPrimeiraAtiva();
-
-        if ($categoria === null) {
-            $this->redirect('');
-            return;
-        }
-
-        if ((string) ($categoria['mais_sabores'] ?? 'Não') === 'Sim') {
-            $this->redirect('categoria-sabores-' . rawurlencode((string) ($categoria['url'] ?? '')));
-            return;
-        }
-
-        $sessao = (new Carrinho())->obterSessao();
-        if ($sessao !== '') {
-            (new ItemTemporario())->limparPendentes($sessao);
-        }
-
-        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
-            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
-
-        $produtoModel = new Produto();
-        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id'], $incluirNaoDelivery);
-
-        $this->render('produtos/itens', [
-            'categoria' => $categoria,
-            'categoriaTitulo' => mb_strtoupper((string) ($categoria['nome'] ?? ''), 'UTF-8'),
-            'produtos' => $produtos,
-            'modoDoisSabores' => false,
-            'sabores' => $sabores,
-            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
-            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
-        ]);
+        $this->renderizarCategoriaItens(false);
     }
 
     public function pizza(): void
@@ -84,9 +48,7 @@ final class ProdutoController extends Controller
         $categoriaId = (int) $categoria['id'];
         $variacoesCat = (new VariacaoCategoria())->listarPorCategoria($categoriaId, 'ASC');
         $bordas = (new Borda())->listarPorCategoria($categoriaId, true);
-        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
-            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
-        $produtos = (new Produto())->listarVitrinePorCategoria($categoriaId, $incluirNaoDelivery);
+        $produtos = (new Produto())->listarVitrinePorCategoria($categoriaId, $this->deveIncluirNaoDelivery());
         $adicionaisCat = (new AdicionalCategoria())->listarPorCategoria($categoriaId, true);
 
         foreach ($bordas as &$b) {
@@ -121,8 +83,13 @@ final class ProdutoController extends Controller
 
     public function itensDoisSabores(): void
     {
+        $this->renderizarCategoriaItens(true);
+    }
+
+    private function renderizarCategoriaItens(bool $modoDoisSabores): void
+    {
         [$slug, $sabores] = $this->extrairUrlESabores();
-        if ($sabores !== 2) {
+        if ($modoDoisSabores && $sabores !== 2) {
             $sabores = 1;
         }
 
@@ -146,19 +113,24 @@ final class ProdutoController extends Controller
             (new ItemTemporario())->limparPendentes($sessao);
         }
 
-        $incluirNaoDelivery = ((int) Session::get('id_ab_mesa', 0)) > 0
-            || ((string) Session::get('pedido_balcao', '')) === 'Sim';
-
-        $produtoModel = new Produto();
-        $produtos = $produtoModel->listarVitrinePorCategoria((int) $categoria['id'], $incluirNaoDelivery);
+        $produtos = (new Produto())->listarVitrinePorCategoria((int) $categoria['id'], $this->deveIncluirNaoDelivery());
 
         $this->render('produtos/itens', [
             'categoria' => $categoria,
             'categoriaTitulo' => mb_strtoupper((string) ($categoria['nome'] ?? ''), 'UTF-8'),
             'produtos' => $produtos,
-            'modoDoisSabores' => true,
+            'modoDoisSabores' => $modoDoisSabores,
             'sabores' => $sabores,
+            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
+            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
         ]);
+    }
+
+    private function deveIncluirNaoDelivery(): bool
+    {
+        return ((int) Session::get('id_ab_mesa', 0)) > 0
+            || ((int) Session::get('id_edicao', 0)) > 0
+            || in_array(mb_strtoupper((string) Session::get('pedido_balcao', ''), 'UTF-8'), ['SIM', 'BALCÃO'], true);
     }
 
     public function variacoes(): void
@@ -178,9 +150,7 @@ final class ProdutoController extends Controller
         $produtoId = (int) $produto['id'];
         $variacaoModel = new Variacao();
         $variacoes = $variacaoModel->listarAtivasPorProduto($produtoId);
-        $temAdicionaisOuIngredientes = count((new Adicional())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Guarnicao())->listarAtivasPorProduto($produtoId)) > 0;
+        $temAdicionaisOuIngredientes = $produtoModel->possuiPersonalizacoes($produtoId);
 
         $this->render('produtos/variacoes', [
             'produto' => $produto,
@@ -215,7 +185,7 @@ final class ProdutoController extends Controller
                 }
             }
 
-            $valorVenda = (float) ($produto['valor_venda'] ?? 0);
+            $valorVenda = (float) ($produto['valor_efetivo'] ?? $produto['valor_venda'] ?? 0);
             $this->render('produtos/adicionais-grades', [
                 'produto' => $produto,
                 'urlCategoria' => (string) ($produto['url_categoria'] ?? ''),
@@ -243,7 +213,7 @@ final class ProdutoController extends Controller
     {
         $sessao = (new Carrinho())->obterOuCriarSessao();
         $produtoId = (int) $this->request->postString('id', '0');
-        $valorItem = (float) str_replace(',', '.', $this->request->postString('valor', '0'));
+        $valorItem = max(0.0, $this->parseDecimal($this->request->postString('valor', '0')));
 
         $adicionais = $produtoId > 0
             ? (new Adicional())->listarAtivosPorProduto($produtoId)
@@ -387,14 +357,11 @@ final class ProdutoController extends Controller
         $sessao = (new Carrinho())->obterOuCriarSessao();
         $id = (int) $this->request->postString('id', '0');
         $grade = (int) $this->request->postString('grade', '0');
-        $valor = (float) str_replace(',', '.', $this->request->postString('valor', '0'));
-        $tipo = trim($this->request->postString('tipo', ''));
         $quantidadeRaw = trim($this->request->postString('quantidade', ''));
-        $quantidade = $quantidadeRaw === '' ? 1 : (int) $quantidadeRaw;
-        $tipagem = trim($this->request->postString('tipagem', ''));
+        $quantidade = $quantidadeRaw === '' ? 1 : max(0, (int) $quantidadeRaw);
 
-        (new ItemTemporario())->salvarItemGrade($sessao, $id, $grade, $valor, $tipo, $quantidade, $tipagem);
-        $this->text('Alterado com Sucesso');
+        $mensagem = (new ItemTemporario())->salvarItemGrade($sessao, $id, $grade, 0.0, '', $quantidade, '');
+        $this->text($mensagem);
     }
 
     public function listarItensGradeAjax(): void
@@ -413,9 +380,7 @@ final class ProdutoController extends Controller
         $pedidoBalcaoSessao = ((string) Session::get('pedido_balcao', '')) === 'Sim';
         $situacao = (new Funcionamento())->situacao();
         if (!$situacao['aberto'] && $idAbMesa <= 0 && !$pedidoBalcaoSessao) {
-            $mensagemJs = json_encode($situacao['mensagem'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $urlHomeJs = json_encode($this->request->url(''), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            echo "<script>window.alert({$mensagemJs}); window.location={$urlHomeJs};</script>";
+            $this->alertRedirect((string) ($situacao['mensagem'] ?? 'Estamos fechados no momento.'), '');
             return;
         }
 
@@ -431,9 +396,7 @@ final class ProdutoController extends Controller
         $produtoId = (int) $produto['id'];
         $totalAdicionais = (new ItemTemporario())->somarAdicionaisSelecionados($sessao, $produtoId, 0);
         $valorItem = $valorBase + $totalAdicionais;
-        $temAdicionaisOuIngredientes = count((new Adicional())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Ingrediente())->listarAtivosPorProduto($produtoId)) > 0
-            || count((new Guarnicao())->listarAtivasPorProduto($produtoId)) > 0;
+        $temAdicionaisOuIngredientes = (new Produto())->possuiPersonalizacoes($produtoId);
 
         $clienteSessao = $carrinhoModel->buscarClienteDaSessao($sessao);
         $dadosSessaoCarrinho = $carrinhoModel->buscarDadosMesaENomeDaSessao($sessao);
@@ -491,7 +454,7 @@ final class ProdutoController extends Controller
 
         $produtoId = (int) $produto['id'];
         $produtoUrl = (string) ($produto['url'] ?? '');
-        $valorBase = (float) ($produto['valor_venda'] ?? 0);
+        $valorBase = (float) ($produto['valor_efetivo'] ?? $produto['valor_venda'] ?? 0);
         $variacaoId = 0;
 
         if ($itemVariacao !== '') {
@@ -534,14 +497,10 @@ final class ProdutoController extends Controller
 
     private function textoSabor(int $sabores): string
     {
-        if ($sabores === 1) {
-            return ' (1º Sabor)';
-        }
-
-        if ($sabores === 2) {
-            return ' (2º Sabor)';
-        }
-
-        return '';
+        return match ($sabores) {
+            1 => ' (1º Sabor)',
+            2 => ' (2º Sabor)',
+            default => '',
+        };
     }
 }

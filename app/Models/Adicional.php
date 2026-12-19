@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use Throwable;
 
 final class Adicional
 {
@@ -160,20 +161,31 @@ final class Adicional
             return;
         }
 
-        $stmt = $pdo->prepare('UPDATE adicionais SET nome = :nome, valor = :valor WHERE id = :id');
-        $stmt->execute([
-            ':nome' => $nomeLimpo,
-            ':valor' => $valorLimpo,
-            ':id' => $id,
-        ]);
+        $pdo->beginTransaction();
 
-        // Propaga atualização de nome/valor para os itens de grade vinculados a este adicional
-        $cascade = $pdo->prepare('UPDATE itens_grade SET valor = :valor, texto = :texto WHERE adicional = :id');
-        $cascade->execute([
-            ':valor' => $valorLimpo,
-            ':texto' => $nomeLimpo,
-            ':id' => $id,
-        ]);
+        try {
+            $stmt = $pdo->prepare('UPDATE adicionais SET nome = :nome, valor = :valor WHERE id = :id');
+            $stmt->execute([
+                ':nome' => $nomeLimpo,
+                ':valor' => $valorLimpo,
+                ':id' => $id,
+            ]);
+
+            // Propaga atualização de nome/valor para os itens de grade vinculados a este adicional
+            $cascade = $pdo->prepare('UPDATE itens_grade SET valor = :valor, texto = :texto WHERE adicional = :id');
+            $cascade->execute([
+                ':valor' => $valorLimpo,
+                ':texto' => $nomeLimpo,
+                ':id' => $id,
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function excluirGlobal(int $id): void
@@ -183,8 +195,18 @@ final class Adicional
         }
 
         $pdo = Database::connection();
-        $pdo->prepare('DELETE FROM adicionais WHERE id = :id')->execute([':id' => $id]);
-        $pdo->prepare('DELETE FROM itens_grade WHERE adicional = :id')->execute([':id' => $id]);
+        $pdo->beginTransaction();
+
+        try {
+            $pdo->prepare('DELETE FROM itens_grade WHERE adicional = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM adicionais WHERE id = :id')->execute([':id' => $id]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function alterarStatusGlobal(int $id, string $ativo): void
@@ -195,13 +217,23 @@ final class Adicional
 
         $status = $ativo === 'Sim' ? 'Sim' : 'Não';
         $pdo = Database::connection();
-        $pdo->prepare('UPDATE adicionais SET ativo = :ativo WHERE id = :id')->execute([
-            ':ativo' => $status,
-            ':id' => $id,
-        ]);
-        $pdo->prepare('UPDATE itens_grade SET ativo = :ativo WHERE adicional = :id')->execute([
-            ':ativo' => $status,
-            ':id' => $id,
-        ]);
+        $pdo->beginTransaction();
+
+        try {
+            $pdo->prepare('UPDATE adicionais SET ativo = :ativo WHERE id = :id')->execute([
+                ':ativo' => $status,
+                ':id' => $id,
+            ]);
+            $pdo->prepare('UPDATE itens_grade SET ativo = :ativo WHERE adicional = :id')->execute([
+                ':ativo' => $status,
+                ':id' => $id,
+            ]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 }

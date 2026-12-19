@@ -134,7 +134,7 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 						<?php endif; ?>
 
 						<div class="row">
-							<div class="col-8">
+							<div class="col-7">
 								<div class="group">
 									<input type="text" class="input" name="rua" id="rua" value="<?= $e($rua) ?>" required>
 									<span class="highlight"></span>
@@ -143,7 +143,13 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 								</div>
 							</div>
 
-							<div class="col-4">
+							<div class="col-2 d-flex align-items-center justify-content-center">
+								<button type="button" onclick="localizacao()" class="btn btn-sm btn-outline-primary" title="Usar minha localização atual">
+									<i class="bi bi-geo-alt"></i>
+								</button>
+							</div>
+
+							<div class="col-3">
 								<div class="group">
 									<input type="text" class="input" name="numero" id="numero" value="<?= $e($numero) ?>" required>
 									<span class="highlight"></span>
@@ -280,6 +286,18 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 					</div>
 
 				</div>
+
+				<?php if (!empty($pedidoBalcaoSessao)): ?>
+					<div class="mx-4 mt-3">
+						<label class="form-label small fw-bold mb-1">Situação do Pagamento (Balcão)</label>
+						<select class="form-select form-select-sm" name="esta_pago" id="esta_pago">
+							<option value="Não">Não está Pago</option>
+							<option value="Sim">Já está Pago</option>
+						</select>
+					</div>
+				<?php else: ?>
+					<input type="hidden" id="esta_pago" name="esta_pago" value="Não">
+				<?php endif; ?>
 
 				<div class="group mt-4 mx-4" id="area-obs">
 					<input type="text" class="input" name="obs" id="obs" value="">
@@ -512,6 +530,14 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		var codigoPix = ($('#codigo_pix').val() || '').trim();
 		var cep = ($('#cep').val() || '').trim();
 		var cidade = ($('#cidade').val() || '').trim();
+		var estaPago = ($('#esta_pago').val() || 'Não').trim();
+
+		if (!pedidoBalcaoSessao) {
+			try {
+				if (nomeClienteForm !== '') { localStorage.nome_cli_del = nomeClienteForm; }
+				if (telClienteForm !== '') { localStorage.telefone_cli_del = telClienteForm; }
+			} catch (e) {}
+		}
 
 		if (pedidoMinimoLoja > 0 && parseFloat(totalCompraBase) < parseFloat(pedidoMinimoLoja)) {
 			alert('Seu pedido precisa ser superior a R$ ' + parseFloat(pedidoMinimoLoja).toFixed(2).replace('.', ','));
@@ -552,15 +578,10 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 			return false;
 		}
 
-		if (pagamento === "Dinheiro" && troco === "") {
-			alert('Digite o total a ser pago para o troco');
-			return false;
-		}
-
 		var totalCompraFinal = Math.max(0, parseFloat(totalCompraBase) + (entrega === "Delivery" ? taxaEntrega : 0) - cupomValor);
 		var totalCompraFinalF = totalCompraFinal.toFixed(2);
 
-		if (pagamento === "Dinheiro" && parseFloat(troco) < totalCompraFinal) {
+		if (pagamento === "Dinheiro" && troco !== "" && parseFloat(troco) < totalCompraFinal) {
 			alert('Digite um valor acima do total da compra!');
 			return false;
 		}
@@ -587,7 +608,8 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 				codigo_pix: codigoPix,
 				cep: cep,
 				cidade: cidade,
-				taxa_entrega: taxaEntrega
+				taxa_entrega: taxaEntrega,
+				esta_pago: estaPago
 			},
 			dataType: "text",
 			success: function(result) {
@@ -652,22 +674,64 @@ $mesaAtual = (string) ($mesaPedido ?? '');
 		var mesa = ($('#mesa').val() || '').trim();
 		var modoBalcaoCheckout = <?= $json($ehModoBalcao) ?>;
 
-		if (!modoBalcaoCheckout && tel === '') {
+		if (!modoBalcaoCheckout && !pedidoBalcaoSessao && tel === '') {
 			alert('Preencha o Telefone!');
 			$('#telefone').focus();
 			return false;
 		}
-		if (!modoBalcaoCheckout && nome === '') {
+		if (!modoBalcaoCheckout && !pedidoBalcaoSessao && nome === '') {
 			alert('Preencha o Nome!');
 			$('#nome').focus();
 			return false;
 		}
-		if (modoBalcaoCheckout && (mesa === '' || mesa === '0') && nome === '') {
+		if (modoBalcaoCheckout && !pedidoBalcaoSessao && (mesa === '' || mesa === '0') && nome === '') {
 			alert('Selecione uma Mesa ou informe o Nome!');
 			return false;
 		}
 		$('#colapse-2').click();
 		return false;
+	}
+
+	function localizacao() {
+		if (!navigator.geolocation) {
+			alert('Geolocalização não suportada pelo navegador.');
+			return;
+		}
+		navigator.geolocation.getCurrentPosition(function(pos) {
+			var lat = pos.coords.latitude;
+			var lon = pos.coords.longitude;
+			fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon))
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					var addr = (data && data.address) ? data.address : {};
+					var ruaGeo = addr.road || addr.pedestrian || addr.residential || '';
+					var bairroGeo = addr.suburb || addr.neighbourhood || addr.quarter || '';
+					var cidadeGeo = addr.city || addr.town || addr.village || '';
+					var cepGeo = addr.postcode || '';
+					if (ruaGeo) { $('#rua').val(ruaGeo); }
+					if (cepGeo && $('#cep').length) { $('#cep').val(cepGeo); }
+					if (cidadeGeo && $('#cidade').length) { $('#cidade').val(cidadeGeo); }
+					if (bairroGeo) {
+						if ($('#bairro').is('select')) {
+							$('#bairro option').each(function() {
+								if ($(this).val().toLowerCase() === bairroGeo.toLowerCase()) {
+									$('#bairro').val($(this).val()).change();
+								}
+							});
+						} else {
+							$('#bairro').val(bairroGeo);
+						}
+					}
+					if (typeof calcularFreteDistancia === 'function' && $('#cep').length) {
+						calcularFreteDistancia();
+					}
+				})
+				.catch(function() {
+					alert('Não foi possível obter o endereço pela localização.');
+				});
+		}, function() {
+			alert('Permissão de localização negada ou indisponível.');
+		});
 	}
 
 	function buscarNomeCheckout() {

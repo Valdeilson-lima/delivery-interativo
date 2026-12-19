@@ -6,6 +6,7 @@ namespace App\Controllers\Painel;
 
 use App\Core\Slug;
 use App\Models\Adicional;
+use App\Models\Categoria;
 use App\Models\EstoqueMovimentacao;
 use App\Models\Grade;
 use App\Models\Guarnicao;
@@ -13,24 +14,38 @@ use App\Models\Ingrediente;
 use App\Models\Produto;
 use App\Models\Variacao;
 use App\Models\VariacaoCategoria;
+use RuntimeException;
+use Throwable;
 
 final class ProdutoController extends BasePainelController
 {
     public function listar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao(['produtos', 'estoque']) === null) {
             return;
         }
 
-        $produtos = (new Produto())->listarAdmin();
+        $categoriaFiltro = (int) $this->request->postString('p1', '0');
+        $produtos = (new Produto())->listarAdmin($categoriaFiltro);
 
         foreach ($produtos as &$p) {
             $p['nome_resumido'] = mb_strimwidth((string) ($p['nome'] ?? ''), 0, 25, '...');
             $p['valor_compra_formatado'] = $this->formatarMoeda((float) ($p['valor_compra'] ?? 0));
             $p['valor_venda_formatado'] = $this->formatarMoeda((float) ($p['valor_venda'] ?? 0));
-            $p['alerta_estoque'] = ((int) $p['nivel_estoque'] >= (int) $p['estoque'] && (string) $p['tem_estoque'] === 'Sim')
-                ? 'text-danger'
-                : '';
+            $p['val_promocional_formatado'] = $this->formatarMoeda((float) ($p['val_promocional'] ?? 0));
+            $temEst = (string) ($p['tem_estoque'] ?? 'Não');
+            $est = (int) ($p['estoque'] ?? 0);
+            $nivEst = (int) ($p['nivel_estoque'] ?? 0);
+            $p['alerta_estoque'] = ($nivEst >= $est && $temEst === 'Sim') ? 'text-danger' : '';
+            if ($temEst === 'Sim' && $est <= 0) {
+                $p['row_bg'] = 'background:#ffdddd;';
+            } elseif ($temEst === 'Sim' && $est <= $nivEst) {
+                $p['row_bg'] = 'background:#fff8dd;';
+            } elseif ($temEst === 'Sim' && $est > $nivEst) {
+                $p['row_bg'] = 'background:#ddffe1;';
+            } else {
+                $p['row_bg'] = '';
+            }
         }
         unset($p);
 
@@ -41,7 +56,7 @@ final class ProdutoController extends BasePainelController
 
     public function salvar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -55,12 +70,28 @@ final class ProdutoController extends BasePainelController
         $temEstoque = trim($this->request->postString('tem_estoque', 'Não'));
         $guarnicoes = (int) $this->request->postString('guarnicoes', '0');
         $promocao = trim($this->request->postString('promocao', 'Não'));
+        $valPromocional = $this->parseDecimal($this->request->postString('val_promocional', '0'));
         $combo = trim($this->request->postString('combo', 'Não'));
         $delivery = trim($this->request->postString('delivery', 'Sim'));
         $preparado = trim($this->request->postString('preparado', 'Sim'));
 
-        if ($categoria <= 0) {
+        if ($nome === '') {
+            $this->text('Informe o nome do produto!');
+            return;
+        }
+
+        if ($categoria <= 0 || (new Categoria())->buscarPorId($categoria) === null) {
             $this->text('Cadastre uma Categoria de Produtos para o Produto');
+            return;
+        }
+
+        if ($valorCompra < 0 || $valorVenda < 0 || $valPromocional < 0 || $nivelEstoque < 0 || $guarnicoes < 0) {
+            $this->text('Valores numéricos não podem ser negativos!');
+            return;
+        }
+
+        if ($promocao === 'Sim' && $valPromocional <= 0) {
+            $this->text('Você precisa adicionar um valor Promocional ou desativar o campo Promoção!');
             return;
         }
 
@@ -73,13 +104,15 @@ final class ProdutoController extends BasePainelController
 
         $existente = $id > 0 ? $model->buscarPorId($id) : null;
         $fotoAtual = (string) ($existente['foto'] ?? 'sem-foto.jpg');
+        $pastaProdutos = $this->pastaImagensPainel('produtos');
 
         $upload = $this->processarUploadImagem(
             $this->request->file('foto'),
-            $this->pastaImagensPainel('produtos'),
-            ['png', 'jpg', 'jpeg', 'gif'],
+            $pastaProdutos,
+            ['png', 'jpg', 'jpeg', 'gif', 'webp'],
             $fotoAtual,
-            'sem-foto.jpg'
+            'sem-foto.jpg',
+            false
         );
 
         if ($upload['erro'] !== null) {
@@ -87,29 +120,44 @@ final class ProdutoController extends BasePainelController
             return;
         }
 
-        $model->salvar($id, [
-            'nome' => $nome,
-            'categoria' => $categoria,
-            'valor_compra' => $valorCompra,
-            'valor_venda' => $valorVenda,
-            'descricao' => $descricao,
-            'foto' => $upload['arquivo'],
-            'nivel_estoque' => $nivelEstoque,
-            'tem_estoque' => $temEstoque === 'Sim' ? 'Sim' : 'Não',
-            'guarnicoes' => $guarnicoes,
-            'promocao' => $promocao === 'Sim' ? 'Sim' : 'Não',
-            'combo' => $combo === 'Sim' ? 'Sim' : 'Não',
-            'delivery' => $delivery === 'Não' ? 'Não' : 'Sim',
-            'preparado' => $preparado === 'Não' ? 'Não' : 'Sim',
-            'url' => Slug::gerar($nome),
-        ]);
+        $novoArquivo = $upload['arquivo'];
+        $trocouFoto = $novoArquivo !== $fotoAtual;
+
+        try {
+            $model->salvar($id, [
+                'nome' => $nome,
+                'categoria' => $categoria,
+                'valor_compra' => $valorCompra,
+                'valor_venda' => $valorVenda,
+                'val_promocional' => $valPromocional,
+                'descricao' => $descricao,
+                'foto' => $novoArquivo,
+                'nivel_estoque' => $nivelEstoque,
+                'tem_estoque' => $temEstoque === 'Sim' ? 'Sim' : 'Não',
+                'guarnicoes' => $guarnicoes,
+                'promocao' => $promocao === 'Sim' ? 'Sim' : 'Não',
+                'combo' => $combo === 'Sim' ? 'Sim' : 'Não',
+                'delivery' => $delivery === 'Não' ? 'Não' : 'Sim',
+                'preparado' => $preparado === 'Não' ? 'Não' : 'Sim',
+                'url' => Slug::gerar($nome),
+            ]);
+        } catch (Throwable $e) {
+            if ($trocouFoto) {
+                $this->removerArquivoSeExistir($pastaProdutos, $novoArquivo, 'sem-foto.jpg');
+            }
+            throw $e;
+        }
+
+        if ($trocouFoto) {
+            $this->removerArquivoSeExistir($pastaProdutos, $fotoAtual, 'sem-foto.jpg');
+        }
 
         $this->text('Salvo com Sucesso');
     }
 
     public function excluir(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -117,6 +165,7 @@ final class ProdutoController extends BasePainelController
         if ($id > 0) {
             $model = new Produto();
             $existente = $model->buscarPorId($id);
+            $model->excluir($id);
             if ($existente !== null) {
                 $this->removerArquivoSeExistir(
                     $this->pastaImagensPainel('produtos'),
@@ -124,7 +173,6 @@ final class ProdutoController extends BasePainelController
                     'sem-foto.jpg'
                 );
             }
-            $model->excluir($id);
         }
 
         $this->text('Excluído com Sucesso');
@@ -132,7 +180,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatus(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -148,7 +196,7 @@ final class ProdutoController extends BasePainelController
 
     public function entrada(): void
     {
-        $usuario = $this->exigirAutenticacao();
+        $usuario = $this->exigirPermissao(['produtos', 'estoque', 'entradas']);
         if ($usuario === null) {
             return;
         }
@@ -162,14 +210,19 @@ final class ProdutoController extends BasePainelController
             return;
         }
 
-        (new EstoqueMovimentacao())->registrarEntrada($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+        try {
+            (new EstoqueMovimentacao())->registrarEntrada($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+        } catch (RuntimeException $e) {
+            $this->text($e->getMessage());
+            return;
+        }
 
         $this->text('Salvo com Sucesso');
     }
 
     public function saida(): void
     {
-        $usuario = $this->exigirAutenticacao();
+        $usuario = $this->exigirPermissao(['produtos', 'estoque', 'saidas']);
         if ($usuario === null) {
             return;
         }
@@ -183,7 +236,12 @@ final class ProdutoController extends BasePainelController
             return;
         }
 
-        (new EstoqueMovimentacao())->registrarSaida($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+        try {
+            (new EstoqueMovimentacao())->registrarSaida($produtoId, $quantidade, $motivo, (int) $usuario['id']);
+        } catch (RuntimeException $e) {
+            $this->text($e->getMessage());
+            return;
+        }
 
         $this->text('Salvo com Sucesso');
     }
@@ -192,15 +250,25 @@ final class ProdutoController extends BasePainelController
 
     public function listarVariacoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
+        $prodRow = $produtoId > 0 ? (new Produto())->buscarPorId($produtoId) : null;
+        $catId = (int) ($prodRow['categoria'] ?? 0);
+        $varCats = $catId > 0 ? (new VariacaoCategoria())->listarPorCategoria($catId, 'ASC') : [];
+        $mapaSiglaCat = [];
+        foreach ($varCats as $vc) {
+            $mapaSiglaCat[mb_strtoupper(trim((string) ($vc['sigla'] ?? '')), 'UTF-8')] = (int) ($vc['id'] ?? 0);
+        }
+
         $variacoes = (new Variacao())->listarAdminPorProduto($produtoId);
 
         foreach ($variacoes as &$v) {
             $v['valor_formatado'] = $this->formatarMoeda((float) ($v['valor'] ?? 0));
+            $siglaKey = mb_strtoupper(trim((string) ($v['sigla'] ?? '')), 'UTF-8');
+            $v['id_variacao_cat'] = $mapaSiglaCat[$siglaKey] ?? 0;
         }
         unset($v);
 
@@ -211,7 +279,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarVariacoesCategoria(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -236,13 +304,24 @@ final class ProdutoController extends BasePainelController
 
     public function inserirVariacoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
+        $idEditar = (int) $this->request->postString('id_item', '0');
         $variacaoCatId = (int) $this->request->postString('variacao', '0');
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+
+        if ($produtoId <= 0) {
+            $this->text('Produto inválido!');
+            return;
+        }
+
+        if ($valor < 0) {
+            $this->text('O valor da variação não pode ser negativo!');
+            return;
+        }
 
         if ($variacaoCatId > 0) {
             $varCat = (new VariacaoCategoria())->buscarPorId($variacaoCatId);
@@ -250,29 +329,38 @@ final class ProdutoController extends BasePainelController
                 $this->text('Variação da categoria não encontrada!');
                 return;
             }
-            $sigla = str_replace(' ', '', trim((string) ($varCat['sigla'] ?? '')));
+            $sigla = mb_substr(str_replace(' ', '', trim((string) ($varCat['sigla'] ?? ''))), 0, 15);
             $nome = trim((string) ($varCat['nome'] ?? ''));
             $descricao = trim((string) ($varCat['descricao'] ?? ''));
         } else {
-            $sigla = str_replace(' ', '', trim($this->request->postString('sigla')));
+            $sigla = mb_substr(str_replace(' ', '', trim($this->request->postString('sigla'))), 0, 15);
             $nome = trim($this->request->postString('nome'));
             $descricao = trim($this->request->postString('descricao'));
         }
 
+        if ($sigla === '') {
+            $this->text('Informe a sigla da variação!');
+            return;
+        }
+
         $model = new Variacao();
-        if ($sigla !== '' && $model->siglaEmUso($produtoId, $sigla)) {
+        if ($model->siglaEmUso($produtoId, $sigla, $idEditar)) {
             $this->text('Valor Já Cadastrado para essa variação');
             return;
         }
 
-        $model->inserir($produtoId, $sigla, $nome, $valor, $descricao);
+        if ($idEditar <= 0) {
+            $model->inserir($produtoId, $sigla, $nome, $valor, $descricao);
+        } else {
+            $model->atualizar($idEditar, $produtoId, $sigla, $nome, $valor, $descricao);
+        }
 
         $this->text('Salvo com Sucesso');
     }
 
     public function excluirVariacoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -286,7 +374,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusVariacoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -304,7 +392,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarIngredientes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -318,12 +406,17 @@ final class ProdutoController extends BasePainelController
 
     public function inserirIngredientes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
         $nome = trim($this->request->postString('nome'));
+
+        if ($produtoId <= 0 || $nome === '') {
+            $this->text('Digite o Nome do Ingrediente!');
+            return;
+        }
 
         $model = new Ingrediente();
         if ($model->nomeEmUso($produtoId, $nome)) {
@@ -338,7 +431,7 @@ final class ProdutoController extends BasePainelController
 
     public function excluirIngredientes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -352,7 +445,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusIngredientes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -370,7 +463,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarAdicionais(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -389,13 +482,23 @@ final class ProdutoController extends BasePainelController
 
     public function inserirAdicionais(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
         $nome = trim($this->request->postString('nome'));
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+
+        if ($produtoId <= 0 || $nome === '') {
+            $this->text('Digite o Nome do Adicional!');
+            return;
+        }
+
+        if ($valor < 0) {
+            $this->text('O valor do adicional não pode ser negativo!');
+            return;
+        }
 
         $model = new Adicional();
         if ($model->nomeEmUso($produtoId, $nome)) {
@@ -410,7 +513,7 @@ final class ProdutoController extends BasePainelController
 
     public function excluirAdicionais(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -424,7 +527,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusAdicionais(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -442,7 +545,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarGuarnicoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -456,14 +559,14 @@ final class ProdutoController extends BasePainelController
 
     public function inserirGuarnicoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $produtoId = (int) $this->request->postString('id', '0');
         $nome = trim($this->request->postString('nome'));
 
-        if ($nome === '') {
+        if ($produtoId <= 0 || $nome === '') {
             $this->text('Digite o Nome da Guarnição!');
             return;
         }
@@ -480,7 +583,7 @@ final class ProdutoController extends BasePainelController
 
     public function excluirGuarnicoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -494,7 +597,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusGuarnicoes(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -512,7 +615,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarGrades(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -526,7 +629,7 @@ final class ProdutoController extends BasePainelController
 
     public function inserirGrades(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -535,7 +638,7 @@ final class ProdutoController extends BasePainelController
         $texto = trim($this->request->postString('texto'));
         $tipoItem = trim($this->request->postString('tipo_item', 'Múltiplo'));
         $valorItem = trim($this->request->postString('valor_item', 'Agregado'));
-        $limite = (int) $this->request->postString('limite', '0');
+        $limite = max(0, (int) $this->request->postString('limite', '0'));
         $nomeComprovante = trim($this->request->postString('nome_comprovante'));
         $adicional = trim($this->request->postString('adicional', 'Não'));
 
@@ -555,7 +658,7 @@ final class ProdutoController extends BasePainelController
 
     public function excluirGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -569,7 +672,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -585,7 +688,7 @@ final class ProdutoController extends BasePainelController
 
     public function listarItensGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -604,18 +707,22 @@ final class ProdutoController extends BasePainelController
 
     public function inserirItensGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
         $gradeId = (int) $this->request->postString('id', '0');
-        $produtoId = (int) $this->request->postString('id_item_produto', '0');
         $idItemEditar = (int) $this->request->postString('id_item_editar', '0');
         $texto = trim($this->request->postString('texto'));
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
-        $limite = (int) $this->request->postString('limite', '0');
+        $limite = max(0, (int) $this->request->postString('limite', '0'));
         $adicionalId = (int) $this->request->postString('adicional', '0');
         $eAdicional = trim($this->request->postString('e_adicional', 'Não'));
+
+        if ($valor < 0) {
+            $this->text('O valor do item não pode ser negativo!');
+            return;
+        }
 
         if ($eAdicional === 'Sim' && $adicionalId <= 0) {
             $this->text('Selecione um adicional!');
@@ -638,23 +745,24 @@ final class ProdutoController extends BasePainelController
             $adicionalId = 0;
         }
 
-        if ($idItemEditar <= 0 && $gradeId <= 0) {
-            $this->text('Grade inválida!');
-            return;
-        }
-
         $model = new Grade();
         if ($idItemEditar > 0) {
             $model->atualizarItem($idItemEditar, $texto, $valor, $limite, $adicionalId);
         } else {
-            $model->criarItem($produtoId, $gradeId, $texto, $valor, $limite, $adicionalId);
+            $gradeRow = $gradeId > 0 ? $model->buscarPorId($gradeId) : null;
+            if ($gradeRow === null) {
+                $this->text('Grade inválida!');
+                return;
+            }
+            $produtoIdAutoritativo = (int) ($gradeRow['produto'] ?? 0);
+            $model->criarItem($produtoIdAutoritativo, $gradeId, $texto, $valor, $limite, $adicionalId);
         }
         $this->text('Salvo com Sucesso');
     }
 
     public function listarValorAdicional(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -665,7 +773,7 @@ final class ProdutoController extends BasePainelController
 
     public function excluirItemGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 
@@ -679,7 +787,7 @@ final class ProdutoController extends BasePainelController
 
     public function mudarStatusItemGrade(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('produtos') === null) {
             return;
         }
 

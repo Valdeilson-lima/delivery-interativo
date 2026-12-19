@@ -79,9 +79,18 @@ if (!isset($url) || !is_callable($url)) {
 					$classePago = (string) ($p['classe_pago'] ?? '');
 					$textoPago = (string) ($p['texto_pago'] ?? '');
 					$classeInfo = (string) ($p['classe_info'] ?? 'text-secondary');
+					$rowAtrasado = !empty($p['row_atrasado']);
 					?>
-					<tr>
-						<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $numeroPedido ?>)</b> / <?= $e($nomeCliente) ?> <span class="<?= $e($classeEntrega) ?>"><small>(<?= $e($entrega) ?>)</small></span></td>
+					<tr style="<?= $rowAtrasado ? 'background:#ffdddd;' : '' ?>">
+						<td>
+							<i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <b>Pedido (<?= $numeroPedido ?>)</b> / <?= $e($nomeCliente) ?>
+							<span class="<?= $e($classeEntrega) ?>"><small>(<?= $e($entrega) ?>)</small></span>
+							<a href="#" onclick="darDesconto(<?= $js($id) ?>); return false;" title="Dar Desconto" style="margin-left:5px;"><i class="fa fa-usd text-success"></i></a>
+							<form method="POST" action="<?= $e($url('')) ?>" target="_blank" style="display:inline-block; margin-left:4px;">
+								<input type="hidden" name="id_edicao" value="<?= $id ?>">
+								<button type="submit" title="Editar Pedido" style="background:none; border:none; padding:0; cursor:pointer;"><i class="fa fa-edit text-info"></i></button>
+							</form>
+						</td>
 						<td class="esc">R$ <?= $e($valorF) ?></td>
 						<td class="esc <?= $e($classePago) ?>">R$ <?= $e($totalPagoF) ?> <small><?= $e($textoPago) ?></small></td>
 						<td class="esc">R$ <?= $e($trocoF) ?></td>
@@ -94,7 +103,7 @@ if (!isset($url) || !is_callable($url)) {
 						</td>
 						<td class="esc <?= $e($classeHora) ?>"><?= $e($hora) ?></td>
 						<td>
-							<big><a href="#" onclick="mostrar(<?= $js($nomeCliente) ?>, <?= $js($valorF) ?>, <?= $js($totalPagoF) ?>, <?= $js($trocoF) ?>, <?= $js($dataF) ?>, <?= $js($hora) ?>, <?= $js($status) ?>, <?= $js($pago) ?>, <?= $js($obs) ?>, <?= $js($taxaEntregaF) ?>, <?= $js($tipoPgto) ?>, <?= $js($nomeUsuarioPgto) ?>); return false;" title="Ver Dados"><i class="fa fa-info-circle <?= $e($classeInfo) ?>"></i></a></big>
+							<big><a href="#" onclick="mostrar(<?= $js($id) ?>, <?= $js($nomeCliente) ?>, <?= $js($numeroPedido) ?>); return false;" title="Ver Dados"><i class="fa fa-info-circle <?= $e($classeInfo) ?>"></i></a></big>
 
 							<li class="dropdown head-dpdn2" style="display: inline-block;">
 								<a title="Cancelar Venda" href="#" class="dropdown-toggle <?= $e($classeExcluir) ?>" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -107,18 +116,13 @@ if (!isset($url) || !is_callable($url)) {
 								</ul>
 							</li>
 
-							<li class="dropdown head-dpdn2" style="display: inline-block;">
-								<a title="Baixar Venda" href="#" class="dropdown-toggle <?= $e($visivel) ?>" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-check-square text-verde"></i></big></a>
-								<ul class="dropdown-menu" style="margin-left:-230px;">
-									<li>
-										<div class="notification_desc2">
-											<p>Confirmar Pagamento? <a href="#" onclick="baixar(<?= $js($id) ?>); return false;"><span class="text-verde <?= $e($visivel) ?>">Sim</span></a></p>
-										</div>
-									</li>
-								</ul>
-							</li>
+							<big><a class="<?= $e($visivel) ?>" href="#" onclick="baixar(<?= $js($id) ?>, <?= $js($nomeCliente) ?>, <?= $js($tipoPgto) ?>); return false;" title="Confirmar Pagamento"><i class="fa fa-check-square text-verde"></i></a></big>
 
 							<big><a href="#" onclick="gerarComprovante(<?= $js($id) ?>); return false;" title="Gerar Comprovante"><i class="fa fa-file-pdf-o text-primary"></i></a></big>
+
+							<?php if ($whatsappCliente !== '' && $whatsappCliente !== '55'): ?>
+								<big><a href="https://api.whatsapp.com/send?1=pt_BR&phone=<?= $e($whatsappCliente) ?>" target="_blank" title="WhatsApp Cliente"><i class="fa fa-whatsapp text-verde"></i></a></big>
+							<?php endif; ?>
 						</td>
 					</tr>
 				<?php endforeach; ?>
@@ -157,6 +161,7 @@ if (!isset($url) || !is_callable($url)) {
 
 		$('#todos_pedidos').text(<?= $json((int) ($totalPedidos ?? 0)) ?>);
 		$('#ini_pedidos').text(<?= $json((int) ($totalIni ?? 0)) ?>);
+		$('#ace_pedidos').text(<?= $json((int) ($totalAce ?? 0)) ?>);
 		$('#prep_pedidos').text(<?= $json((int) ($totalPrep ?? 0)) ?>);
 		$('#ent_pedidos').text(<?= $json((int) ($totalEnt ?? 0)) ?>);
 		$('#id_pedido').val(<?= $json((int) ($idUltPedido ?? 0)) ?>);
@@ -171,21 +176,17 @@ if (!isset($url) || !is_callable($url)) {
 		}
 	});
 
-	function mostrar(cliente, valor, total_pago, troco, data, hora, status, pago, obs, taxa_entrega, tipo_pgto, usuario_pgto) {
-		$('#nome_dados').text(cliente);
-		$('#valor_dados').text(valor);
-		$('#total_pago_dados').text(total_pago);
-		$('#troco_dados').text(troco);
-		$('#data_dados').text(data);
-		$('#hora_dados').text(hora);
-		$('#status_dados').text(status);
-		$('#pago_dados').text(pago);
-		$('#obs_dados').text(obs);
-		$('#taxa_entrega_dados').text(taxa_entrega);
-		$('#tipo_pgto_dados').text(tipo_pgto);
-		$('#usuario_pgto_dados').text(usuario_pgto);
-
+	function mostrar(id, cliente, pedido) {
+		listarPedido(id);
+		$('#nome_dados').text('Pedido ' + pedido + ' - Cliente: ' + cliente);
 		$('#modalDados').modal('show');
+	}
+
+	function baixar(id, cliente, pgto) {
+		$('#nome_baixar').text('Confirmar Pagamento: Pedido ' + id + ' - Cliente: ' + cliente);
+		$('#pgto').val(pgto).change();
+		$('#id_baixar').val(id);
+		$('#modalBaixar').modal('show');
 	}
 
 	function ativarPedido(id, acao, telefone, total, pagamento, hora, entrega) {
@@ -194,6 +195,11 @@ if (!isset($url) || !is_callable($url)) {
 			texto = 'Seu Pedido saiu para entrega';
 		} else if (entrega === 'Retirar') {
 			texto = 'Seu Pedido ficou pronto, pode vir retirá-lo';
+		}
+
+		if (acao === 'Entrega' && entrega === 'Delivery') {
+			$('#id_entregador').val(id);
+			$('#modalEntregador').modal('show');
 		}
 
 		if (impressaoAutomaticaPedidos === 'Sim' && acao === 'Preparando') {

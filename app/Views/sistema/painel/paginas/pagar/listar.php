@@ -25,7 +25,7 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 	$totalAPagar = 0.0;
 
 	foreach (($contas ?? []) as $conta) {
-		$valor = (float) str_replace([',', '.'], ['', '.'], (string) ($conta['valor'] ?? '0'));
+		$valor = (float) ($conta['valor'] ?? 0);
 		if (!empty($conta['data_pgto_input'])) {
 			$totalPago += $valor;
 		} else {
@@ -79,6 +79,11 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 					$whats = (string) ($c['whats'] ?? '');
 					$classeWhats = (string) ($c['classe_whats'] ?? 'ocultar');
 					$chavePixTexto = (string) ($c['chave_pix_texto'] ?? 'Nenhuma!');
+					$frequencia = (int) ($c['frequencia'] ?? 0);
+					$formaPgto = (string) ($c['forma_pgto'] ?? '');
+					$obs = (string) ($c['obs'] ?? '');
+					$pago = (string) ($c['pago'] ?? 'Não');
+					$classeReciboTermico = $pago === 'Sim' ? '' : 'ocultar';
 					?>
 					<tr class="<?= $e($classeDebito) ?>">
 						<td><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> <?= $e($descricao) ?></td>
@@ -89,9 +94,9 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 						<td class="esc"><?= $e($nomePessoa) ?></td>
 						<td><a href="<?= $e($asset('painel/images/contas/' . $foto)) ?>" target="_blank"><img src="<?= $e($asset('painel/images/contas/' . $thumb)) ?>" width="27px" class="mr-2"></a></td>
 						<td>
-							<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($descricao) ?>, <?= $js($pessoa) ?>, <?= $js($valor) ?>, <?= $js($dataVenc) ?>, <?= $js($dataPgtoInput) ?>, <?= $js($thumb) ?>, <?= $js($funcionario) ?>); return false;" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+							<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($descricao) ?>, <?= $js($pessoa) ?>, <?= $js($valor) ?>, <?= $js($dataVenc) ?>, <?= $js($dataPgtoInput) ?>, <?= $js($thumb) ?>, <?= $js($funcionario) ?>, <?= $js($frequencia) ?>, <?= $js($formaPgto) ?>, <?= $js($obs) ?>); return false;" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
-							<big><a href="#" onclick="mostrar(<?= $js($descricao) ?>, <?= $js($valorF) ?>, <?= $js($dataLancF) ?>, <?= $js($dataVencF) ?>, <?= $js($dataPgtoF) ?>, <?= $js($nomeUsuarioLanc) ?>, <?= $js($nomeUsuarioPgto) ?>, <?= $js($thumb) ?>, <?= $js($nomePessoa) ?>, <?= $js($foto) ?>, <?= $js($nomeFunc) ?>, <?= $js($telFunc) ?>, <?= $js($chavePixTexto) ?>); return false;" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
+							<big><a href="#" onclick="mostrar(<?= $js($descricao) ?>, <?= $js($valorF) ?>, <?= $js($dataLancF) ?>, <?= $js($dataVencF) ?>, <?= $js($dataPgtoF) ?>, <?= $js($nomeUsuarioLanc) ?>, <?= $js($nomeUsuarioPgto) ?>, <?= $js($thumb) ?>, <?= $js($nomePessoa) ?>, <?= $js($foto) ?>, <?= $js($nomeFunc) ?>, <?= $js($telFunc) ?>, <?= $js($chavePixTexto) ?>, <?= $js($formaPgto) ?>, <?= $js($frequencia) ?>, <?= $js($obs) ?>); return false;" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
 
 							<li class="dropdown head-dpdn2" style="display: inline-block;">
 								<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -117,7 +122,9 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 
 							<big><a href="http://api.whatsapp.com/send?1=pt_BR&phone=<?= $e($whats) ?>&text=" target="_blank" title="Abrir Whatsapp" class="<?= $e($classeWhats) ?>"><i class="fa fa-whatsapp text-verde"></i></a></big>
 
-							<big><a href="<?= $e($asset('sistema/painel/rel/recibo-conta?id=' . $id)) ?>" target="_blank" title="Recibo" class="text-success"><i class="fa fa-file-pdf-o text-verde"></i></a></big>
+							<big><a href="<?= $e($url('sistema/painel/rel/recibo-conta?id=' . $id)) ?>" target="_blank" title="Recibo PDF" class="text-success"><i class="fa fa-file-pdf-o text-verde"></i></a></big>
+
+							<big><a href="<?= $e($url('sistema/painel/rel/imp-recibo-pagar?id=' . $id)) ?>" target="_blank" title="Imprimir Recibo Térmico" class="<?= $e($classeReciboTermico) ?>"><i class="fa fa-print text-primary"></i></a></big>
 						</td>
 					</tr>
 				<?php endforeach; ?>
@@ -145,7 +152,7 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, descricao, pessoa, valor, data_venc, data_pgto, foto, func) {
+	function editar(id, descricao, pessoa, valor, data_venc, data_pgto, foto, func, frequencia, forma_pgto, obs) {
 		$('#id').val(id);
 		$('#descricao').val(descricao);
 		$('#pessoa').val(pessoa).change();
@@ -153,6 +160,9 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 		$('#data_venc').val(data_venc);
 		$('#data_pgto').val(data_pgto);
 		$('#funcionario').val(func).change();
+		$('#frequencia').val(frequencia || '0');
+		$('#forma_pgto').val(forma_pgto || '');
+		$('#obs').val(obs || '');
 
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
@@ -168,11 +178,14 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 		$('#valor').val('');
 		$('#data_pgto').val('');
 		$('#data_venc').val(<?= $json((string) $dataHoje) ?>);
+		$('#frequencia').val('0');
+		$('#forma_pgto').val('');
+		$('#obs').val('');
 		$('#foto').val('');
 		$('#target').attr('src', basePainelAssets + '/images/contas/sem-foto.jpg');
 	}
 
-	function mostrar(descricao, valor, data_lanc, data_venc, data_pgto, usuario_lanc, usuario_pgto, foto, pessoa, link, nome_func, tel_func, chave) {
+	function mostrar(descricao, valor, data_lanc, data_venc, data_pgto, usuario_lanc, usuario_pgto, foto, pessoa, link, nome_func, tel_func, chave, forma_pgto, frequencia, obs) {
 		$('#nome_dados').text(descricao);
 		$('#valor_dados').text(valor);
 		$('#data_lanc_dados').text(data_lanc);
@@ -183,6 +196,9 @@ if (!isset($totalPagoFormatado) || !isset($totalAPagarFormatado)) {
 		$('#pessoa_dados').text(pessoa);
 		$('#nome_func_dados').text(nome_func);
 		$('#chave_dados').text(chave);
+		$('#forma_pgto_dados').text(forma_pgto || 'Não informada');
+		$('#frequencia_dados').text(frequencia > 0 ? frequencia + ' dias' : 'Nenhuma');
+		$('#obs_dados').text(obs || 'Nenhuma');
 
 		$('#link_mostrar').attr('href', basePainelAssets + '/images/contas/' + link);
 		$('#target_mostrar').attr('src', basePainelAssets + '/images/contas/' + foto);

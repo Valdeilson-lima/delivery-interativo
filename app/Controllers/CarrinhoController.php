@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Core\Session;
 use App\Models\Bairro;
+use App\Models\Caixa;
 use App\Models\Carrinho;
 use App\Models\Cliente;
 use App\Models\ConfiguracaoSistema;
+use App\Models\ContaReceber;
 use App\Models\Cupom;
+use App\Models\Funcionamento;
 use App\Models\ItemTemporario;
 use App\Models\Mesa;
 use App\Models\Produto;
@@ -20,6 +24,7 @@ use App\Services\MercadoPagoPixService;
 use App\Services\WhatsAppService;
 use DateTimeImmutable;
 use DateTimeZone;
+use Throwable;
 
 final class CarrinhoController extends Controller
 {
@@ -27,9 +32,25 @@ final class CarrinhoController extends Controller
     {
         (new Carrinho())->obterOuCriarSessao();
 
+        $nomeMesa = (string) Session::get('nome_mesa', '');
+        $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
+        $balcaoAtivo = in_array(mb_strtoupper((string) Session::get('pedido_balcao', ''), 'UTF-8'), ['SIM', 'BALCÃO'], true);
+
+        $lojaFechadaMensagem = '';
+        if ($idAbMesa <= 0 && !$balcaoAtivo && $idEdicao <= 0) {
+            $situacao = (new Funcionamento())->situacao();
+            if (empty($situacao['aberto'])) {
+                $lojaFechadaMensagem = (string) ($situacao['mensagem'] ?? 'Estamos fechados no momento.');
+            }
+        }
+
         $this->render('carrinho/index', [
-            'nomeMesaSessao' => (string) Session::get('nome_mesa', ''),
-            'idAbMesaSessao' => (int) Session::get('id_ab_mesa', 0),
+            'nomeMesaSessao' => $nomeMesa,
+            'idAbMesaSessao' => $idAbMesa,
+            'idEdicaoSessao' => $idEdicao,
+            'pedidoBalcaoSessao' => $balcaoAtivo,
+            'lojaFechadaMensagem' => $lojaFechadaMensagem,
         ]);
     }
 
@@ -84,10 +105,9 @@ final class CarrinhoController extends Controller
         $obs = trim($this->request->postString('obs'));
         $sabores = (int) $this->request->postString('sabores', '0');
         $variacaoParam = trim($this->request->postString('variacao'));
-        $totalInformado = (float) str_replace(',', '.', $this->request->postString('total_item', '0'));
 
         $produto = $produtoId > 0 ? (new Produto())->buscarPorId($produtoId) : null;
-        if ($produto === null) {
+        if ($produto === null || (string) ($produto['ativo'] ?? 'Sim') !== 'Sim') {
             $this->text('Produto inválido!');
             return;
         }
@@ -102,39 +122,52 @@ final class CarrinhoController extends Controller
         $preparado = (string) ($produto['preparado'] ?? 'Sim');
         $statusMesaItem = ($preparado === 'Sim' && $mesa !== '' && $mesa !== '0') ? 'Aguardando' : '';
 
-        // Calcula o valor autoritativo no servidor (produto/variação + adicionais selecionados)
-        $valorBase = (float) ($produto['valor_venda'] ?? 0);
+        // Calcula o valor autoritativo no servidor (nunca confia em total_item enviado pelo cliente)
+        $valPromoProd = (float) ($produto['val_promocional'] ?? 0);
+        $valorBase = (((string) ($produto['promocao'] ?? 'Não')) === 'Sim' && $valPromoProd > 0)
+            ? $valPromoProd
+            : (float) ($produto['valor_venda'] ?? 0);
         $variacaoId = 0;
         if ($variacaoParam !== '') {
             $variacaoModel = new Variacao();
             if (ctype_digit($variacaoParam) && (int) $variacaoParam > 0) {
-                $variacaoId = (int) $variacaoParam;
-                $variacao = $variacaoModel->buscarPorId($variacaoId);
+                $variacaoCandidata = $variacaoModel->buscarPorId((int) $variacaoParam);
+                if (
+                    $variacaoCandidata !== null
+                    && (int) ($variacaoCandidata['produto'] ?? 0) === $produtoId
+                    && (string) ($variacaoCandidata['ativo'] ?? 'Sim') === 'Sim'
+                ) {
+                    $variacao = $variacaoCandidata;
+                    $variacaoId = (int) $variacao['id'];
+                } else {
+                    $variacao = null;
+                }
             } else {
                 $variacao = $variacaoModel->buscarPorProdutoENome($produtoId, $variacaoParam);
-                $variacaoId = $variacao !== null ? (int) ($variacao['id'] ?? 0) : 0;
+                if ($variacao !== null && (string) ($variacao['ativo'] ?? 'Sim') === 'Sim') {
+                    $variacaoId = (int) ($variacao['id'] ?? 0);
+                } else {
+                    $variacao = null;
+                }
             }
             if ($variacao !== null) {
-                $valorBase = (float) ($variacao['valor'] ?? $valorBase);
+                $valorBase = max(0.0, (float) ($variacao['valor'] ?? $valorBase));
             }
-        } elseif ($valorBase <= 0 && $totalInformado > 0) {
-            $valorBase = $totalInformado / $quantidade;
         }
 
         $tempModel = new ItemTemporario();
         $temGradesAtivas = (new \App\Models\Grade())->produtoTemGradesAtivas($produtoId);
         if ($temGradesAtivas) {
             $resumoGrade = $tempModel->calcularTotalGrade($sessao, $produtoId);
-            $valorBase = (float) ($resumoGrade['valor_produto'] ?? $valorBase);
-            $valorUnitario = (float) ($resumoGrade['total'] ?? 0);
-            if ($valorUnitario <= 0 && $totalInformado > 0) {
-                $valorUnitario = $totalInformado;
+            $valorBase = max(0.0, (float) ($resumoGrade['valor_produto'] ?? $valorBase));
+            $valorUnitario = max(0.0, (float) ($resumoGrade['total'] ?? 0));
+            if ($valorUnitario <= 0) {
+                $this->text('Selecione as opções obrigatórias do produto antes de adicionar ao carrinho!');
+                return;
             }
         } else {
             $valorAdicionais = $tempModel->somarAdicionaisSelecionados($sessao, $produtoId, 0);
-            $valorUnitario = ($variacaoParam !== '' || (float) ($produto['valor_venda'] ?? 0) > 0)
-                ? ($valorBase + $valorAdicionais)
-                : $valorBase;
+            $valorUnitario = max(0.0, $valorBase + $valorAdicionais);
         }
         $totalItem = round($valorUnitario * $quantidade, 2);
 
@@ -142,6 +175,7 @@ final class CarrinhoController extends Controller
             ? (new Cliente())->obterOuCriarPorTelefone($telefone, $nome)
             : 0;
         $categoriaId = (int) ($produto['categoria'] ?? 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
         $carrinhoModel->adicionar(
             $sessao,
             $clienteId,
@@ -155,7 +189,8 @@ final class CarrinhoController extends Controller
             $valorBase,
             $mesa,
             $nome,
-            $statusMesaItem
+            $statusMesaItem,
+            $idEdicao
         );
 
         $this->text('Inserido com Sucesso');
@@ -189,8 +224,9 @@ final class CarrinhoController extends Controller
 
         $config = (new ConfiguracaoSistema())->obter();
         $regraMaisSabores = (string) ($config['mais_sabores'] ?? 'Média');
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
-        $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores, $mesa);
+        $carrinhoId = $carrinhoModel->adicionarPizza($sessao, $variacaoCatId, $ids, $obs, $bordaId, $regraMaisSabores, $mesa, $idEdicao);
         if ($carrinhoId <= 0) {
             $this->text('Não foi possível adicionar o item ao carrinho.');
             return;
@@ -204,8 +240,13 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
-        $itens = $carrinhoModel->listarItens($sessao, $idAbMesa > 0 ? $idAbMesa : null);
+        $itens = $carrinhoModel->listarItens(
+            $sessao,
+            $idAbMesa > 0 ? $idAbMesa : null,
+            $idEdicao > 0 ? $idEdicao : null
+        );
         $totalCarrinho = 0.0;
         foreach ($itens as $item) {
             $totalCarrinho += (float) ($item['total_item'] ?? 0);
@@ -224,11 +265,18 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
         $id = (int) $this->request->postString('id', '0');
         $acao = trim($this->request->postString('acao', 'mais'));
 
-        $mensagem = $carrinhoModel->alterarQuantidade($sessao, $id, $acao, $idAbMesa > 0 ? $idAbMesa : null);
+        $mensagem = $carrinhoModel->alterarQuantidade(
+            $sessao,
+            $id,
+            $acao,
+            $idAbMesa > 0 ? $idAbMesa : null,
+            $idEdicao > 0 ? $idEdicao : null
+        );
 
         $this->text($mensagem);
     }
@@ -238,9 +286,12 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
         $id = (int) $this->request->postString('id', '0');
-        if ($idAbMesa > 0) {
+        if ($idEdicao > 0) {
+            $carrinhoModel->excluir($sessao, $id, $idEdicao);
+        } elseif ($idAbMesa > 0) {
             $carrinhoModel->excluirPorId($id);
         } else {
             $carrinhoModel->excluir($sessao, $id);
@@ -254,8 +305,13 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
-        $itens = $carrinhoModel->listarItens($sessao, $idAbMesa > 0 ? $idAbMesa : null);
+        $itens = $carrinhoModel->listarItens(
+            $sessao,
+            $idAbMesa > 0 ? $idAbMesa : null,
+            $idEdicao > 0 ? $idEdicao : null
+        );
         $totalCarrinho = 0.0;
         foreach ($itens as $item) {
             $totalCarrinho += (float) ($item['total_item'] ?? 0);
@@ -274,6 +330,7 @@ final class CarrinhoController extends Controller
         $carrinhoModel = new Carrinho();
         $sessao = $carrinhoModel->obterOuCriarSessao();
         $idAbMesa = (int) Session::get('id_ab_mesa', 0);
+        $idEdicao = (int) Session::get('id_edicao', 0);
 
         $id = (int) $this->request->postString('id', '0');
         $obs = trim($this->request->postString('obs'));
@@ -283,7 +340,13 @@ final class CarrinhoController extends Controller
             return;
         }
 
-        $carrinhoModel->atualizarObservacao($sessao, $id, $obs, $idAbMesa > 0 ? $idAbMesa : null);
+        $carrinhoModel->atualizarObservacao(
+            $sessao,
+            $id,
+            $obs,
+            $idAbMesa > 0 ? $idAbMesa : null,
+            $idEdicao > 0 ? $idEdicao : null
+        );
         $this->text('Salvo com Sucesso');
     }
 
@@ -390,7 +453,7 @@ final class CarrinhoController extends Controller
             'bairros' => $bairros,
             'esconderDelivery' => $esconderDelivery,
             'modoBalcao' => $modoBalcao,
-            'pedidoBalcaoSessao' => ((string) Session::get('pedido_balcao', '')) === 'Sim',
+            'pedidoBalcaoSessao' => in_array(mb_strtoupper((string) Session::get('pedido_balcao', ''), 'UTF-8'), ['SIM', 'BALCÃO'], true),
             'mesas' => $mesas,
             'mesaPedido' => $mesaPedido,
         ]);
@@ -400,7 +463,7 @@ final class CarrinhoController extends Controller
     {
         $bairro = trim($this->request->postString('bairro'));
         $entrega = trim($this->request->postString('entrega'));
-        $totalCompra = (float) str_replace(',', '.', $this->request->postString('total_compra', '0'));
+        $totalCompra = max(0.0, $this->parseDecimal($this->request->postString('total_compra', '0')));
 
         $taxaEntrega = $entrega === 'Delivery'
             ? (new Bairro())->obterValorPorNome($bairro)
@@ -427,7 +490,7 @@ final class CarrinhoController extends Controller
             return;
         }
 
-        $valor = (float) str_replace(',', '.', trim($this->request->postString('valor', '0')));
+        $valor = max(0.0, $this->parseDecimal($this->request->postString('valor', '0')));
         $pixService = new MercadoPagoPixService();
         $res = $pixService->gerarPix($valor);
 
@@ -447,7 +510,7 @@ final class CarrinhoController extends Controller
 
     public function aplicarCupomAjax(): void
     {
-        $totalFinal = (float) str_replace(',', '.', trim($this->request->postString('total_final', '0')));
+        $totalFinal = max(0.0, $this->parseDecimal($this->request->postString('total_final', '0')));
         $codigo = trim($this->request->postString('codigo_cupom'));
 
         if ($codigo === '') {
@@ -501,19 +564,25 @@ final class CarrinhoController extends Controller
         $bairro = trim($this->request->postString('bairro'));
         $complemento = trim($this->request->postString('complemento'));
         $obs = trim($this->request->postString('obs'));
-        $trocoRaw = str_replace(',', '.', trim($this->request->postString('troco')));
+        $trocoRaw = trim($this->request->postString('troco'));
         $nomeClientePost = trim($this->request->postString('nome_cliente'));
         $telClientePost = trim($this->request->postString('tel_cliente'));
         $mesaPost = trim($this->request->postString('mesa'));
-        $cupomValor = max(0.0, (float) str_replace(',', '.', trim($this->request->postString('cupom', '0'))));
+        $cupomValor = max(0.0, $this->parseDecimal($this->request->postString('cupom', '0')));
         $codigoPix = trim($this->request->postString('codigo_pix'));
         $cep = trim($this->request->postString('cep'));
         $cidade = trim($this->request->postString('cidade'));
-        $taxaInformadaRaw = str_replace(',', '.', trim($this->request->postString('taxa_entrega', '')));
+        $taxaInformadaRaw = trim($this->request->postString('taxa_entrega', ''));
+        $estaPagoPost = trim($this->request->postString('esta_pago', 'Não'));
+        $idUsuarioLogado = (int) Session::get('id', 0);
+        $ehPedidoBalcao = $idUsuarioLogado > 0
+            && in_array(mb_strtoupper((string) Session::get('pedido_balcao', ''), 'UTF-8'), ['SIM', 'BALCÃO'], true);
+        $tipoPedido = $ehPedidoBalcao ? 'Balcão' : '';
+        $caixaId = $ehPedidoBalcao ? (new Caixa())->buscarIdAbertoPorOperador($idUsuarioLogado) : 0;
 
         $config = (new ConfiguracaoSistema())->obter();
         $pixService = new MercadoPagoPixService();
-        $pago = 'Não';
+        $pago = ($ehPedidoBalcao && $estaPagoPost === 'Sim') ? 'Sim' : 'Não';
         if ($codigoPix !== '') {
             $statusApi = $pixService->verificarStatus($codigoPix);
             if ($statusApi === 'approved') {
@@ -532,7 +601,7 @@ final class CarrinhoController extends Controller
         if ($entrega !== 'Delivery') {
             $taxaEntrega = 0.0;
         } elseif ($usaDistancia && $taxaInformadaRaw !== '') {
-            $taxaEntrega = max(0.0, round((float) $taxaInformadaRaw, 2));
+            $taxaEntrega = max(0.0, round($this->parseDecimal($taxaInformadaRaw), 2));
         } else {
             $taxaEntrega = (new Bairro())->obterValorPorNome($bairro);
         }
@@ -558,29 +627,56 @@ final class CarrinhoController extends Controller
         }
 
         $totalComFrete = max(0.0, round($totalCarrinho + $taxaEntrega - $cupomValor, 2));
-        $totalPago = $trocoRaw === '' ? $totalComFrete : round((float) $trocoRaw, 2);
+        $totalPago = $trocoRaw === '' ? $totalComFrete : max(0.0, round($this->parseDecimal($trocoRaw), 2));
         $troco = max(0.0, round($totalPago - $totalComFrete, 2));
 
         $vendaModel = new Venda();
-        $numeroPedido = $vendaModel->proximoNumeroPedidoHoje();
-        $pedidoId = $vendaModel->criarPedido([
-            'cliente' => $clienteId,
-            'valor' => $totalComFrete,
-            'total_pago' => $totalPago,
-            'troco' => $troco,
-            'obs' => $obs,
-            'taxa_entrega' => $taxaEntrega,
-            'tipo_pgto' => $pagamento,
-            'entrega' => $entrega,
-            'mesa' => $mesaPedido,
-            'nome_cliente' => $nomeClientePedido,
-            'cupom' => $cupomValor,
-            'pago' => $pago,
-            'ref_api' => $codigoPix,
-            'pedido' => $numeroPedido,
-        ]);
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $numeroPedido = $vendaModel->proximoNumeroPedidoHoje();
+            $pedidoId = $vendaModel->criarPedido([
+                'cliente' => $clienteId,
+                'valor' => $totalComFrete,
+                'total_pago' => $totalPago,
+                'troco' => $troco,
+                'obs' => $obs,
+                'taxa_entrega' => $taxaEntrega,
+                'tipo_pgto' => $pagamento,
+                'entrega' => $entrega,
+                'mesa' => $mesaPedido,
+                'nome_cliente' => $nomeClientePedido,
+                'cupom' => $cupomValor,
+                'pago' => $pago,
+                'ref_api' => $codigoPix,
+                'pedido' => $numeroPedido,
+                'tipo_pedido' => $tipoPedido,
+                'caixa' => $caixaId,
+            ]);
 
-        $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);
+            if ($pago === 'Sim') {
+                $refReceber = $tipoPedido === 'Balcão' ? 'Balcão' : ($entrega !== '' ? $entrega : 'Delivery');
+                (new ContaReceber())->registrarRecebimentoVenda([
+                    'descricao' => $refReceber . ' - Pedido #' . $numeroPedido,
+                    'cliente' => $clienteId,
+                    'valor' => $totalComFrete,
+                    'forma_pgto' => $pagamento,
+                    'referencia' => $refReceber,
+                    'usuario_id' => $idUsuarioLogado,
+                    'id_ref' => $pedidoId,
+                    'caixa' => $caixaId,
+                ]);
+            }
+
+            $carrinhoModel->vincularAoPedido($sessao, $pedidoId, $clienteId);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
         $carrinhoModel->limparSessao();
 
         $previsaoMinutos = max(0, (int) ($config['previsao_entrega'] ?? 50));
@@ -636,8 +732,13 @@ final class CarrinhoController extends Controller
                 $mensagem .= '%0A*Observações do Pedido*%0A_' . $obs . '_%0A%0A';
             }
             if ($entrega === 'Delivery') {
-                $mensagem .= '%0A*Endereço do Cliente*%0A_' . trim("{$rua} {$numero} {$complemento} {$bairro}") . '_';
+                $mensagem .= '%0A*Endereço do Cliente*%0A_' . trim("{$rua} {$numero} {$complemento} {$bairro} {$cidade}") . '_';
             }
+            $urlBaseSistema = rtrim((string) ($this->appConfig['url_base'] ?? ''), '/');
+            $linkAcompanhamento = $urlBaseSistema !== ''
+                ? $urlBaseSistema . '/pedido/' . $pedidoId
+                : '/pedido/' . $pedidoId;
+            $mensagem .= '%0A%0A*Acompanhe o Status do Seu Pedido:*%0A' . $linkAcompanhamento;
             $mensagem .= '%0A%0A```Obrigado pela preferência```%0A';
 
             (new WhatsAppService())->enviarTexto(

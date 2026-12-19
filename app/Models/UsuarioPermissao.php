@@ -20,6 +20,7 @@ final class UsuarioPermissao
         'pedidos_mesa',
         'novo_pedido',
         'pedido_balcao',
+        'caixas',
         'configuracoes',
         'usuarios',
         'funcionarios',
@@ -35,6 +36,7 @@ final class UsuarioPermissao
         'cupons',
         'adicionais',
         'formas_pgto',
+        'frequencias',
         'produtos',
         'categorias',
         'estoque',
@@ -45,10 +47,19 @@ final class UsuarioPermissao
         'compras',
         'pagar',
         'receber',
+        'comissoes',
+        'minhas_comissoes',
+        'tarefas',
+        'lancar_tarefas',
+        'anotacoes',
         'rel_produtos',
         'rel_vendas',
         'rel_contas',
+        'rel_financeiro',
         'rel_lucro',
+        'rel_sintetico_despesas',
+        'rel_sintetico_receber',
+        'rel_balanco',
     ];
 
     /**
@@ -188,7 +199,7 @@ final class UsuarioPermissao
             $pagInicial = 'home';
         } elseif ($chavesUsuario !== []) {
             foreach ($chavesUsuario as $chave) {
-                if (!str_starts_with($chave, 'rel_')) {
+                if (!str_starts_with($chave, 'rel_') && !in_array($chave, ['configuracoes', 'lancar_tarefas', 'pedido_balcao'], true)) {
                     $pagInicial = $chave;
                     break;
                 }
@@ -203,10 +214,10 @@ final class UsuarioPermissao
             'classes' => $classes,
             'menus' => [
                 'menu_pessoas' => $oculto(['usuarios', 'funcionarios', 'clientes', 'fornecedores']),
-                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos', 'banner_rotativo', 'mesas', 'cupons', 'adicionais', 'formas_pgto']),
+                'menu_cadastros' => $oculto(['bairros', 'cargos', 'dias', 'grupos', 'acessos', 'banner_rotativo', 'mesas', 'cupons', 'adicionais', 'formas_pgto', 'frequencias']),
                 'menu_produtos' => $oculto(['produtos', 'categorias', 'estoque', 'saidas', 'entradas']),
-                'menu_financeiro' => $oculto(['compras', 'vendas', 'lista_pedidos_mesas', 'pagar', 'receber']),
-                'menu_relatorio' => $oculto(['rel_produtos', 'rel_lucro', 'rel_contas', 'rel_vendas']),
+                'menu_financeiro' => $oculto(['compras', 'vendas', 'lista_pedidos_mesas', 'pagar', 'receber', 'comissoes']),
+                'menu_relatorio' => $oculto(['rel_produtos', 'rel_lucro', 'rel_contas', 'rel_financeiro', 'rel_vendas', 'rel_sintetico_despesas', 'rel_sintetico_receber', 'rel_balanco']),
             ],
             'pag_inicial' => $pagInicial,
             'eh_admin' => false,

@@ -25,33 +25,63 @@ final class HomeController extends Controller
         if (trim($this->request->queryString('sair_balcao', '')) === '1') {
             Session::remove('pedido_balcao');
         }
+        if (trim($this->request->queryString('sair_edicao', '')) === '1') {
+            Session::remove('id_edicao');
+        }
 
-        $pedidoBalcaoPost = trim($this->request->postString('pedido_balcao', ''));
-        $pedidoBalcaoQuery = trim($this->request->queryString('pedido_balcao', ''));
-        $pedidoBalcaoInformado = $pedidoBalcaoPost !== '' ? $pedidoBalcaoPost : $pedidoBalcaoQuery;
+        $operadorAutenticado = (int) Session::get('id', 0) > 0;
 
-        if ($pedidoBalcaoInformado === 'Sim') {
+        if ($operadorAutenticado) {
+            $idEdicaoPost = (int) $this->request->postString('id_edicao', '0');
+            $idEdicaoQuery = (int) $this->request->queryString('id_edicao', '0');
+            $idEdicaoInformado = $idEdicaoPost > 0 ? $idEdicaoPost : $idEdicaoQuery;
+            if ($idEdicaoInformado > 0) {
+                Session::remove('id_mesa');
+                Session::remove('nome_mesa');
+                Session::remove('id_ab_mesa');
+                Session::remove('pedido_balcao');
+                Session::remove('sessao_usuario');
+                Session::set('id_edicao', $idEdicaoInformado);
+            }
+
+            $pedidoBalcaoPost = trim($this->request->postString('pedido_balcao', ''));
+            $pedidoBalcaoQuery = trim($this->request->queryString('pedido_balcao', ''));
+            $pedidoBalcaoInformado = $pedidoBalcaoPost !== '' ? $pedidoBalcaoPost : $pedidoBalcaoQuery;
+
+            if ($pedidoBalcaoInformado === 'Sim' || mb_strtoupper($pedidoBalcaoInformado, 'UTF-8') === 'BALCÃO') {
+                Session::remove('id_mesa');
+                Session::remove('nome_mesa');
+                Session::remove('id_ab_mesa');
+                Session::remove('id_edicao');
+                Session::remove('sessao_usuario');
+                Session::set('pedido_balcao', 'BALCÃO');
+            } elseif ($this->request->post('pedido_balcao') !== null && $pedidoBalcaoPost === '') {
+                Session::remove('pedido_balcao');
+            }
+
+            $idMesaPost = (int) $this->request->postString('id_mesa', '0');
+            $idMesaQuery = (int) $this->request->queryString('id_mesa', '0');
+            $idMesa = $idMesaPost > 0 ? $idMesaPost : $idMesaQuery;
+
+            if ($idMesa > 0) {
+                Session::remove('pedido_balcao');
+                Session::remove('id_edicao');
+                Session::set('id_mesa', $idMesa);
+            } else {
+                $idMesa = (int) Session::get('id_mesa', 0);
+            }
+        } else {
+            Session::remove('id_edicao');
+            Session::remove('pedido_balcao');
             Session::remove('id_mesa');
             Session::remove('nome_mesa');
             Session::remove('id_ab_mesa');
-            Session::remove('sessao_usuario');
-            Session::set('pedido_balcao', 'Sim');
-        } elseif ($this->request->post('pedido_balcao') !== null && $pedidoBalcaoPost === '') {
-            Session::remove('pedido_balcao');
+            $idMesa = 0;
         }
 
-        $idMesaPost = (int) $this->request->postString('id_mesa', '0');
-        $idMesaQuery = (int) $this->request->queryString('id_mesa', '0');
-        $idMesa = $idMesaPost > 0 ? $idMesaPost : $idMesaQuery;
-
-        if ($idMesa > 0) {
-            Session::remove('pedido_balcao');
-            Session::set('id_mesa', $idMesa);
-        } else {
-            $idMesa = (int) Session::get('id_mesa', 0);
-        }
-
-        $pedidoBalcaoAtivo = ((string) Session::get('pedido_balcao', '')) === 'Sim';
+        $idEdicaoAtivo = (int) Session::get('id_edicao', 0);
+        $balcaoSessaoRaw = (string) Session::get('pedido_balcao', '');
+        $pedidoBalcaoAtivo = $balcaoSessaoRaw === 'Sim' || mb_strtoupper($balcaoSessaoRaw, 'UTF-8') === 'BALCÃO';
 
         $nomeMesa = '';
         $idAbMesa = 0;
@@ -74,7 +104,7 @@ final class HomeController extends Controller
             Session::set('id_ab_mesa', 0);
         }
 
-        $incluirNaoDelivery = $idMesa > 0 || $pedidoBalcaoAtivo;
+        $incluirNaoDelivery = $idMesa > 0 || $pedidoBalcaoAtivo || $idEdicaoAtivo > 0;
         $situacaoFuncionamento = (new Funcionamento())->situacao();
         if ($incluirNaoDelivery) {
             $situacaoFuncionamento['aberto'] = true;
@@ -94,6 +124,7 @@ final class HomeController extends Controller
             'nomeMesaSessao' => $nomeMesa,
             'idAbMesaSessao' => $idAbMesa,
             'pedidoBalcaoSessao' => $pedidoBalcaoAtivo,
+            'idEdicaoSessao' => $idEdicaoAtivo,
         ]);
     }
 }

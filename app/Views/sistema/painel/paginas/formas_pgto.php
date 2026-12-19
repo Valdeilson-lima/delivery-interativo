@@ -18,10 +18,16 @@
 			<form id="form">
 				<div class="modal-body">
 					<div class="row">
-						<div class="col-md-12">
+						<div class="col-md-8">
 							<div class="form-group">
 								<label for="nome">Nome</label>
 								<input type="text" class="form-control" id="nome" name="nome" placeholder="Nome" required>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label for="taxa">Taxa % (se houver)</label>
+								<input type="number" step="0.01" class="form-control" id="taxa" name="taxa" placeholder="0" min="0" max="100" value="0">
 							</div>
 						</div>
 					</div>

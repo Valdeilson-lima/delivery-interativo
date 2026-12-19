@@ -2,6 +2,7 @@
 $pag = 'pedidos';
 $segundos = (int) ($segundosAtualizar ?? 30000);
 $entregadoresLista = is_array($entregadores ?? null) ? $entregadores : [];
+$formasPgtoLista = is_array($formasPgto ?? null) ? $formasPgto : [];
 ?>
 
 <div class="" style="padding:15px; margin-top: -5px">
@@ -12,6 +13,7 @@ $entregadoresLista = is_array($entregadores ?? null) ? $entregadores : [];
 				<small>
 					<a title="Todas as Vendas" class="text-muted" href="#" onclick="buscarContas(''); return false;"><span>Todos(<span id="todos_pedidos"></span>)</span></a> /
 					<a title="Pedidos Iniciados" class="text-muted" href="#" onclick="buscarContas('Iniciado'); return false;"><i class="fa fa-square text-primary"></i> <span>Iniciado(<span id="ini_pedidos"></span>)</span></a> /
+					<a title="Pedidos Aceitos" class="text-muted" href="#" onclick="buscarContas('Aceito'); return false;"><i class="fa fa-square text-info"></i> <span>Aceito(<span id="ace_pedidos"></span>)</span></a> /
 					<a title="Pedidos em Preparo" class="text-muted" href="#" onclick="buscarContas('Preparando'); return false;"><i class="fa fa-square text-danger"></i> <span>Preparando(<span id="prep_pedidos"></span>)</span></a> /
 					<a title="Pedidos em Rota de Entrega" class="text-muted" href="#" onclick="buscarContas('Entrega'); return false;"><i class="fa fa-square text-laranja"></i> <span>Em Rota Entrega(<span id="ent_pedidos"></span>)</span></a>
 				</small>
@@ -62,10 +64,17 @@ $entregadoresLista = is_array($entregadores ?? null) ? $entregadores : [];
 					<div class="row">
 						<div class="col-md-8">
 							<select class="form-control" id="pgto" name="pgto" style="width:100%;">
-								<option value="Pix">Pix</option>
-								<option value="Dinheiro">Dinheiro</option>
-								<option value="Cartão de Débito">Cartão de Débito</option>
-								<option value="Cartão de Crédito">Cartão de Crédito</option>
+								<?php if (!empty($formasPgtoLista)): ?>
+									<?php foreach ($formasPgtoLista as $fp): ?>
+										<?php $nomeFp = (string) ($fp['nome'] ?? ''); ?>
+										<option value="<?= $e($nomeFp) ?>"><?= $e($nomeFp) ?></option>
+									<?php endforeach; ?>
+								<?php else: ?>
+									<option value="Pix">Pix</option>
+									<option value="Dinheiro">Dinheiro</option>
+									<option value="Cartão de Débito">Cartão de Débito</option>
+									<option value="Cartão de Crédito">Cartão de Crédito</option>
+								<?php endif; ?>
 							</select>
 							<input type="hidden" name="id" id="id_baixar">
 						</div>

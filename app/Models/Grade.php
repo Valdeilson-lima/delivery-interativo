@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use Throwable;
 
 final class Grade
 {
@@ -32,7 +33,24 @@ final class Grade
     }
 
     /**
-     * Retorna as grades ativas de um produto já com seus itens ativos carregados.
+     * @return array<string, mixed>|null
+     */
+    public function buscarPorId(int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM grades WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Retorna as grades ativas de um produto já com seus itens ativos carregados (sem N+1).
      *
      * @return list<array<string, mixed>>
      */
@@ -43,15 +61,24 @@ final class Grade
             return [];
         }
 
+        $gradeIds = array_map(static fn(array $g): int => (int) ($g['id'] ?? 0), $grades);
+        $placeholders = implode(',', array_fill(0, count($gradeIds), '?'));
+        $pdo = Database::connection();
+        $stmtItens = $pdo->prepare(
+            "SELECT * FROM itens_grade WHERE grade IN ({$placeholders}) AND ativo = 'Sim' ORDER BY id ASC"
+        );
+        $stmtItens->execute($gradeIds);
+
+        $itensPorGrade = [];
+        foreach ($stmtItens->fetchAll() as $item) {
+            $item['valor'] = (float) ($item['valor'] ?? 0);
+            $item['valor_formatado'] = Variacao::formatarValor($item['valor']);
+            $itensPorGrade[(int) ($item['grade'] ?? 0)][] = $item;
+        }
+
         foreach ($grades as &$grade) {
             $gradeId = (int) ($grade['id'] ?? 0);
-            $itens = $this->listarItensPorGrade($gradeId, true);
-            foreach ($itens as &$item) {
-                $item['valor'] = (float) ($item['valor'] ?? 0);
-                $item['valor_formatado'] = Variacao::formatarValor($item['valor']);
-            }
-            unset($item);
-            $grade['itens'] = $itens;
+            $grade['itens'] = $itensPorGrade[$gradeId] ?? [];
         }
         unset($grade);
 
@@ -144,8 +171,18 @@ final class Grade
         }
 
         $pdo = Database::connection();
-        $pdo->prepare('DELETE FROM itens_grade WHERE grade = :grade')->execute([':grade' => $id]);
-        $pdo->prepare('DELETE FROM grades WHERE id = :id')->execute([':id' => $id]);
+        $pdo->beginTransaction();
+
+        try {
+            $pdo->prepare('DELETE FROM itens_grade WHERE grade = :grade')->execute([':grade' => $id]);
+            $pdo->prepare('DELETE FROM grades WHERE id = :id')->execute([':id' => $id]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

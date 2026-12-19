@@ -93,12 +93,12 @@
 								<?php if (!$esgotado): ?>
 									<input class="form-check-input" type="checkbox" value="<?= $e((string) $idProduto) ?>" id="seletor-<?= $e((string) $idProduto) ?>" onchange="selecionar(<?= $js((string) $idProduto) ?>)" style="margin-top: 5px">
 								<?php endif; ?>
-								<small <?= $esgotado ? '' : 'onclick="selectPizzas(' . $e($js((string) $idProduto)) . ')" style="cursor:pointer;"' ?>> <?= $e((string) ($produto['nome'] ?? '')) ?></small>
+								<small <?= $esgotado ? '' : 'onclick="selectPizzas(' . $js((string) $idProduto) . ')" style="cursor:pointer;"' ?>> <?= $e((string) ($produto['nome'] ?? '')) ?></small>
 							</div>
 
-							<div <?= $esgotado ? '' : 'onclick="selectPizzas(' . $e($js((string) $idProduto)) . ')" style="cursor:pointer;"' ?> class="subtitulo-item-menor" style="color:#450703"><?= $e((string) ($produto['descricao'] ?? '')) ?></div>
+							<div <?= $esgotado ? '' : 'onclick="selectPizzas(' . $js((string) $idProduto) . ')" style="cursor:pointer;"' ?> class="subtitulo-item-menor" style="color:#450703"><?= $e((string) ($produto['descricao'] ?? '')) ?></div>
 
-							<span <?= $esgotado ? '' : 'onclick="selectPizzas(' . $e($js((string) $idProduto)) . ')" style="cursor:pointer;"' ?> class="valor-item-maior">
+							<span <?= $esgotado ? '' : 'onclick="selectPizzas(' . $js((string) $idProduto) . ')" style="cursor:pointer;"' ?> class="valor-item-maior">
 								<?php if (!empty($variacoesProduto)): ?>
 									<?php foreach ($variacoesProduto as $idx => $vp): ?>
 										<span style="font-size:10px">(<?= $e((string) ($vp['sigla'] ?? '')) ?>) R$ <?= $e((string) ($vp['valor_formatado'] ?? '0,00')) ?><?= $idx < count($variacoesProduto) - 1 ? ' / ' : '' ?></span>
@@ -111,7 +111,7 @@
 					</div>
 
 					<div class="col-2" style="margin-top: 10px;" align="right">
-						<img <?= $esgotado ? '' : 'onclick="selectPizzas(' . $e($js((string) $idProduto)) . ')" style="cursor:pointer;"' ?> src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="60px" height="60px">
+						<img <?= $esgotado ? '' : 'onclick="selectPizzas(' . $js((string) $idProduto) . ')" style="cursor:pointer;"' ?> src="<?= $e($asset('painel/images/produtos/' . $fotoProduto)) ?>" width="60px" height="60px">
 					</div>
 				</div>
 			</li>

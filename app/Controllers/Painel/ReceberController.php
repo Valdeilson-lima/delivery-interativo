@@ -10,7 +10,7 @@ final class ReceberController extends BasePainelController
 {
     public function listar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('receber') === null) {
             return;
         }
 
@@ -74,7 +74,7 @@ final class ReceberController extends BasePainelController
 
     public function salvar(): void
     {
-        $usuario = $this->exigirAutenticacao();
+        $usuario = $this->exigirPermissao('receber');
         if ($usuario === null) {
             return;
         }
@@ -86,6 +86,9 @@ final class ReceberController extends BasePainelController
         $dataVenc = $this->normalizarDataIso($this->request->postString('data_venc'), date('Y-m-d'));
         $dataPgtoRaw = trim($this->request->postString('data_pgto'));
         $dataPgto = $dataPgtoRaw !== '' ? $this->normalizarDataIso($dataPgtoRaw, '') : null;
+        $frequencia = max(0, (int) $this->request->postString('frequencia', '0'));
+        $formaPgto = trim($this->request->postString('forma_pgto', ''));
+        $obs = trim($this->request->postString('obs', ''));
 
         if ($descricao === '') {
             $this->text('Insira uma descrição!');
@@ -115,6 +118,9 @@ final class ReceberController extends BasePainelController
             'pessoa' => $pessoa,
             'data_venc' => $dataVenc,
             'data_pgto' => $dataPgto !== '' ? $dataPgto : null,
+            'frequencia' => $frequencia,
+            'forma_pgto' => $formaPgto,
+            'obs' => $obs,
             'foto' => $upload['arquivo'],
             'usuario_id' => (int) $usuario['id'],
         ]);
@@ -124,7 +130,7 @@ final class ReceberController extends BasePainelController
 
     public function excluir(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('receber') === null) {
             return;
         }
 
@@ -145,7 +151,7 @@ final class ReceberController extends BasePainelController
 
     public function baixar(): void
     {
-        $usuario = $this->exigirAutenticacao();
+        $usuario = $this->exigirPermissao('receber');
         if ($usuario === null) {
             return;
         }

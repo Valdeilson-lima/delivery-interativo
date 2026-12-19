@@ -221,7 +221,18 @@ final class ConfiguracaoSistema
                 seletor_api = :seletor_api,
                 abrir_comprovante = :abrir_comprovante,
                 comissao_garcon = :comissao_garcon,
-                couvert = :couvert
+                couvert = :couvert,
+                abertura_caixa = :abertura_caixa,
+                multa_atraso = :multa_atraso,
+                juros_atraso = :juros_atraso,
+                marca_dagua = :marca_dagua,
+                assinatura_recibo = :assinatura_recibo,
+                mostrar_acessos = :mostrar_acessos,
+                mensagem_auto = :mensagem_auto,
+                entrar_automatico = :entrar_automatico,
+                mostrar_preloader = :mostrar_preloader,
+                ocultar_mobile = :ocultar_mobile,
+                api_merc = :api_merc
             WHERE id = :id'
         );
 
@@ -241,11 +252,24 @@ final class ConfiguracaoSistema
         $maisSaboresRaw = trim((string) ($dados['mais_sabores'] ?? $atual['mais_sabores']));
         $maisSabores = $maisSaboresRaw === 'Maior Valor' ? 'Maior Valor' : 'Média';
         $seletorApiRaw = trim((string) ($dados['seletor_api'] ?? $atual['seletor_api']));
-        $seletorApi = $seletorApiRaw === 'wm' ? 'wm' : 'menuia';
+        $seletorApi = in_array($seletorApiRaw, ['menuia', 'wm', 'newtek'], true) ? $seletorApiRaw : 'menuia';
         $abrirComprovante = (($dados['abrir_comprovante'] ?? $atual['abrir_comprovante']) === 'Sim') ? 'Sim' : 'Não';
         $comissaoGarcon = max(0, (int) ($dados['comissao_garcon'] ?? $atual['comissao_garcon']));
         $couvertRaw = str_replace(',', '.', trim((string) ($dados['couvert'] ?? $atual['couvert'])));
         $couvert = max(0.0, round((float) $couvertRaw, 2));
+        $aberturaCaixa = (($dados['abertura_caixa'] ?? $atual['abertura_caixa']) === 'Sim') ? 'Sim' : 'Não';
+        $multaAtrasoRaw = str_replace(',', '.', trim((string) ($dados['multa_atraso'] ?? $atual['multa_atraso'])));
+        $multaAtraso = max(0.0, round((float) $multaAtrasoRaw, 2));
+        $jurosAtrasoRaw = str_replace(',', '.', trim((string) ($dados['juros_atraso'] ?? $atual['juros_atraso'])));
+        $jurosAtraso = max(0.0, round((float) $jurosAtrasoRaw, 2));
+        $marcaDagua = (($dados['marca_dagua'] ?? $atual['marca_dagua']) === 'Não') ? 'Não' : 'Sim';
+        $assinaturaRecibo = (($dados['assinatura_recibo'] ?? $atual['assinatura_recibo']) === 'Sim') ? 'Sim' : 'Não';
+        $mostrarAcessos = (($dados['mostrar_acessos'] ?? $atual['mostrar_acessos']) === 'Não') ? 'Não' : 'Sim';
+        $mensagemAuto = (($dados['mensagem_auto'] ?? $atual['mensagem_auto']) === 'Sim') ? 'Sim' : 'Não';
+        $entrarAuto = (($dados['entrar_automatico'] ?? $atual['entrar_automatico']) === 'Sim') ? 'Sim' : 'Não';
+        $mostrarPreloader = (($dados['mostrar_preloader'] ?? $atual['mostrar_preloader']) === 'Sim') ? 'Sim' : 'Não';
+        $ocultarMobile = (($dados['ocultar_mobile'] ?? $atual['ocultar_mobile']) === 'Sim') ? 'Sim' : 'Não';
+        $apiMerc = trim((string) ($dados['api_merc'] ?? $atual['api_merc']));
 
         $stmt->execute([
             ':nome_sistema' => (string) ($dados['nome_sistema'] ?? $atual['nome_sistema']),
@@ -291,6 +315,17 @@ final class ConfiguracaoSistema
             ':abrir_comprovante' => $abrirComprovante,
             ':comissao_garcon' => $comissaoGarcon,
             ':couvert' => $couvert,
+            ':abertura_caixa' => $aberturaCaixa,
+            ':multa_atraso' => $multaAtraso,
+            ':juros_atraso' => $jurosAtraso,
+            ':marca_dagua' => $marcaDagua,
+            ':assinatura_recibo' => $assinaturaRecibo,
+            ':mostrar_acessos' => $mostrarAcessos,
+            ':mensagem_auto' => $mensagemAuto,
+            ':entrar_automatico' => $entrarAuto,
+            ':mostrar_preloader' => $mostrarPreloader,
+            ':ocultar_mobile' => $ocultarMobile,
+            ':api_merc' => $apiMerc,
             ':id' => (int) $atual['id'],
         ]);
     }
@@ -349,6 +384,17 @@ final class ConfiguracaoSistema
             'abrir_comprovante' => (string) ($row['abrir_comprovante'] ?? 'Não'),
             'comissao_garcon' => max(0, (int) ($row['comissao_garcon'] ?? 10)),
             'couvert' => round((float) ($row['couvert'] ?? 0), 2),
+            'abertura_caixa' => (string) ($row['abertura_caixa'] ?? 'Não'),
+            'multa_atraso' => round((float) ($row['multa_atraso'] ?? 0), 2),
+            'juros_atraso' => round((float) ($row['juros_atraso'] ?? 0), 2),
+            'marca_dagua' => (string) ($row['marca_dagua'] ?? 'Sim'),
+            'assinatura_recibo' => (string) ($row['assinatura_recibo'] ?? 'Não'),
+            'mostrar_acessos' => (string) ($row['mostrar_acessos'] ?? 'Sim'),
+            'mensagem_auto' => (string) ($row['mensagem_auto'] ?? 'Não'),
+            'entrar_automatico' => (string) ($row['entrar_automatico'] ?? 'Não'),
+            'mostrar_preloader' => (string) ($row['mostrar_preloader'] ?? 'Não'),
+            'ocultar_mobile' => (string) ($row['ocultar_mobile'] ?? 'Não'),
+            'api_merc' => (string) ($row['api_merc'] ?? ''),
         ];
     }
 }

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Core\Slug;
+use Throwable;
 
 final class Produto
 {
@@ -84,8 +85,16 @@ final class Produto
             $temEstoque = (string) ($p['tem_estoque'] ?? 'Não');
             $estoque = (int) ($p['estoque'] ?? 0);
             $valorVenda = (float) ($p['valor_venda'] ?? 0);
+            $valPromocional = (float) ($p['val_promocional'] ?? 0);
+            $emPromocao = ((string) ($p['promocao'] ?? 'Não')) === 'Sim' && $valPromocional > 0;
+            $valorEfetivo = $emPromocao ? $valPromocional : $valorVenda;
+            $descontoPerc = ($emPromocao && $valorVenda > 0 && $valPromocional < $valorVenda)
+                ? (int) round((($valorVenda - $valPromocional) / $valorVenda) * 100)
+                : 0;
 
-            $p['mostrar'] = ($temEstoque === 'Sim' && $estoque <= 0) ? 'ocultar' : '';
+            $esgotado = $temEstoque === 'Sim' && $estoque <= 0;
+            $p['esgotado'] = $esgotado;
+            $p['mostrar'] = $esgotado ? 'ocultar' : '';
             $p['url'] = trim((string) ($p['url'] ?? '')) !== ''
                 ? (string) $p['url']
                 : Slug::gerar((string) ($p['nome'] ?? ''));
@@ -93,8 +102,20 @@ final class Produto
                 ? (string) $p['foto']
                 : 'sem-foto.jpg';
             $p['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
+            $p['val_promocional'] = $valPromocional;
+            $p['val_promocional_formatado'] = Variacao::formatarValor($valPromocional);
+            $p['em_promocao'] = $emPromocao;
+            $p['valor_efetivo'] = $valorEfetivo;
+            $p['valor_efetivo_formatado'] = Variacao::formatarValor($valorEfetivo);
+            $p['valor_formatado'] = $p['valor_efetivo_formatado'];
+            $p['desconto_percentual'] = $descontoPerc;
 
             $vars = $variacoesPorProduto[$prodId] ?? [];
+            foreach ($vars as &$varItem) {
+                $varItem['valor_formatado'] = Variacao::formatarValor((float) ($varItem['valor'] ?? 0));
+            }
+            unset($varItem);
+            $p['variacoes'] = $vars;
             $p['tem_variacoes'] = !empty($vars);
             $p['tem_adicionais'] = isset($comAdicionais[$prodId]);
             $p['tem_ingredientes'] = isset($comIngredientes[$prodId]);
@@ -188,19 +209,6 @@ final class Produto
         $stmtGrades->execute($ids);
         $comGrades = array_flip(array_map('intval', $stmtGrades->fetchAll(\PDO::FETCH_COLUMN)));
 
-        $stmtVarGrades = $pdo->prepare(
-            "SELECT g.produto, ig.texto, ig.valor
-             FROM grades g
-             INNER JOIN itens_grade ig ON ig.grade = g.id AND ig.ativo = 'Sim'
-             WHERE g.produto IN ({$placeholders}) AND g.ativo = 'Sim' AND g.tipo_item = 'Variação'
-             ORDER BY g.id ASC, ig.id ASC"
-        );
-        $stmtVarGrades->execute($ids);
-        $varGradesPorProduto = [];
-        foreach ($stmtVarGrades->fetchAll() as $vg) {
-            $varGradesPorProduto[(int) $vg['produto']][] = $vg;
-        }
-
         foreach ($filtrados as &$p) {
             $prodId = (int) $p['id'];
             $slug = trim((string) ($p['url'] ?? '')) !== ''
@@ -209,7 +217,20 @@ final class Produto
 
             $p['url'] = $slug;
             $p['foto'] = trim((string) ($p['foto'] ?? '')) !== '' ? (string) $p['foto'] : 'sem-foto.jpg';
-            $p['valor_venda_formatado'] = Variacao::formatarValor((float) ($p['valor_venda'] ?? 0));
+            $valorVenda = (float) ($p['valor_venda'] ?? 0);
+            $valPromocional = (float) ($p['val_promocional'] ?? 0);
+            $emPromocao = ((string) ($p['promocao'] ?? 'Não')) === 'Sim' && $valPromocional > 0;
+            $valorEfetivo = $emPromocao ? $valPromocional : $valorVenda;
+            $descontoPerc = ($emPromocao && $valorVenda > 0 && $valPromocional < $valorVenda)
+                ? (int) round((($valorVenda - $valPromocional) / $valorVenda) * 100)
+                : 0;
+            $p['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
+            $p['val_promocional'] = $valPromocional;
+            $p['val_promocional_formatado'] = Variacao::formatarValor($valPromocional);
+            $p['em_promocao'] = $emPromocao;
+            $p['valor_efetivo'] = $valorEfetivo;
+            $p['valor_efetivo_formatado'] = Variacao::formatarValor($valorEfetivo);
+            $p['desconto_percentual'] = $descontoPerc;
             $p['descricao_curta'] = mb_strimwidth((string) ($p['descricao'] ?? ''), 0, 70, '...', 'UTF-8');
 
             if (isset($comVariacoes[$prodId])) {
@@ -230,19 +251,22 @@ final class Produto
      *
      * @return array<string, mixed>|null
      */
-    public function buscarPorUrl(string $url): ?array
+    public function buscarPorUrl(string $url, bool $apenasAtivos = true): ?array
     {
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            'SELECT
-                p.*,
-                COALESCE(c.url, \'\') AS url_categoria,
-                COALESCE(c.nome, \'\') AS nome_categoria
-             FROM produtos p
-             LEFT JOIN categorias c ON c.id = p.categoria
-             WHERE p.url = :url
-             LIMIT 1'
-        );
+        $sql = "SELECT
+                    p.*,
+                    COALESCE(c.url, '') AS url_categoria,
+                    COALESCE(c.nome, '') AS nome_categoria
+                 FROM produtos p
+                 LEFT JOIN categorias c ON c.id = p.categoria
+                 WHERE p.url = :url";
+        if ($apenasAtivos) {
+            $sql .= " AND p.ativo = 'Sim'";
+        }
+        $sql .= ' LIMIT 1';
+
+        $stmt = $pdo->prepare($sql);
         $stmt->execute([':url' => trim($url)]);
         $row = $stmt->fetch();
 
@@ -253,9 +277,42 @@ final class Produto
         $row['foto'] = trim((string) ($row['foto'] ?? '')) !== ''
             ? (string) $row['foto']
             : 'sem-foto.jpg';
-        $row['valor_venda_formatado'] = Variacao::formatarValor((float) ($row['valor_venda'] ?? 0));
+        $valorVenda = (float) ($row['valor_venda'] ?? 0);
+        $valPromocional = (float) ($row['val_promocional'] ?? 0);
+        $emPromocao = ((string) ($row['promocao'] ?? 'Não')) === 'Sim' && $valPromocional > 0;
+        $row['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
+        $row['val_promocional'] = $valPromocional;
+        $row['val_promocional_formatado'] = Variacao::formatarValor($valPromocional);
+        $row['em_promocao'] = $emPromocao;
+        $row['valor_efetivo'] = $emPromocao ? $valPromocional : $valorVenda;
 
         return $row;
+    }
+
+    /**
+     * Verifica se o produto possui adicionais, ingredientes ou guarnições ativos sem carregar todas as linhas.
+     */
+    public function possuiPersonalizacoes(int $produtoId): bool
+    {
+        if ($produtoId <= 0) {
+            return false;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            "SELECT (
+                EXISTS (SELECT 1 FROM adicionais WHERE produto = :p1 AND ativo = 'Sim')
+                OR EXISTS (SELECT 1 FROM ingredientes WHERE produto = :p2 AND ativo = 'Sim')
+                OR EXISTS (SELECT 1 FROM guarnicoes WHERE produto = :p3 AND ativo = 'Sim')
+            ) AS possui"
+        );
+        $stmt->execute([
+            ':p1' => $produtoId,
+            ':p2' => $produtoId,
+            ':p3' => $produtoId,
+        ]);
+
+        return filter_var($stmt->fetchColumn(), FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -285,7 +342,14 @@ final class Produto
         $row['foto'] = trim((string) ($row['foto'] ?? '')) !== ''
             ? (string) $row['foto']
             : 'sem-foto.jpg';
-        $row['valor_venda_formatado'] = Variacao::formatarValor((float) ($row['valor_venda'] ?? 0));
+        $valorVenda = (float) ($row['valor_venda'] ?? 0);
+        $valPromocional = (float) ($row['val_promocional'] ?? 0);
+        $emPromocao = ((string) ($row['promocao'] ?? 'Não')) === 'Sim' && $valPromocional > 0;
+        $row['valor_venda_formatado'] = Variacao::formatarValor($valorVenda);
+        $row['val_promocional'] = $valPromocional;
+        $row['val_promocional_formatado'] = Variacao::formatarValor($valPromocional);
+        $row['em_promocao'] = $emPromocao;
+        $row['valor_efetivo'] = $emPromocao ? $valPromocional : $valorVenda;
 
         return $row;
     }
@@ -295,9 +359,24 @@ final class Produto
      *
      * @return list<array<string, mixed>>
      */
-    public function listarAdmin(): array
+    public function listarAdmin(int $categoriaId = 0): array
     {
         $pdo = Database::connection();
+
+        if ($categoriaId > 0) {
+            $stmt = $pdo->prepare(
+                "SELECT
+                    p.*,
+                    COALESCE(c.nome, 'Sem Referência!') AS nome_categoria,
+                    COALESCE(c.mais_sabores, 'Não') AS mais_sabores
+                 FROM produtos p
+                 LEFT JOIN categorias c ON c.id = p.categoria
+                 WHERE p.categoria = :categoria
+                 ORDER BY p.id DESC"
+            );
+            $stmt->execute([':categoria' => $categoriaId]);
+            return $stmt->fetchAll();
+        }
 
         return $pdo->query(
             "SELECT
@@ -418,6 +497,7 @@ final class Produto
             : Slug::gerar($dados['nome']);
         $guarnicoes = max(0, (int) ($dados['guarnicoes'] ?? 0));
         $promocao = (($dados['promocao'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
+        $valPromocional = max(0.0, round((float) ($dados['val_promocional'] ?? 0), 2));
         $combo = (($dados['combo'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
         $delivery = (($dados['delivery'] ?? 'Sim') === 'Não') ? 'Não' : 'Sim';
         $preparado = (($dados['preparado'] ?? 'Sim') === 'Não') ? 'Não' : 'Sim';
@@ -425,10 +505,10 @@ final class Produto
         if ($id <= 0) {
             $stmt = $pdo->prepare(
                 'INSERT INTO produtos (
-                    nome, categoria, valor_compra, valor_venda, descricao,
+                    nome, categoria, valor_compra, valor_venda, val_promocional, descricao,
                     foto, estoque, nivel_estoque, tem_estoque, ativo, url, guarnicoes, promocao, combo, delivery, preparado
                 ) VALUES (
-                    :nome, :categoria, :valor_compra, :valor_venda, :descricao,
+                    :nome, :categoria, :valor_compra, :valor_venda, :val_promocional, :descricao,
                     :foto, 0, :nivel_estoque, :tem_estoque, :ativo, :url, :guarnicoes, :promocao, :combo, :delivery, :preparado
                 )'
             );
@@ -437,6 +517,7 @@ final class Produto
                 ':categoria' => $dados['categoria'],
                 ':valor_compra' => $dados['valor_compra'],
                 ':valor_venda' => $dados['valor_venda'],
+                ':val_promocional' => $valPromocional,
                 ':descricao' => $dados['descricao'],
                 ':foto' => $dados['foto'],
                 ':nivel_estoque' => $dados['nivel_estoque'],
@@ -458,6 +539,7 @@ final class Produto
                 categoria = :categoria,
                 valor_compra = :valor_compra,
                 valor_venda = :valor_venda,
+                val_promocional = :val_promocional,
                 descricao = :descricao,
                 foto = :foto,
                 nivel_estoque = :nivel_estoque,
@@ -475,6 +557,7 @@ final class Produto
             ':categoria' => $dados['categoria'],
             ':valor_compra' => $dados['valor_compra'],
             ':valor_venda' => $dados['valor_venda'],
+            ':val_promocional' => $valPromocional,
             ':descricao' => $dados['descricao'],
             ':foto' => $dados['foto'],
             ':nivel_estoque' => $dados['nivel_estoque'],
@@ -491,9 +574,30 @@ final class Produto
 
     public function excluir(int $id): void
     {
+        if ($id <= 0) {
+            return;
+        }
+
         $pdo = Database::connection();
-        $stmt = $pdo->prepare('DELETE FROM produtos WHERE id = :id');
-        $stmt->execute([':id' => $id]);
+        $pdo->beginTransaction();
+
+        try {
+            $pdo->prepare('DELETE FROM itens_grade WHERE produto = :id OR grade IN (SELECT id FROM grades WHERE produto = :id_grade)')
+                ->execute([':id' => $id, ':id_grade' => $id]);
+            $pdo->prepare('DELETE FROM grades WHERE produto = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM variacoes WHERE produto = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM ingredientes WHERE produto = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM adicionais WHERE produto = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM guarnicoes WHERE produto = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM produtos WHERE id = :id')->execute([':id' => $id]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function alterarStatus(int $id, string $ativo): void

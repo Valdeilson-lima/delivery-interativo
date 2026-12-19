@@ -7,7 +7,9 @@ namespace App\Controllers;
 use App\Controllers\Painel\BasePainelController;
 use App\Core\Session;
 use App\Models\Adicional;
+use App\Models\Anotacao;
 use App\Models\Bairro;
+use App\Models\Caixa;
 use App\Models\Cargo;
 use App\Models\Categoria;
 use App\Models\Cliente;
@@ -16,8 +18,10 @@ use App\Models\ContaPagar;
 use App\Models\ContaReceber;
 use App\Models\FormaPgto;
 use App\Models\Fornecedor;
+use App\Models\Frequencia;
 use App\Models\GrupoAcesso;
 use App\Models\Produto;
+use App\Models\Tarefa;
 use App\Models\Usuario;
 use App\Models\UsuarioPermissao;
 use App\Models\Venda;
@@ -35,6 +39,7 @@ final class PainelController extends BasePainelController
         'pedidos_esteira',
         'pedidos_mesa',
         'novo_pedido',
+        'caixas',
         'usuarios',
         'funcionarios',
         'clientes',
@@ -49,6 +54,7 @@ final class PainelController extends BasePainelController
         'cupons',
         'adicionais',
         'formas_pgto',
+        'frequencias',
         'produtos',
         'categorias',
         'estoque',
@@ -59,6 +65,10 @@ final class PainelController extends BasePainelController
         'pagar',
         'receber',
         'compras',
+        'comissoes',
+        'minhas_comissoes',
+        'tarefas',
+        'anotacoes',
     ];
 
     public function index(): void
@@ -90,6 +100,23 @@ final class PainelController extends BasePainelController
             return;
         }
 
+        $configSistema = (new ConfiguracaoSistema())->obter();
+        $idUsuarioLogado = (int) ($usuario['id'] ?? 0);
+        $caixaAbertoRow = (new Caixa())->buscarAbertoPorOperador($idUsuarioLogado);
+        $caixaAberto = $caixaAbertoRow !== null;
+
+        // Guard de abertura obrigatória de caixa (Módulo 18)
+        $paginasExigemCaixa = ['pagar', 'receber', 'compras', 'pedidos', 'pedidos_esteira', 'pedidos_mesa', 'novo_pedido'];
+        if (
+            ((string) ($configSistema['abertura_caixa'] ?? 'Não')) === 'Sim'
+            && !$visibilidade['eh_admin']
+            && !$caixaAberto
+            && in_array($pagina, $paginasExigemCaixa, true)
+        ) {
+            $this->redirect('sistema/painel?pagina=caixas&alerta_caixa=1');
+            return;
+        }
+
         $dataAtual = date('Y-m-d');
         $dataOntem = date('Y-m-d', strtotime('-1 day'));
         $dataInicioMes = date('Y-m-01');
@@ -104,12 +131,17 @@ final class PainelController extends BasePainelController
         }
         unset($ped);
 
+        $ehAdminOuGerente = in_array((string) ($usuario['nivel'] ?? ''), ['Administrador', 'Gerente'], true);
+
         $dadosPagina = [
             'usuario' => $usuario,
             'pagina' => $pagina,
             'permissoesClasses' => $classesPerm,
             'permissoesMenus' => $menusPerm,
             'ehAdmin' => $visibilidade['eh_admin'],
+            'ehAdminOuGerente' => $ehAdminOuGerente,
+            'caixaAberto' => $caixaAberto,
+            'alertaCaixa' => trim($this->request->queryString('alerta_caixa', '')) === '1',
             'dataAtual' => $dataAtual,
             'dataOntem' => $dataOntem,
             'dataInicioMes' => $dataInicioMes,
@@ -137,6 +169,8 @@ final class PainelController extends BasePainelController
             $dadosPagina['classeSaldoDia'] = $saldoTotalDia < 0 ? 'user1' : 'dollar2';
             $dadosPagina['dadosMesesDespesas'] = $pagarModel->totaisPagosMensaisPorAno($anoAtual);
             $dadosPagina['dadosMesesVendas'] = $vendaModel->totaisMensaisPorAno($anoAtual);
+            $dadosPagina['resumoTarefas'] = (new Tarefa())->resumoUsuario($idUsuarioLogado);
+            $dadosPagina['anotacoesHome'] = (new Anotacao())->listarParaHome($idUsuarioLogado);
         } elseif ($pagina === 'usuarios' || $pagina === 'funcionarios') {
             $dadosPagina['cargos'] = (new Cargo())->listarOrdenadoPorNome();
         } elseif ($pagina === 'clientes') {
@@ -147,15 +181,19 @@ final class PainelController extends BasePainelController
         } elseif ($pagina === 'pagar') {
             $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
             $dadosPagina['funcionarios'] = (new Usuario())->listarOrdenadoPorNome();
+            $dadosPagina['frequencias'] = (new Frequencia())->listarOrdenadoPorId();
+            $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
         } elseif ($pagina === 'receber') {
             $dadosPagina['clientes'] = (new Cliente())->listarOrdenadoPorNome();
+            $dadosPagina['frequencias'] = (new Frequencia())->listarOrdenadoPorId();
+            $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
         } elseif ($pagina === 'compras') {
             $dadosPagina['produtosComEstoque'] = (new Produto())->listarComEstoqueOrdenadoPorNome();
             $dadosPagina['fornecedores'] = (new Fornecedor())->listarOrdenadoPorNome();
         } elseif ($pagina === 'pedidos' || $pagina === 'pedidos_esteira' || $pagina === 'pedidos_mesa') {
-            $configSistema = (new ConfiguracaoSistema())->obter();
             $dadosPagina['segundosAtualizar'] = max(5, (int) ($configSistema['tempo_atualizar'] ?? 30)) * 1000;
             $dadosPagina['entregadores'] = (new Usuario())->listarEntregadores();
+            $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
         } elseif ($pagina === 'acessos') {
             $dadosPagina['gruposAcessos'] = (new GrupoAcesso())->listarOrdenadoPorId();
         } elseif ($pagina === 'banner_rotativo') {
@@ -166,7 +204,29 @@ final class PainelController extends BasePainelController
             $dadosPagina['garcons'] = $usuarioModel->listarGarcons();
             $dadosPagina['gerentes'] = $usuarioModel->listarGerentes();
             $dadosPagina['formasPgto'] = (new FormaPgto())->listarOrdenadoPorId();
-            $dadosPagina['idUsuarioLogado'] = (int) ($usuario['id'] ?? 0);
+            $dadosPagina['idUsuarioLogado'] = $idUsuarioLogado;
+        } elseif ($pagina === 'caixas') {
+            $usuarioModel = new Usuario();
+            $dadosPagina['operadoresCaixa'] = $ehAdminOuGerente
+                ? $usuarioModel->listarOperadoresCaixa()
+                : [['id' => $idUsuarioLogado, 'nome' => (string) ($usuario['nome'] ?? '')]];
+            $dadosPagina['ultimoValorFechamento'] = (new Caixa())->obterUltimoValorFechamento();
+            $dadosPagina['idUsuarioLogado'] = $idUsuarioLogado;
+        } elseif ($pagina === 'comissoes') {
+            $usuarioModel = new Usuario();
+            $dadosPagina['funcionariosComissao'] = $ehAdminOuGerente
+                ? $usuarioModel->listarOrdenadoPorNome()
+                : [['id' => $idUsuarioLogado, 'nome' => (string) ($usuario['nome'] ?? '')]];
+            $dadosPagina['idUsuarioLogado'] = $idUsuarioLogado;
+        } elseif ($pagina === 'minhas_comissoes') {
+            $dadosPagina['idUsuarioLogado'] = $idUsuarioLogado;
+        } elseif ($pagina === 'tarefas') {
+            $podeLancar = $visibilidade['eh_admin'] || (($classesPerm['lancar_tarefas'] ?? 'ocultar') === '');
+            $dadosPagina['podeLancarTarefas'] = $podeLancar;
+            $dadosPagina['usuariosTarefa'] = $podeLancar
+                ? (new Usuario())->listarOrdenadoPorNome()
+                : [['id' => $idUsuarioLogado, 'nome' => (string) ($usuario['nome'] ?? '')]];
+            $dadosPagina['idUsuarioLogado'] = $idUsuarioLogado;
         }
 
         $this->render('sistema/painel/index', $dadosPagina);
@@ -235,7 +295,7 @@ final class PainelController extends BasePainelController
 
     public function editarConfig(): void
     {
-        if ($this->exigirAutenticacao(true) === null) {
+        if ($this->exigirPermissao('configuracoes', true) === null) {
             return;
         }
 
@@ -321,6 +381,17 @@ final class PainelController extends BasePainelController
             'abrir_comprovante' => trim($this->request->postString('abrir_comprovante', 'Não')),
             'comissao_garcon' => (int) $this->request->postString('comissao_garcon', '10'),
             'couvert' => trim($this->request->postString('couvert', '0')),
+            'abertura_caixa' => trim($this->request->postString('abertura_caixa', 'Não')),
+            'multa_atraso' => trim($this->request->postString('multa_atraso', '0')),
+            'juros_atraso' => trim($this->request->postString('juros_atraso', '0')),
+            'marca_dagua' => trim($this->request->postString('marca_dagua', 'Sim')),
+            'assinatura_recibo' => trim($this->request->postString('assinatura_recibo', 'Não')),
+            'mostrar_acessos' => trim($this->request->postString('mostrar_acessos', 'Sim')),
+            'mensagem_auto' => trim($this->request->postString('mensagem_auto', 'Não')),
+            'entrar_automatico' => trim($this->request->postString('entrar_automatico', 'Não')),
+            'mostrar_preloader' => trim($this->request->postString('mostrar_preloader', 'Não')),
+            'ocultar_mobile' => trim($this->request->postString('ocultar_mobile', 'Não')),
+            'api_merc' => trim($this->request->postString('api_merc', '')),
         ]);
 
         $this->text('Editado com Sucesso');

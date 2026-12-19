@@ -98,7 +98,17 @@
 								<?php if ($descricaoProd !== ''): ?>
 									<div class="subtitulo-item-menor"><?= $e($descricaoProd) ?></div>
 								<?php endif; ?>
-								<span class="valor-item-maior"><?= $e((string) ($produto['resumo_valores'] ?? '')) ?></span>
+								<?php if (!empty($produto['em_promocao']) && empty($produto['tem_variacoes'])): ?>
+									<span class="valor-item-maior">
+										<span class="text-success fw-bold">R$ <?= $e((string) ($produto['val_promocional_formatado'] ?? '0,00')) ?></span>
+										<del class="text-danger ms-1" style="font-size:12px;">R$ <?= $e((string) ($produto['valor_venda_formatado'] ?? '0,00')) ?></del>
+										<?php if ((int) ($produto['desconto_percentual'] ?? 0) > 0): ?>
+											<span class="badge bg-danger ms-1" style="font-size:10px;">-<?= (int) $produto['desconto_percentual'] ?>%</span>
+										<?php endif; ?>
+									</span>
+								<?php else: ?>
+									<span class="valor-item-maior"><?= $e((string) ($produto['resumo_valores'] ?? '')) ?></span>
+								<?php endif; ?>
 							</div>
 						</div>
 						<div class="col-2" style="margin-top: 10px;" align="right">

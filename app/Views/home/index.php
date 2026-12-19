@@ -10,6 +10,10 @@ $promocoesLista = is_array($promocoes ?? null) ? $promocoes : [];
 $idMesaAtiva = (int) ($idMesaSessao ?? 0);
 $nomeMesaAtiva = (string) ($nomeMesaSessao ?? '');
 $ehPedidoBalcao = !empty($pedidoBalcaoSessao);
+$idEdicaoAtivo = (int) ($idEdicaoSessao ?? 0);
+$tituloSecaoCardapio = $idEdicaoAtivo > 0
+    ? 'Editando Pedido #' . $idEdicaoAtivo
+    : ($idMesaAtiva > 0 ? 'Pedido Mesa' : ($ehPedidoBalcao ? 'Pedido Balcão' : 'Nosso Cardápio'));
 ?>
 
 <link rel="stylesheet" href="<?= $e($asset('css/style_cards_index.css')) ?>">
@@ -44,7 +48,9 @@ $ehPedidoBalcao = !empty($pedidoBalcaoSessao);
 		<div class="container-fluid">
 			<a class="navbar-brand" href="<?= $e($url('')) ?>">
 				<img src="<?= $e($asset('img/' . ($configSistema['logo_sistema'] ?? 'logo.png'))) ?>" alt="" width="30" height="30" class="d-inline-block align-text-top">
-				<?php if ($idMesaAtiva > 0 && $nomeMesaAtiva !== ''): ?>
+				<?php if ($idEdicaoAtivo > 0): ?>
+					<span class="badge bg-info text-dark ms-1">Editando Pedido #<?= $idEdicaoAtivo ?></span>
+				<?php elseif ($idMesaAtiva > 0 && $nomeMesaAtiva !== ''): ?>
 					<span class="badge bg-danger ms-1"><?= $e($nomeMesaAtiva) ?></span>
 				<?php elseif ($ehPedidoBalcao): ?>
 					<span class="badge bg-primary ms-1">Pedido Balcão</span>
@@ -54,7 +60,9 @@ $ehPedidoBalcao = !empty($pedidoBalcaoSessao);
 			</a>
 
 			<div class="d-flex align-items-center gap-2">
-				<?php if ($idMesaAtiva > 0): ?>
+				<?php if ($idEdicaoAtivo > 0): ?>
+					<a href="<?= $e($url('?sair_edicao=1')) ?>" class="btn btn-outline-secondary btn-sm" style="font-size:11px; padding:2px 8px;">Sair da Edição</a>
+				<?php elseif ($idMesaAtiva > 0): ?>
 					<a href="<?= $e($url('?sair_mesa=1')) ?>" class="btn btn-outline-secondary btn-sm" style="font-size:11px; padding:2px 8px;">Sair da Mesa</a>
 				<?php elseif ($ehPedidoBalcao): ?>
 					<a href="<?= $e($url('?sair_balcao=1')) ?>" class="btn btn-outline-secondary btn-sm" style="font-size:11px; padding:2px 8px;">Sair do Balcão</a>
@@ -96,7 +104,7 @@ $ehPedidoBalcao = !empty($pedidoBalcaoSessao);
 	<div class="container-xxl py-5 margin_top_web" style="margin-bottom: 60px; margin-top: 20px;">
 		<div class="margem_container">
 			<div class="text-center ocultar-mobile" style="margin-bottom: 15px">
-				<h5 class="section-title ff-secondary text-center text-primary fw-normal"><span style="color:#FEA116">Nosso Cardápio</span></h5>
+				<h5 class="section-title ff-secondary text-center text-primary fw-normal"><span style="color:#FEA116"><?= $e($tituloSecaoCardapio) ?></span></h5>
 			</div>
 			<div class="tab-class text-center">
 				<ul class="nav nav-pills d-inline-flex justify-content-center border-bottom mb-4" style="width:100%;">
@@ -186,14 +194,30 @@ $ehPedidoBalcao = !empty($pedidoBalcaoSessao);
 					<div id="tab-3" class="tab-pane fade show p-0">
 						<div class="row g-4">
 							<?php foreach ($promocoesLista as $prodPromo): ?>
+								<?php
+								$emPromo = !empty($prodPromo['em_promocao']);
+								$descPerc = (int) ($prodPromo['desconto_percentual'] ?? 0);
+								?>
 								<div class="col-md-6">
 									<a href="<?= $e($url((string) $prodPromo['rota_destino'])) ?>" class="link-neutro">
 										<div class="d-flex align-items-center">
 											<img class="flex-shrink-0 img-fluid" src="<?= $e($asset('painel/images/produtos/' . (string) $prodPromo['foto'])) ?>" alt="" style="width: 70px;">
 											<div class="w-100 d-flex flex-column text-start ps-4">
-												<span class="d-flex justify-content-between border-bottom pb-2">
-													<span class="titulo_itens" style="color:#2d2e2e;"><?= $e((string) $prodPromo['nome']) ?></span>
-													<span class="text-primary valor_itens"><span class="ocultar-mobile">R$ </span><?= $e((string) $prodPromo['valor_venda_formatado']) ?></span>
+												<span class="d-flex justify-content-between align-items-center border-bottom pb-2">
+													<span class="titulo_itens" style="color:#2d2e2e;">
+														<?= $e((string) $prodPromo['nome']) ?>
+														<?php if ($descPerc > 0): ?>
+															<span class="badge bg-danger ms-1" style="font-size:10px;">-<?= $descPerc ?>%</span>
+														<?php endif; ?>
+													</span>
+													<span class="text-primary valor_itens">
+														<?php if ($emPromo): ?>
+															<del class="text-muted me-1" style="font-size:11px;">R$ <?= $e((string) $prodPromo['valor_venda_formatado']) ?></del>
+															<span class="text-success fw-bold"><span class="ocultar-mobile">R$ </span><?= $e((string) $prodPromo['val_promocional_formatado']) ?></span>
+														<?php else: ?>
+															<span class="ocultar-mobile">R$ </span><?= $e((string) $prodPromo['valor_venda_formatado']) ?>
+														<?php endif; ?>
+													</span>
 												</span>
 												<small class="fst-italic subtitulo_itens" style="color:#474747"><?= $e((string) $prodPromo['descricao_curta']) ?></small>
 											</div>

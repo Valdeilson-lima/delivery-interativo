@@ -159,6 +159,8 @@ $temVarStr = !empty($temVariacaoGrade) ? 'Sim' : 'Não';
 			success: function (mensagem) {
 				if (mensagem.trim() === 'Alterado com Sucesso') {
 					listarItens();
+				} else if (mensagem.trim() !== '') {
+					showToast(mensagem);
 				}
 			}
 		});

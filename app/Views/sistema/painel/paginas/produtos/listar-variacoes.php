@@ -15,7 +15,9 @@
 		$id = (int) $v['id'];
 		$nome = (string) ($v['nome'] ?? '');
 		$sigla = (string) ($v['sigla'] ?? '');
+		$valorNum = (string) ($v['valor'] ?? '0');
 		$valorF = (string) ($v['valor_formatado'] ?? '0,00');
+		$idVarCat = (int) ($v['id_variacao_cat'] ?? 0);
 		$ativo = (string) ($v['ativo'] ?? 'Sim');
 
 		if ($ativo === 'Sim') {
@@ -35,6 +37,8 @@
 			<td class="esc"><?= $e($sigla) ?></td>
 			<td class="esc">R$ <?= $e($valorF) ?></td>
 			<td>
+				<big><a href="#" onclick="editarVa(<?= $js($id) ?>, <?= $js($idVarCat) ?>, <?= $js($valorNum) ?>, <?= $js($nome) ?>); return false;" title="Editar Variação"><i class="fa fa-edit text-primary"></i></a></big>
+
 				<li class="dropdown head-dpdn2" style="display: inline-block;">
 					<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
 					<ul class="dropdown-menu" style="margin-left:-230px;">

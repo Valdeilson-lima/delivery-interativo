@@ -106,6 +106,42 @@ $dadosMesesVendas = array_map(static fn(mixed $valor): float => (float) $valor, 
 		<div class="clearfix"> </div>
 	</div>
 
+	<?php
+	$resumoTar = is_array($resumoTarefas ?? null) ? $resumoTarefas : ['atrasadas' => 0, 'pendentes' => 0, 'hoje' => 0];
+	$anotacoesLista = is_array($anotacoesHome ?? null) ? $anotacoesHome : [];
+	?>
+	<div class="row" style="margin-top: 20px;">
+		<div class="col-md-5">
+			<div class="bs-example widget-shadow" style="padding:15px;">
+				<h4 style="margin-top:0;"><i class="fa fa-calendar text-primary"></i> Minhas Tarefas</h4>
+				<hr style="margin:8px 0;">
+				<p style="margin-bottom:6px;">
+					<span class="label label-danger">Atrasadas: <?= (int) ($resumoTar['atrasadas'] ?? 0) ?></span>
+					<span class="label label-warning" style="margin-left:6px;">Pendentes: <?= (int) ($resumoTar['pendentes'] ?? 0) ?></span>
+					<span class="label label-info" style="margin-left:6px;">Hoje: <?= (int) ($resumoTar['hoje'] ?? 0) ?></span>
+				</p>
+				<a href="<?= $e($url('sistema/painel?pagina=tarefas')) ?>" class="btn btn-xs btn-primary" style="margin-top:6px;">Abrir Agenda de Tarefas</a>
+			</div>
+		</div>
+		<div class="col-md-7">
+			<div class="bs-example widget-shadow" style="padding:15px;">
+				<h4 style="margin-top:0;"><i class="fa fa-sticky-note text-warning"></i> Anotações Fixadas</h4>
+				<hr style="margin:8px 0;">
+				<?php if (!empty($anotacoesLista)): ?>
+					<?php foreach ($anotacoesLista as $anot): ?>
+						<div style="border-bottom:1px solid #eee; padding:6px 0;">
+							<b><?= $e((string) ($anot['titulo'] ?? '')) ?></b>
+							<small class="text-muted"> — <?= $e((string) ($anot['nome_usuario'] ?? '')) ?></small>
+							<div style="font-size:12px; color:#555; margin-top:2px;"><?= nl2br($e(mb_strimwidth(strip_tags((string) ($anot['msg'] ?? '')), 0, 220, '...'))) ?></div>
+						</div>
+					<?php endforeach; ?>
+				<?php else: ?>
+					<small class="text-muted">Nenhuma anotação fixada na home.</small>
+				<?php endif; ?>
+			</div>
+		</div>
+	</div>
+
 </div>
 
 <!-- for index page weekly sales java script -->

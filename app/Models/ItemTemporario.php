@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use Throwable;
 
 final class ItemTemporario
 {
@@ -124,130 +125,251 @@ final class ItemTemporario
         $stmt->execute([':sessao' => $sessao]);
     }
 
+    /**
+     * Salva ou atualiza a seleção de um item de grade usando preço, tipo, tipagem e limites
+     * autoritativos do banco de dados (nunca confiando nos valores enviados pelo cliente).
+     */
     public function salvarItemGrade(
         string $sessao,
         int $itemId,
         int $gradeId,
-        float $valor,
-        string $tipo,
-        int $quantidade,
-        string $tipagem
-    ): void {
+        float $valor = 0.0,
+        string $tipo = '',
+        int $quantidade = 1,
+        string $tipagem = ''
+    ): string {
         if ($sessao === '' || $itemId <= 0 || $gradeId <= 0) {
-            return;
+            return 'Item inválido!';
         }
 
         $pdo = Database::connection();
 
-        if ($tipo === '1 de Cada') {
-            $check = $pdo->prepare(
-                'SELECT id FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao AND id_item = :id_item LIMIT 1'
-            );
-            $check->execute([
-                ':grade' => $gradeId,
-                ':sessao' => $sessao,
-                ':id_item' => $itemId,
-            ]);
-            if ($check->fetch() !== false) {
-                $pdo->prepare(
-                    'DELETE FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao AND id_item = :id_item'
-                )->execute([
+        $stmtAuth = $pdo->prepare(
+            "SELECT
+                ig.id,
+                ig.produto,
+                ig.grade,
+                ig.valor,
+                ig.limite AS limite_item,
+                g.tipo_item,
+                g.valor_item AS tipagem,
+                g.limite AS limite_grade
+             FROM itens_grade ig
+             INNER JOIN grades g ON g.id = ig.grade
+             WHERE ig.id = :item_id
+               AND ig.grade = :grade_id
+               AND ig.ativo = 'Sim'
+               AND g.ativo = 'Sim'
+             LIMIT 1"
+        );
+        $stmtAuth->execute([
+            ':item_id' => $itemId,
+            ':grade_id' => $gradeId,
+        ]);
+        $itemAuth = $stmtAuth->fetch();
+        if (!is_array($itemAuth)) {
+            return 'Item de grade não encontrado ou inativo!';
+        }
+
+        $tipoAutoritativo = trim((string) ($itemAuth['tipo_item'] ?? ''));
+        $tipagemAutoritativa = trim((string) ($itemAuth['tipagem'] ?? ''));
+        $valorAutoritativo = $tipagemAutoritativa === 'Sem Valor'
+            ? 0.0
+            : max(0.0, round((float) ($itemAuth['valor'] ?? 0), 2));
+        $limiteItem = max(0, (int) ($itemAuth['limite_item'] ?? 0));
+        $limiteGrade = max(0, (int) ($itemAuth['limite_grade'] ?? 0));
+
+        $pdo->beginTransaction();
+
+        try {
+            if ($tipoAutoritativo === '1 de Cada') {
+                $check = $pdo->prepare(
+                    'SELECT id FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao AND id_item = :id_item LIMIT 1'
+                );
+                $check->execute([
                     ':grade' => $gradeId,
                     ':sessao' => $sessao,
                     ':id_item' => $itemId,
                 ]);
-                return;
+                if ($check->fetch() !== false) {
+                    $pdo->prepare(
+                        'DELETE FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao AND id_item = :id_item'
+                    )->execute([
+                        ':grade' => $gradeId,
+                        ':sessao' => $sessao,
+                        ':id_item' => $itemId,
+                    ]);
+                    $pdo->commit();
+                    return 'Alterado com Sucesso';
+                }
+
+                if ($limiteGrade > 0) {
+                    $cntStmt = $pdo->prepare(
+                        'SELECT COUNT(*) FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao'
+                    );
+                    $cntStmt->execute([':grade' => $gradeId, ':sessao' => $sessao]);
+                    if ((int) $cntStmt->fetchColumn() >= $limiteGrade) {
+                        $pdo->rollBack();
+                        return "O limite para essa escolha é de {$limiteGrade} itens!";
+                    }
+                }
+
+                $quantidade = 1;
+            } elseif ($tipoAutoritativo === 'Único' || $tipoAutoritativo === 'Variação') {
+                $quantidade = 1;
+                $pdo->prepare(
+                    'DELETE FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao'
+                )->execute([
+                    ':grade' => $gradeId,
+                    ':sessao' => $sessao,
+                ]);
+            } elseif ($quantidade <= 0) {
+                $pdo->prepare(
+                    'DELETE FROM temp WHERE id_item = :id_item AND carrinho = 0 AND sessao = :sessao AND grade = :grade'
+                )->execute([
+                    ':id_item' => $itemId,
+                    ':sessao' => $sessao,
+                    ':grade' => $gradeId,
+                ]);
+                $pdo->commit();
+                return 'Alterado com Sucesso';
+            } else {
+                if ($limiteItem > 0 && $quantidade > $limiteItem) {
+                    $pdo->rollBack();
+                    return "A quantidade deste item não pode ser maior que {$limiteItem}!";
+                }
+
+                if ($limiteGrade > 0) {
+                    $sumStmt = $pdo->prepare(
+                        'SELECT COALESCE(SUM(GREATEST(1, COALESCE(quantidade, 1))), 0)
+                         FROM temp
+                         WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao AND id_item <> :id_item'
+                    );
+                    $sumStmt->execute([
+                        ':grade' => $gradeId,
+                        ':sessao' => $sessao,
+                        ':id_item' => $itemId,
+                    ]);
+                    $outros = (int) $sumStmt->fetchColumn();
+                    if (($outros + $quantidade) > $limiteGrade) {
+                        $pdo->rollBack();
+                        return "O limite para esta seção é de {$limiteGrade} itens!";
+                    }
+                }
+
+                $pdo->prepare(
+                    'DELETE FROM temp WHERE id_item = :id_item AND carrinho = 0 AND sessao = :sessao AND grade = :grade'
+                )->execute([
+                    ':id_item' => $itemId,
+                    ':sessao' => $sessao,
+                    ':grade' => $gradeId,
+                ]);
             }
-            $quantidade = 1;
-        }
 
-        if ($quantidade <= 0) {
-            $pdo->prepare(
-                'DELETE FROM temp WHERE id_item = :id_item AND carrinho = 0 AND sessao = :sessao AND grade = :grade'
-            )->execute([
+            $stmt = $pdo->prepare(
+                'INSERT INTO temp (sessao, tabela, id_item, carrinho, data, grade, valor_item, quantidade, tipagem)
+                 VALUES (:sessao, :tabela, :id_item, 0, CURRENT_DATE, :grade, :valor_item, :quantidade, :tipagem)'
+            );
+            $stmt->execute([
+                ':sessao' => $sessao,
+                ':tabela' => mb_substr($tipoAutoritativo, 0, 25),
                 ':id_item' => $itemId,
-                ':sessao' => $sessao,
                 ':grade' => $gradeId,
+                ':valor_item' => $valorAutoritativo,
+                ':quantidade' => $quantidade,
+                ':tipagem' => mb_substr($tipagemAutoritativa, 0, 35),
             ]);
-            return;
-        }
 
-        if ($tipo === 'Múltiplo') {
-            $pdo->prepare(
-                'DELETE FROM temp WHERE id_item = :id_item AND carrinho = 0 AND sessao = :sessao AND grade = :grade'
-            )->execute([
-                ':id_item' => $itemId,
-                ':sessao' => $sessao,
-                ':grade' => $gradeId,
-            ]);
+            $pdo->commit();
+            return 'Alterado com Sucesso';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
-
-        if ($tipo === 'Único' || $tipo === 'Variação') {
-            $pdo->prepare(
-                'DELETE FROM temp WHERE grade = :grade AND carrinho = 0 AND sessao = :sessao'
-            )->execute([
-                ':grade' => $gradeId,
-                ':sessao' => $sessao,
-            ]);
-        }
-
-        $stmt = $pdo->prepare(
-            'INSERT INTO temp (sessao, tabela, id_item, carrinho, data, grade, valor_item, quantidade, tipagem)
-             VALUES (:sessao, :tabela, :id_item, 0, CURRENT_DATE, :grade, :valor_item, :quantidade, :tipagem)'
-        );
-        $stmt->execute([
-            ':sessao' => $sessao,
-            ':tabela' => mb_substr($tipo, 0, 25),
-            ':id_item' => $itemId,
-            ':grade' => $gradeId,
-            ':valor_item' => round($valor, 2),
-            ':quantidade' => $quantidade,
-            ':tipagem' => mb_substr($tipagem, 0, 35),
-        ]);
     }
 
     /**
+     * Calcula o total da grade de forma autoritativa consultando `produtos`, `grades` e `itens_grade`.
+     *
      * @return array{total: float, total_formatado: string, valor_produto: float}
      */
     public function calcularTotalGrade(string $sessao, int $produtoId): array
     {
         $produto = (new Produto())->buscarPorId($produtoId);
-        if ($produto === null) {
+        if ($produto === null || (string) ($produto['ativo'] ?? 'Sim') !== 'Sim') {
             return ['total' => 0.0, 'total_formatado' => '0,00', 'valor_produto' => 0.0];
         }
 
         $pdo = Database::connection();
-        $valorProduto = (float) ($produto['valor_venda'] ?? 0);
+        $valPromo = (float) ($produto['val_promocional'] ?? 0);
+        $valorProduto = (((string) ($produto['promocao'] ?? 'Não')) === 'Sim' && $valPromo > 0)
+            ? max(0.0, round($valPromo, 2))
+            : max(0.0, round((float) ($produto['valor_venda'] ?? 0), 2));
         $valorTotalDoItem = $valorProduto;
 
-        $stmtVar = $pdo->prepare(
-            "SELECT valor_item FROM temp WHERE sessao = :sessao AND carrinho = 0 AND tabela = 'Variação' ORDER BY id DESC LIMIT 1"
+        $stmtSelecoes = $pdo->prepare(
+            "SELECT
+                t.id AS temp_id,
+                GREATEST(1, COALESCE(t.quantidade, 1)) AS quantidade,
+                ig.valor AS valor_autoritativo,
+                g.tipo_item,
+                g.valor_item AS tipagem
+             FROM temp t
+             INNER JOIN itens_grade ig ON ig.id = t.id_item AND ig.grade = t.grade AND ig.ativo = 'Sim'
+             INNER JOIN grades g ON g.id = t.grade AND g.produto = :produto AND g.ativo = 'Sim'
+             WHERE t.sessao = :sessao
+               AND t.carrinho = 0
+             ORDER BY t.id ASC"
         );
-        $stmtVar->execute([':sessao' => $sessao]);
-        $rowVar = $stmtVar->fetch();
-        if (is_array($rowVar) && $valorTotalDoItem <= 0) {
-            $valorTotalDoItem = (float) ($rowVar['valor_item'] ?? 0);
+        $stmtSelecoes->execute([
+            ':produto' => $produtoId,
+            ':sessao' => $sessao,
+        ]);
+        $selecoes = $stmtSelecoes->fetchAll();
+
+        foreach ($selecoes as $sel) {
+            if ((string) ($sel['tipo_item'] ?? '') === 'Variação' && $valorTotalDoItem <= 0) {
+                $valorTotalDoItem = max(0.0, round((float) ($sel['valor_autoritativo'] ?? 0), 2));
+            }
         }
 
         $pdo->prepare(
-            "UPDATE temp SET valor_item = :valor WHERE sessao = :sessao AND carrinho = 0 AND tipagem = 'Produto'"
+            "UPDATE temp
+             SET valor_item = :valor
+             WHERE sessao = :sessao
+               AND carrinho = 0
+               AND tipagem = 'Produto'
+               AND grade IN (SELECT id FROM grades WHERE produto = :produto AND ativo = 'Sim')"
         )->execute([
             ':valor' => round($valorTotalDoItem, 2),
             ':sessao' => $sessao,
+            ':produto' => $produtoId,
         ]);
 
         $totalDosItens = $valorProduto;
-        $stmtTemp = $pdo->prepare('SELECT valor_item, quantidade FROM temp WHERE sessao = :sessao AND carrinho = 0');
-        $stmtTemp->execute([':sessao' => $sessao]);
-        foreach ($stmtTemp->fetchAll() as $t) {
-            $totalDosItens += ((float) ($t['valor_item'] ?? 0)) * max(1, (int) ($t['quantidade'] ?? 1));
+        $possuiMultiploProduto = false;
+        foreach ($selecoes as $sel) {
+            $tipagem = (string) ($sel['tipagem'] ?? '');
+            $tipoItem = (string) ($sel['tipo_item'] ?? '');
+            $qtd = max(1, (int) ($sel['quantidade'] ?? 1));
+
+            if ($tipagem === 'Produto') {
+                $valorUnit = $valorTotalDoItem;
+                if ($tipoItem === 'Múltiplo') {
+                    $possuiMultiploProduto = true;
+                }
+            } elseif ($tipagem === 'Sem Valor') {
+                $valorUnit = 0.0;
+            } else {
+                $valorUnit = max(0.0, round((float) ($sel['valor_autoritativo'] ?? 0), 2));
+            }
+
+            $totalDosItens += $valorUnit * $qtd;
         }
 
-        $stmtMult = $pdo->prepare(
-            "SELECT id FROM temp WHERE sessao = :sessao AND carrinho = 0 AND tipagem = 'Produto' AND tabela = 'Múltiplo' LIMIT 1"
-        );
-        $stmtMult->execute([':sessao' => $sessao]);
-        if ($stmtMult->fetch() !== false) {
+        if ($possuiMultiploProduto) {
             $totalDosItens -= $valorTotalDoItem;
         }
 
@@ -293,60 +415,53 @@ final class ItemTemporario
         }
 
         $pdo = Database::connection();
-        $stmtGrades = $pdo->prepare(
-            "SELECT id, nome_comprovante, texto, tipo_item
-             FROM grades
-             WHERE produto = :produto AND tipo_item <> 'Variação'
-             ORDER BY id ASC"
+        $stmt = $pdo->prepare(
+            "SELECT
+                g.id AS grade_id,
+                g.nome_comprovante,
+                g.texto AS grade_texto,
+                g.tipo_item,
+                t.quantidade,
+                COALESCE(ig.texto, '') AS item_texto
+             FROM grades g
+             INNER JOIN temp t ON t.grade = g.id AND t.carrinho = :carrinho
+             INNER JOIN itens_grade ig ON ig.id = t.id_item
+             WHERE g.produto = :produto
+               AND g.tipo_item <> 'Variação'
+             ORDER BY g.id ASC, t.id ASC"
         );
-        $stmtGrades->execute([':produto' => $produtoId]);
-        $grades = $stmtGrades->fetchAll();
+        $stmt->execute([
+            ':carrinho' => $carrinhoId,
+            ':produto' => $produtoId,
+        ]);
+        $rows = $stmt->fetchAll();
 
-        if ($grades === []) {
+        if ($rows === []) {
             return [];
         }
 
-        $stmtItens = $pdo->prepare(
-            "SELECT t.quantidade, COALESCE(ig.texto, '') AS texto
-             FROM temp t
-             INNER JOIN itens_grade ig ON ig.id = t.id_item
-             WHERE t.carrinho = :carrinho AND t.grade = :grade
-             ORDER BY t.id ASC"
-        );
-
-        $resultado = [];
-        foreach ($grades as $g) {
-            $gradeId = (int) ($g['id'] ?? 0);
-            $stmtItens->execute([
-                ':carrinho' => $carrinhoId,
-                ':grade' => $gradeId,
-            ]);
-            $itens = $stmtItens->fetchAll();
-            if ($itens === []) {
-                continue;
-            }
-
-            $nomeComp = trim((string) ($g['nome_comprovante'] ?? ''));
-            if ($nomeComp === '') {
-                $nomeComp = trim((string) ($g['texto'] ?? 'Opções'));
-            }
-
-            $listaItens = [];
-            foreach ($itens as $it) {
-                $listaItens[] = [
-                    'texto' => (string) ($it['texto'] ?? ''),
-                    'quantidade' => max(1, (int) ($it['quantidade'] ?? 1)),
+        $agrupado = [];
+        foreach ($rows as $row) {
+            $gradeId = (int) ($row['grade_id'] ?? 0);
+            if (!isset($agrupado[$gradeId])) {
+                $nomeComp = trim((string) ($row['nome_comprovante'] ?? ''));
+                if ($nomeComp === '') {
+                    $nomeComp = trim((string) ($row['grade_texto'] ?? 'Opções'));
+                }
+                $agrupado[$gradeId] = [
+                    'nome_comprovante' => $nomeComp,
+                    'tipo_item' => (string) ($row['tipo_item'] ?? ''),
+                    'itens' => [],
                 ];
             }
 
-            $resultado[] = [
-                'nome_comprovante' => $nomeComp,
-                'tipo_item' => (string) ($g['tipo_item'] ?? ''),
-                'itens' => $listaItens,
+            $agrupado[$gradeId]['itens'][] = [
+                'texto' => (string) ($row['item_texto'] ?? ''),
+                'quantidade' => max(1, (int) ($row['quantidade'] ?? 1)),
             ];
         }
 
-        return $resultado;
+        return array_values($agrupado);
     }
 
     public function alternarIngrediente(string $sessao, int $ingredienteId, string $acao): void

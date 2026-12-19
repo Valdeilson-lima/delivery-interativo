@@ -5,6 +5,8 @@ $dataOntem = (string) ($dataOntem ?? date('Y-m-d', strtotime('-1 day')));
 $dataInicioMes = (string) ($dataInicioMes ?? date('Y-m-01'));
 $dataFinalMes = (string) ($dataFinalMes ?? date('Y-m-t'));
 $clientesLista = is_array($clientes ?? null) ? $clientes : [];
+$frequenciasLista = is_array($frequencias ?? null) ? $frequencias : [];
+$formasPgtoLista = is_array($formasPgto ?? null) ? $formasPgto : [];
 ?>
 
 <div class="">
@@ -114,6 +116,40 @@ $clientesLista = is_array($clientes ?? null) ? $clientes : [];
 					</div>
 
 					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label for="frequencia">Frequência</label>
+								<select class="form-control" id="frequencia" name="frequencia">
+									<?php foreach ($frequenciasLista as $freq): ?>
+										<option value="<?= (int) ($freq['dias'] ?? 0) ?>"><?= $e((string) ($freq['frequencia'] ?? 'Nenhuma')) ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+						</div>
+
+						<div class="col-md-6">
+							<div class="form-group">
+								<label for="forma_pgto">Forma de Pagamento</label>
+								<select class="form-control" id="forma_pgto" name="forma_pgto">
+									<option value="">Selecione</option>
+									<?php foreach ($formasPgtoLista as $fp): ?>
+										<option value="<?= $e((string) ($fp['nome'] ?? '')) ?>"><?= $e((string) ($fp['nome'] ?? '')) ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-12">
+							<div class="form-group">
+								<label for="obs">Observações</label>
+								<input type="text" class="form-control" id="obs" name="obs" placeholder="Observações da conta">
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
 						<div class="col-md-8">
 							<div class="form-group">
 								<label>Arquivo</label>
@@ -191,6 +227,24 @@ $clientesLista = is_array($clientes ?? null) ? $clientes : [];
 					<div class="col-md-8">
 						<span><b>Cliente: </b></span>
 						<span id="pessoa_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-6">
+						<span><b>Forma PGTO: </b></span>
+						<span id="forma_pgto_dados"></span>
+					</div>
+					<div class="col-md-6">
+						<span><b>Frequência (dias): </b></span>
+						<span id="frequencia_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-12">
+						<span><b>Observações: </b></span>
+						<span id="obs_dados"></span>
 					</div>
 				</div>
 

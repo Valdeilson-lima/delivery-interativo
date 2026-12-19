@@ -176,4 +176,16 @@ final class Cliente
             ':id' => $id,
         ]);
     }
+
+    /**
+     * Lista todos os clientes ordenados por nome para exportação Excel (Módulo 18).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarParaExcel(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query('SELECT * FROM clientes ORDER BY nome ASC')->fetchAll();
+    }
 }

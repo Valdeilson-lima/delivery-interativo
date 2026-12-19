@@ -136,6 +136,7 @@ if (!isset($json)) {
 
 		$('#todos_pedidos').text(<?= $json((int) ($totalPedidos ?? 0)) ?>);
 		$('#ini_pedidos').text(<?= $json((int) ($totalIni ?? 0)) ?>);
+		$('#ace_pedidos').text(<?= $json((int) ($totalAce ?? 0)) ?>);
 		$('#prep_pedidos').text(<?= $json((int) ($totalPrep ?? 0)) ?>);
 		$('#ent_pedidos').text(<?= $json((int) ($totalEnt ?? 0)) ?>);
 		$('#id_pedido').val(<?= $json((int) ($idUltPedido ?? 0)) ?>);

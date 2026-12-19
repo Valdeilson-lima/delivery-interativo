@@ -16,6 +16,8 @@ $cupomFormatado = number_format($cupomValor, 2, ',', '.');
 $hora = (string) ($pedido['hora'] ?? '');
 $pago = (string) ($pedido['pago'] ?? 'Não');
 $entrega = (string) ($pedido['entrega'] ?? 'Delivery');
+$mesaPedido = trim((string) ($pedido['mesa'] ?? ''));
+$obsPedido = trim((string) ($pedido['obs'] ?? ''));
 
 $nomeCliente = (string) ($pedido['nome_cliente'] ?? '');
 $telefoneCliente = (string) ($pedido['telefone_cliente'] ?? '');
@@ -92,6 +94,9 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 	</tr>
 	<tr>
 		<th colspan="3">
+			<?php if ($mesaPedido !== '' && $mesaPedido !== '0'): ?>
+				<b>Mesa: <?= $e($mesaPedido) ?></b> /
+			<?php endif; ?>
 			Cliente <?= $e($nomeCliente) ?> Tel: <?= $e($telefoneCliente) ?>
 			<br>
 			Pedido: <b><?= $numeroPedido ?></b> - Data: <?= $e($dataFormatada) ?> Hora: <?= $e($hora) ?>
@@ -269,7 +274,7 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 
 		<?php if ($cupomValor > 0): ?>
 			<tr>
-				<td colspan="1" width="60%">Desconto Cupom</td>
+				<td colspan="1" width="60%">Desconto</td>
 				<td colspan="2" align="right">- R$ <?= $e($cupomFormatado) ?></td>
 			</tr>
 		<?php endif; ?>
@@ -321,6 +326,16 @@ $cidadeCliente = (string) ($pedido['cidade_cliente'] ?? '');
 					<br>
 					<?= $e(trim($ruaCliente . ' ' . $numeroCliente . ' ' . $complementoCliente)) ?>
 					<?= $e(trim($bairroCliente . ' ' . $cidadeCliente)) ?>
+				</th>
+			</tr>
+		<?php endif; ?>
+
+		<?php if ($obsPedido !== ''): ?>
+			<tr>
+				<th colspan="3">
+					<b>Observações do Pedido</b>
+					<br>
+					<?= $e($obsPedido) ?>
 				</th>
 			</tr>
 		<?php endif; ?>

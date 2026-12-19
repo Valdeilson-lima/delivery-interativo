@@ -10,7 +10,7 @@ final class FormaPgtoController extends BasePainelController
 {
     public function listar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('formas_pgto') === null) {
             return;
         }
 
@@ -23,12 +23,13 @@ final class FormaPgtoController extends BasePainelController
 
     public function salvar(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('formas_pgto') === null) {
             return;
         }
 
         $id = (int) $this->request->postString('id', '0');
         $nome = trim($this->request->postString('nome'));
+        $taxa = max(0.0, min(100.0, $this->parseDecimal($this->request->postString('taxa', '0'))));
 
         if ($nome === '') {
             $this->text('Digite o Nome da Forma de Pagamento!');
@@ -41,13 +42,13 @@ final class FormaPgtoController extends BasePainelController
             return;
         }
 
-        $model->salvar($id, $nome);
+        $model->salvar($id, $nome, $taxa);
         $this->text('Salvo com Sucesso');
     }
 
     public function excluir(): void
     {
-        if ($this->exigirAutenticacao() === null) {
+        if ($this->exigirPermissao('formas_pgto') === null) {
             return;
         }
 

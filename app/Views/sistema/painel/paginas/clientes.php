@@ -1,5 +1,8 @@
 <?php $pag = 'clientes'; ?>
-<a class="btn btn-primary" onclick="inserir()"><i class="fa fa-plus" aria-hidden="true"></i> Novo Cliente</a>
+<div style="margin-bottom: 10px;">
+	<a class="btn btn-primary" onclick="inserir()"><i class="fa fa-plus" aria-hidden="true"></i> Novo Cliente</a>
+	<a class="btn btn-success" href="<?= $e($url('sistema/painel/rel/excel-clientes')) ?>" target="_blank" style="margin-left: 6px;"><i class="fa fa-file-excel-o" aria-hidden="true"></i> Exportar Excel</a>
+</div>
 
 <div class="bs-example widget-shadow" style="padding:15px" id="listar">
 

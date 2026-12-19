@@ -137,6 +137,13 @@ $fonte = (int) ($fonteComprovante ?? 11);
 		<div class="col-6 text-end"><b>R$ <?= $e($subtotalFormatado ?? '0,00') ?></b></div>
 	</div>
 
+	<?php if ($pessoas > 1 && !empty($totalPorPessoaFormatado)): ?>
+		<div class="row valores">
+			<div class="col-7">Total por Pessoa (<?= $pessoas ?> Pessoas)</div>
+			<div class="col-5 text-end"><b>R$ <?= $e($totalPorPessoaFormatado) ?></b></div>
+		</div>
+	<?php endif; ?>
+
 	<?php if ($obsMesa !== ''): ?>
 		<div class="th"></div>
 		<div><small><b>Obs Mesa:</b> <?= $e($obsMesa) ?></small></div>

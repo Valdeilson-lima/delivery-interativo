@@ -7,17 +7,21 @@ use App\Controllers\CarrinhoController;
 use App\Controllers\HomeController;
 use App\Controllers\Painel\AcessoController;
 use App\Controllers\Painel\AdicionalController;
+use App\Controllers\Painel\AnotacaoController;
 use App\Controllers\Painel\BairroController;
 use App\Controllers\Painel\BannerRotativoController;
+use App\Controllers\Painel\CaixaController;
 use App\Controllers\Painel\CargoController;
 use App\Controllers\Painel\CategoriaController;
 use App\Controllers\Painel\ClienteController;
+use App\Controllers\Painel\ComissaoController;
 use App\Controllers\Painel\CompraController;
 use App\Controllers\Painel\CupomController;
 use App\Controllers\Painel\DiaController;
 use App\Controllers\Painel\EstoqueController;
 use App\Controllers\Painel\FormaPgtoController;
 use App\Controllers\Painel\FornecedorController;
+use App\Controllers\Painel\FrequenciaController;
 use App\Controllers\Painel\GrupoController;
 use App\Controllers\Painel\ListaPedidosMesaController;
 use App\Controllers\Painel\MesaController;
@@ -27,6 +31,7 @@ use App\Controllers\Painel\PedidoController;
 use App\Controllers\Painel\ProdutoController as PainelProdutoController;
 use App\Controllers\Painel\ReceberController;
 use App\Controllers\Painel\RelatorioController;
+use App\Controllers\Painel\TarefaController;
 use App\Controllers\Painel\UsuarioController;
 use App\Controllers\Painel\VendaController;
 use App\Controllers\PainelController;
@@ -339,11 +344,44 @@ return static function (Router $router): void {
     $router->post('/sistema/painel/pedidos/mudar-status_mesa.php', [PedidoController::class, 'mudarStatusMesa']);
     $router->post('/sistema/painel/pedidos/listar-pedido', [PedidoController::class, 'listarPedido']);
     $router->post('/sistema/painel/pedidos/baixar', [PedidoController::class, 'baixar']);
+    $router->post('/sistema/painel/pedidos/desconto', [PedidoController::class, 'desconto']);
+    $router->post('/sistema/painel/pedidos/desconto.php', [PedidoController::class, 'desconto']);
     $router->post('/sistema/painel/pedidos/excluir', [PedidoController::class, 'excluir']);
     $router->post('/sistema/painel/pedidos/mudar-status', [PedidoController::class, 'mudarStatus']);
     $router->post('/sistema/painel/pedidos/entregador', [PedidoController::class, 'definirEntregador']);
 
-    // Relatórios (PDF / HTML)
+    // Módulo 18: Caixas, Sangrias, Comissões, Minhas Comissões, Frequências, Tarefas e Anotações
+    $router->post('/sistema/painel/caixas/listar', [CaixaController::class, 'listar']);
+    $router->post('/sistema/painel/caixas/salvar', [CaixaController::class, 'salvar']);
+    $router->post('/sistema/painel/caixas/inserir.php', [CaixaController::class, 'salvar']);
+    $router->post('/sistema/painel/caixas/fechar', [CaixaController::class, 'fechar']);
+    $router->post('/sistema/painel/caixas/fechar.php', [CaixaController::class, 'fechar']);
+    $router->post('/sistema/painel/caixas/sangria', [CaixaController::class, 'sangria']);
+    $router->post('/sistema/painel/caixas/sangria.php', [CaixaController::class, 'sangria']);
+    $router->post('/sistema/painel/caixas/excluir', [CaixaController::class, 'excluir']);
+
+    $router->post('/sistema/painel/comissoes/listar', [ComissaoController::class, 'listar']);
+    $router->post('/sistema/painel/comissoes/baixar', [ComissaoController::class, 'baixar']);
+    $router->post('/sistema/painel/comissoes/baixar-todas', [ComissaoController::class, 'baixarTodas']);
+    $router->post('/sistema/painel/comissoes/baixar-todas.php', [ComissaoController::class, 'baixarTodas']);
+    $router->post('/sistema/painel/comissoes/excluir', [ComissaoController::class, 'excluir']);
+    $router->post('/sistema/painel/minhas_comissoes/listar', [ComissaoController::class, 'listarMinhas']);
+
+    $router->post('/sistema/painel/frequencias/listar', [FrequenciaController::class, 'listar']);
+    $router->post('/sistema/painel/frequencias/salvar', [FrequenciaController::class, 'salvar']);
+    $router->post('/sistema/painel/frequencias/excluir', [FrequenciaController::class, 'excluir']);
+
+    $router->post('/sistema/painel/tarefas/listar', [TarefaController::class, 'listar']);
+    $router->post('/sistema/painel/tarefas/listar-datas', [TarefaController::class, 'listarDatas']);
+    $router->post('/sistema/painel/tarefas/salvar', [TarefaController::class, 'salvar']);
+    $router->post('/sistema/painel/tarefas/concluir', [TarefaController::class, 'concluir']);
+    $router->post('/sistema/painel/tarefas/excluir', [TarefaController::class, 'excluir']);
+
+    $router->post('/sistema/painel/anotacoes/listar', [AnotacaoController::class, 'listar']);
+    $router->post('/sistema/painel/anotacoes/salvar', [AnotacaoController::class, 'salvar']);
+    $router->post('/sistema/painel/anotacoes/excluir', [AnotacaoController::class, 'excluir']);
+
+    // Relatórios (PDF / HTML / Excel)
     $router->match(['GET', 'POST'], '/sistema/painel/rel/produtos', [RelatorioController::class, 'produtos']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/produtos_class.php', [RelatorioController::class, 'produtos']);
 
@@ -364,8 +402,36 @@ return static function (Router $router): void {
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante-mesa', [RelatorioController::class, 'comprovanteMesa']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante_mesa.php', [RelatorioController::class, 'comprovanteMesa']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante-item-mesa', [RelatorioController::class, 'comprovanteItemMesa']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comprovante_item_mesa.php', [RelatorioController::class, 'comprovanteItemMesa']);
 
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo-conta', [RelatorioController::class, 'reciboConta']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta_class.php', [RelatorioController::class, 'reciboConta']);
     $router->match(['GET', 'POST'], '/sistema/painel/rel/recibo_conta.php', [RelatorioController::class, 'reciboConta']);
+
+    // Novos Relatórios do Módulo 18
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/caixas', [RelatorioController::class, 'caixas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/caixas_class.php', [RelatorioController::class, 'caixas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/detalhamento-caixa', [RelatorioController::class, 'detalhamentoCaixa']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/detalhamento_caixa_class.php', [RelatorioController::class, 'detalhamentoCaixa']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comissoes', [RelatorioController::class, 'comissoes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/comissoes_class.php', [RelatorioController::class, 'comissoes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/balanco-anual', [RelatorioController::class, 'balancoAnual']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/balanco_anual_class.php', [RelatorioController::class, 'balancoAnual']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/anotacoes', [RelatorioController::class, 'anotacoes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/anotacoes_class.php', [RelatorioController::class, 'anotacoes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/financeiro', [RelatorioController::class, 'financeiro']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/financeiro_class.php', [RelatorioController::class, 'financeiro']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico-despesas', [RelatorioController::class, 'sinteticoDespesas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico_class.php', [RelatorioController::class, 'sinteticoDespesas']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico-recebimentos', [RelatorioController::class, 'sinteticoRecebimentos']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico_recebimentos_class.php', [RelatorioController::class, 'sinteticoRecebimentos']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico-inadimplentes', [RelatorioController::class, 'sinteticoInadimplentes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/sintetico_inadimplentes_class.php', [RelatorioController::class, 'sinteticoInadimplentes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/excel-clientes', [RelatorioController::class, 'excelClientes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/excel_clientes.php', [RelatorioController::class, 'excelClientes']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/imp-recibo', [RelatorioController::class, 'impRecibo']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/imp_recibo.php', [RelatorioController::class, 'impRecibo']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/imp-recibo-pagar', [RelatorioController::class, 'impReciboPagar']);
+    $router->match(['GET', 'POST'], '/sistema/painel/rel/imp_recibo_pagar.php', [RelatorioController::class, 'impReciboPagar']);
 };

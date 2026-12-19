@@ -84,10 +84,16 @@ final class Categoria
     /**
      * @return array<string, mixed>|null
      */
-    public function buscarPorUrl(string $url): ?array
+    public function buscarPorUrl(string $url, bool $apenasAtivas = true): ?array
     {
         $pdo = Database::connection();
-        $stmt = $pdo->prepare('SELECT * FROM categorias WHERE url = :url LIMIT 1');
+        $sql = 'SELECT * FROM categorias WHERE url = :url';
+        if ($apenasAtivas) {
+            $sql .= " AND ativo = 'Sim'";
+        }
+        $sql .= ' LIMIT 1';
+
+        $stmt = $pdo->prepare($sql);
         $stmt->execute([':url' => trim($url)]);
         $row = $stmt->fetch();
 

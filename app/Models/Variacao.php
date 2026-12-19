@@ -75,13 +75,16 @@ final class Variacao
         return $stmt->fetchAll();
     }
 
-    public function siglaEmUso(int $produtoId, string $sigla): bool
+    public function siglaEmUso(int $produtoId, string $sigla, int $ignorarId = 0): bool
     {
         $pdo = Database::connection();
-        $stmt = $pdo->prepare('SELECT id FROM variacoes WHERE produto = :produto AND sigla = :sigla LIMIT 1');
+        $stmt = $pdo->prepare(
+            'SELECT id FROM variacoes WHERE produto = :produto AND sigla = :sigla AND id <> :id LIMIT 1'
+        );
         $stmt->execute([
             ':produto' => $produtoId,
             ':sigla' => $sigla,
+            ':id' => $ignorarId,
         ]);
 
         return $stmt->fetch() !== false;
@@ -101,6 +104,24 @@ final class Variacao
             ':descricao' => $descricao,
             ':valor' => $valor,
             ':ativo' => 'Sim',
+        ]);
+    }
+
+    public function atualizar(int $id, int $produtoId, string $sigla, string $nome, float $valor, string $descricao): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'UPDATE variacoes
+             SET produto = :produto, sigla = :sigla, nome = :nome, descricao = :descricao, valor = :valor
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':produto' => $produtoId,
+            ':sigla' => $sigla,
+            ':nome' => $nome,
+            ':descricao' => $descricao,
+            ':valor' => $valor,
+            ':id' => $id,
         ]);
     }
 

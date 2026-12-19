@@ -31,7 +31,10 @@
 			<div style="padding:10px; min-height: 150px; height: 220px; overflow-y: auto; scrollbar-width: thin; background: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); position:relative;">
 				<div style="border-bottom: 1px solid #ddd; padding-bottom: 4px; display:flex; justify-content:space-between; align-items:center;">
 					<span><i class="fa fa-square <?= $e($classeAlerta) ?>"></i> Mesa <b><?= $e($nomeMesa) ?></b></span>
-					<small><i><?= $e($horaF) ?></i></small>
+					<span>
+						<a href="#" onclick="gerarComprovanteItemMesa(<?= $js($id) ?>); return false;" title="Imprimir Comprovante do Item" style="margin-right:6px;"><i class="fa fa-file-pdf-o text-dark"></i></a>
+						<small><i><?= $e($horaF) ?></i></small>
+					</span>
 				</div>
 
 				<?php if ($nomeGarcon !== ''): ?>
@@ -121,6 +124,10 @@
 		$('#ent_pedidos').text(<?= $json((string) ($totalPronto ?? 0)) ?>);
 		$('#id_pedido').val(<?= $json((string) ($idUltPedido ?? 0)) ?>);
 	});
+
+	function gerarComprovanteItemMesa(id) {
+		window.open(basePainelUrl + '/rel/comprovante-item-mesa?id=' + encodeURIComponent(id), '_blank');
+	}
 
 	function ativarPedidoMesa(id, acao) {
 		$('#status_link_mesa_' + id).show();

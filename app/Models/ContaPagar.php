@@ -126,21 +126,26 @@ final class ContaPagar
         $dataPgto = $dados['data_pgto'] !== null && trim($dados['data_pgto']) !== '' ? trim($dados['data_pgto']) : null;
         $pago = $dataPgto !== null ? 'Sim' : 'Não';
         $usuarioBaixa = $dataPgto !== null ? $dados['usuario_id'] : 0;
+        $frequencia = max(0, (int) ($dados['frequencia'] ?? 0));
+        $formaPgto = mb_substr(trim((string) ($dados['forma_pgto'] ?? '')), 0, 35);
+        $obs = mb_substr(trim((string) ($dados['obs'] ?? '')), 0, 255);
+        $caixaId = $pago === 'Sim' ? (new Caixa())->buscarIdAbertoPorOperador((int) $dados['usuario_id']) : 0;
 
         if ($id <= 0) {
             $stmt = $pdo->prepare(
                 "INSERT INTO pagar (
-                    descricao, tipo, valor, data_lanc, data_venc, data_pgto,
+                    descricao, tipo, valor, subtotal, data_lanc, data_venc, data_pgto, hora,
                     usuario_lanc, usuario_baixa, foto, pessoa, pago,
-                    produto, quantidade, funcionario, cliente
+                    produto, quantidade, funcionario, cliente, frequencia, forma_pgto, obs, caixa, referencia
                 ) VALUES (
-                    :descricao, 'Conta', :valor, CURRENT_DATE, :data_venc, :data_pgto,
+                    :descricao, 'Conta', :valor, :subtotal, CURRENT_DATE, :data_venc, :data_pgto, CURRENT_TIME,
                     :usuario_lanc, :usuario_baixa, :foto, :pessoa, :pago,
-                    0, 0, :funcionario, 0
+                    0, 0, :funcionario, 0, :frequencia, :forma_pgto, :obs, :caixa, 'Conta'
                 )"
             );
             $stmt->bindValue(':descricao', $dados['descricao']);
             $stmt->bindValue(':valor', $dados['valor']);
+            $stmt->bindValue(':subtotal', $dados['valor']);
             $stmt->bindValue(':data_venc', $dados['data_venc']);
             $stmt->bindValue(':data_pgto', $dataPgto, $dataPgto === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
             $stmt->bindValue(':usuario_lanc', $dados['usuario_id'], PDO::PARAM_INT);
@@ -149,6 +154,10 @@ final class ContaPagar
             $stmt->bindValue(':pessoa', $dados['pessoa'], PDO::PARAM_INT);
             $stmt->bindValue(':pago', $pago);
             $stmt->bindValue(':funcionario', $dados['funcionario'], PDO::PARAM_INT);
+            $stmt->bindValue(':frequencia', $frequencia, PDO::PARAM_INT);
+            $stmt->bindValue(':forma_pgto', $formaPgto);
+            $stmt->bindValue(':obs', $obs);
+            $stmt->bindValue(':caixa', $caixaId, PDO::PARAM_INT);
             $stmt->execute();
             return;
         }
@@ -157,17 +166,22 @@ final class ContaPagar
             'UPDATE pagar SET
                 descricao = :descricao,
                 valor = :valor,
+                subtotal = :subtotal,
                 data_venc = :data_venc,
                 data_pgto = :data_pgto,
                 pago = :pago,
                 usuario_baixa = :usuario_baixa,
                 foto = :foto,
                 pessoa = :pessoa,
-                funcionario = :funcionario
+                funcionario = :funcionario,
+                frequencia = :frequencia,
+                forma_pgto = :forma_pgto,
+                obs = :obs
              WHERE id = :id'
         );
         $stmt->bindValue(':descricao', $dados['descricao']);
         $stmt->bindValue(':valor', $dados['valor']);
+        $stmt->bindValue(':subtotal', $dados['valor']);
         $stmt->bindValue(':data_venc', $dados['data_venc']);
         $stmt->bindValue(':data_pgto', $dataPgto, $dataPgto === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $stmt->bindValue(':pago', $pago);
@@ -175,6 +189,9 @@ final class ContaPagar
         $stmt->bindValue(':foto', $dados['foto']);
         $stmt->bindValue(':pessoa', $dados['pessoa'], PDO::PARAM_INT);
         $stmt->bindValue(':funcionario', $dados['funcionario'], PDO::PARAM_INT);
+        $stmt->bindValue(':frequencia', $frequencia, PDO::PARAM_INT);
+        $stmt->bindValue(':forma_pgto', $formaPgto);
+        $stmt->bindValue(':obs', $obs);
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
     }
@@ -302,16 +319,113 @@ final class ContaPagar
         }
     }
 
-    public function baixar(int $id, int $usuarioId): void
+    /**
+     * @param array<string, mixed> $extras
+     */
+    public function baixar(int $id, int $usuarioId, array $extras = []): void
     {
+        if ($id <= 0) {
+            return;
+        }
+
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            "UPDATE pagar SET pago = 'Sim', usuario_baixa = :usuario_baixa, data_pgto = CURRENT_DATE WHERE id = :id"
-        );
-        $stmt->execute([
-            ':usuario_baixa' => $usuarioId,
-            ':id' => $id,
-        ]);
+        $iniciouTransacao = !$pdo->inTransaction();
+        if ($iniciouTransacao) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmtLock = $pdo->prepare('SELECT * FROM pagar WHERE id = :id FOR UPDATE');
+            $stmtLock->execute([':id' => $id]);
+            $conta = $stmtLock->fetch();
+            if (!is_array($conta)) {
+                if ($iniciouTransacao) {
+                    $pdo->rollBack();
+                }
+                return;
+            }
+
+            $caixaId = (new Caixa())->buscarIdAbertoPorOperador($usuarioId);
+            $valorBase = (float) ($extras['valor'] ?? $conta['valor'] ?? 0);
+            $multa = max(0.0, (float) ($extras['multa'] ?? 0));
+            $juros = max(0.0, (float) ($extras['juros'] ?? 0));
+            $desconto = max(0.0, (float) ($extras['desconto'] ?? 0));
+            $taxa = max(0.0, (float) ($extras['taxa'] ?? 0));
+            $subtotal = round(max(0.0, $valorBase + $multa + $juros + $taxa - $desconto), 2);
+            $formaPgto = trim((string) ($extras['forma_pgto'] ?? $conta['forma_pgto'] ?? ''));
+            $dataPgto = trim((string) ($extras['data_pgto'] ?? ''));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dataPgto)) {
+                $dataPgto = date('Y-m-d');
+            }
+            $stmt = $pdo->prepare(
+                "UPDATE pagar
+                 SET pago = 'Sim',
+                     usuario_baixa = :usuario_baixa,
+                     data_pgto = :data_pgto,
+                     hora = CURRENT_TIME,
+                     caixa = :caixa,
+                     forma_pgto = :forma_pgto,
+                     multa = :multa,
+                     juros = :juros,
+                     desconto = :desconto,
+                     taxa = :taxa,
+                     subtotal = :subtotal
+                 WHERE id = :id"
+            );
+            $stmt->execute([
+                ':usuario_baixa' => $usuarioId,
+                ':data_pgto' => $dataPgto,
+                ':caixa' => $caixaId,
+                ':forma_pgto' => mb_substr($formaPgto, 0, 35),
+                ':multa' => round($multa, 2),
+                ':juros' => round($juros, 2),
+                ':desconto' => round($desconto, 2),
+                ':taxa' => round($taxa, 2),
+                ':subtotal' => $subtotal,
+                ':id' => $id,
+            ]);
+
+            // Gera próxima parcela recorrente quando possui frequência > 0 (Módulo 18)
+            $diasFreq = (int) ($conta['frequencia'] ?? 0);
+            if ($diasFreq > 0 && (string) ($conta['pago'] ?? 'Não') !== 'Sim') {
+                $proxVenc = Frequencia::calcularProximoVencimento((string) ($conta['data_venc'] ?? date('Y-m-d')), $diasFreq);
+                $insProx = $pdo->prepare(
+                    "INSERT INTO pagar (
+                        descricao, tipo, valor, subtotal, data_lanc, data_venc,
+                        usuario_lanc, usuario_baixa, foto, pessoa, pago,
+                        produto, quantidade, funcionario, cliente, frequencia, forma_pgto, obs, referencia
+                     ) VALUES (
+                        :descricao, :tipo, :valor, :subtotal, CURRENT_DATE, :data_venc,
+                        :usuario_lanc, 0, :foto, :pessoa, 'Não',
+                        0, 0, :funcionario, 0, :frequencia, :forma_pgto, :obs, :referencia
+                     )"
+                );
+                $insProx->execute([
+                    ':descricao' => (string) ($conta['descricao'] ?? ''),
+                    ':tipo' => (string) ($conta['tipo'] ?? 'Conta'),
+                    ':valor' => round((float) ($conta['valor'] ?? 0), 2),
+                    ':subtotal' => round((float) ($conta['valor'] ?? 0), 2),
+                    ':data_venc' => $proxVenc,
+                    ':usuario_lanc' => $usuarioId,
+                    ':foto' => (string) ($conta['foto'] ?? 'sem-foto.jpg'),
+                    ':pessoa' => (int) ($conta['pessoa'] ?? 0),
+                    ':funcionario' => (int) ($conta['funcionario'] ?? 0),
+                    ':frequencia' => $diasFreq,
+                    ':forma_pgto' => (string) ($conta['forma_pgto'] ?? ''),
+                    ':obs' => (string) ($conta['obs'] ?? ''),
+                    ':referencia' => (string) ($conta['referencia'] ?? 'Conta'),
+                ]);
+            }
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -405,7 +519,8 @@ final class ContaPagar
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            "SELECT EXTRACT(MONTH FROM data_pgto)::int AS mes, COALESCE(SUM(valor), 0) AS total
+            "SELECT EXTRACT(MONTH FROM data_pgto)::int AS mes,
+                    COALESCE(SUM(CASE WHEN subtotal > 0 THEN subtotal ELSE valor END), 0) AS total
              FROM pagar
              WHERE pago = 'Sim'
                AND data_pgto >= :inicio
@@ -537,5 +652,266 @@ final class ContaPagar
             }
             throw $e;
         }
+    }
+
+    public function lancarComissaoEntregador(int $entregadorId, float $valor, int $usuarioId, int $numeroPedido): void
+    {
+        if ($entregadorId <= 0 || $valor <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $valorRound = round($valor, 2);
+
+        if ($numeroPedido > 0) {
+            $stmtCheck = $pdo->prepare(
+                "SELECT id, pago
+                 FROM pagar
+                 WHERE referencia = 'Comissão'
+                   AND comissao = 'Entregador'
+                   AND id_ref = :id_ref
+                 ORDER BY id DESC
+                 LIMIT 1"
+            );
+            $stmtCheck->execute([':id_ref' => $numeroPedido]);
+            $existente = $stmtCheck->fetch();
+            if (is_array($existente)) {
+                if ((string) ($existente['pago'] ?? 'Não') !== 'Sim') {
+                    $upd = $pdo->prepare(
+                        'UPDATE pagar SET funcionario = :funcionario, valor = :valor, subtotal = :subtotal WHERE id = :id'
+                    );
+                    $upd->execute([
+                        ':funcionario' => $entregadorId,
+                        ':valor' => $valorRound,
+                        ':subtotal' => $valorRound,
+                        ':id' => (int) $existente['id'],
+                    ]);
+                }
+                return;
+            }
+        }
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO pagar (
+                descricao, tipo, valor, subtotal, data_lanc, data_venc,
+                usuario_lanc, usuario_baixa, foto, pessoa, pago,
+                produto, quantidade, funcionario, cliente, referencia, id_ref, comissao
+             ) VALUES (
+                'Comissão Entrega', 'Comissão', :valor, :subtotal, CURRENT_DATE, CURRENT_DATE,
+                :usuario_lanc, 0, 'sem-foto.jpg', 0, 'Não',
+                0, 0, :funcionario, 0, 'Comissão', :id_ref, 'Entregador'
+             )"
+        );
+        $stmt->execute([
+            ':valor' => $valorRound,
+            ':subtotal' => $valorRound,
+            ':usuario_lanc' => $usuarioId,
+            ':funcionario' => $entregadorId,
+            ':id_ref' => $numeroPedido,
+        ]);
+    }
+
+    /**
+     * Lista comissões para as páginas Lista de Comissões e Minhas Comissões (Módulo 18).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarComissoes(
+        string $dataInicial,
+        string $dataFinal,
+        string $statusPago = '',
+        int $funcionarioId = 0
+    ): array {
+        $pdo = Database::connection();
+        $where = [
+            "p.referencia = 'Comissão'",
+            'p.data_lanc >= :data_inicial',
+            'p.data_lanc <= :data_final',
+        ];
+        $params = [
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ];
+
+        if ($statusPago === 'Sim' || $statusPago === 'Não') {
+            $where[] = 'p.pago = :pago';
+            $params[':pago'] = $statusPago;
+        }
+        if ($funcionarioId > 0) {
+            $where[] = 'p.funcionario = :funcionario';
+            $params[':funcionario'] = $funcionarioId;
+        }
+
+        $sql = "SELECT
+                    p.*,
+                    COALESCE(uf.nome, 'Sem Funcionário') AS nome_funcionario,
+                    COALESCE(uf.telefone, '') AS telefone_funcionario,
+                    COALESCE(uf.chave_pix, '') AS chave_pix_funcionario,
+                    COALESCE(uf.email, '') AS email_funcionario,
+                    COALESCE(ul.nome, 'Nenhum!') AS nome_usuario_lanc,
+                    COALESCE(ub.nome, 'Nenhum!') AS nome_usuario_baixa
+                FROM pagar p
+                LEFT JOIN usuarios uf ON uf.id = p.funcionario
+                LEFT JOIN usuarios ul ON ul.id = p.usuario_lanc
+                LEFT JOIN usuarios ub ON ub.id = p.usuario_baixa
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY p.pago ASC, p.data_venc ASC, p.id DESC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function baixarTodasComissoes(int $funcionarioId, string $dataInicial, string $dataFinal, int $usuarioId): int
+    {
+        if ($funcionarioId <= 0) {
+            return 0;
+        }
+
+        $pdo = Database::connection();
+        $caixaId = (new Caixa())->buscarIdAbertoPorOperador($usuarioId);
+        $stmt = $pdo->prepare(
+            "UPDATE pagar
+             SET pago = 'Sim',
+                 usuario_baixa = :usuario_baixa,
+                 data_pgto = CURRENT_DATE,
+                 hora = CURRENT_TIME,
+                 caixa = :caixa,
+                 subtotal = CASE WHEN subtotal > 0 THEN subtotal ELSE valor END
+             WHERE funcionario = :funcionario
+               AND referencia = 'Comissão'
+               AND pago = 'Não'
+               AND data_lanc >= :data_inicial
+               AND data_lanc <= :data_final"
+        );
+        $stmt->execute([
+            ':usuario_baixa' => $usuarioId,
+            ':caixa' => $caixaId,
+            ':funcionario' => $funcionarioId,
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ]);
+
+        return $stmt->rowCount();
+    }
+
+    /**
+     * Lista movimentações de contas a pagar para o Relatório Financeiro (Módulo 18).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarFinanceiroRelatorio(
+        string $dataInicial,
+        string $dataFinal,
+        string $campoData = 'data_venc',
+        string $referencia = '',
+        string $pago = ''
+    ): array {
+        $pdo = Database::connection();
+        $coluna = match ($campoData) {
+            'data_lanc' => 'p.data_lanc',
+            'data_pgto' => 'p.data_pgto',
+            default => 'p.data_venc',
+        };
+
+        $where = ["{$coluna} >= :data_inicial", "{$coluna} <= :data_final"];
+        $params = [
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ];
+
+        if ($pago === 'Sim' || $pago === 'Não') {
+            $where[] = 'p.pago = :pago';
+            $params[':pago'] = $pago;
+        }
+        if ($referencia !== '') {
+            $where[] = '(p.referencia = :ref OR p.tipo = :ref)';
+            $params[':ref'] = $referencia;
+        }
+
+        $sql = "SELECT
+                    p.*,
+                    COALESCE(NULLIF(f.nome, ''), NULLIF(uf.nome, ''), 'Sem Referência') AS nome_pessoa,
+                    COALESCE(ub.nome, 'Pendente') AS nome_usuario_baixa
+                FROM pagar p
+                LEFT JOIN fornecedores f ON f.id = p.pessoa
+                LEFT JOIN usuarios uf ON uf.id = p.funcionario
+                LEFT JOIN usuarios ub ON ub.id = p.usuario_baixa
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY {$coluna} ASC, p.id ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Agrupa despesas por fornecedor ou funcionário para o Relatório Sintético de Despesas (Módulo 18).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarSinteticoDespesas(
+        string $dataInicial,
+        string $dataFinal,
+        string $campoData = 'data_venc',
+        string $agruparPor = 'fornecedor',
+        string $pago = ''
+    ): array {
+        $pdo = Database::connection();
+        $coluna = match ($campoData) {
+            'data_lanc' => 'p.data_lanc',
+            'data_pgto' => 'p.data_pgto',
+            default => 'p.data_venc',
+        };
+
+        $where = ["{$coluna} >= :data_inicial", "{$coluna} <= :data_final"];
+        $params = [
+            ':data_inicial' => $dataInicial,
+            ':data_final' => $dataFinal,
+        ];
+
+        if ($pago === 'Sim' || $pago === 'Não') {
+            $where[] = 'p.pago = :pago';
+            $params[':pago'] = $pago;
+        }
+
+        if ($agruparPor === 'funcionario') {
+            $where[] = 'p.funcionario > 0';
+            $sql = "SELECT
+                        u.id,
+                        u.nome,
+                        COALESCE(u.chave_pix, '') AS chave_pix,
+                        COUNT(p.id) AS qtd_contas,
+                        COALESCE(SUM(CASE WHEN p.pago = 'Sim' AND p.subtotal > 0 THEN p.subtotal ELSE p.valor END), 0) AS total_valor,
+                        COALESCE(SUM(CASE WHEN p.pago = 'Sim' THEN (CASE WHEN p.subtotal > 0 THEN p.subtotal ELSE p.valor END) ELSE 0 END), 0) AS total_pagas,
+                        COALESCE(SUM(CASE WHEN p.pago <> 'Sim' THEN p.valor ELSE 0 END), 0) AS total_pendentes
+                    FROM pagar p
+                    INNER JOIN usuarios u ON u.id = p.funcionario
+                    WHERE " . implode(' AND ', $where) . "
+                    GROUP BY u.id, u.nome, u.chave_pix
+                    ORDER BY total_valor DESC";
+        } else {
+            $where[] = 'p.pessoa > 0';
+            $sql = "SELECT
+                        f.id,
+                        f.nome,
+                        COALESCE(f.chave_pix, '') AS chave_pix,
+                        COUNT(p.id) AS qtd_contas,
+                        COALESCE(SUM(CASE WHEN p.pago = 'Sim' AND p.subtotal > 0 THEN p.subtotal ELSE p.valor END), 0) AS total_valor,
+                        COALESCE(SUM(CASE WHEN p.pago = 'Sim' THEN (CASE WHEN p.subtotal > 0 THEN p.subtotal ELSE p.valor END) ELSE 0 END), 0) AS total_pagas,
+                        COALESCE(SUM(CASE WHEN p.pago <> 'Sim' THEN p.valor ELSE 0 END), 0) AS total_pendentes
+                    FROM pagar p
+                    INNER JOIN fornecedores f ON f.id = p.pessoa
+                    WHERE " . implode(' AND ', $where) . "
+                    GROUP BY f.id, f.nome, f.chave_pix
+                    ORDER BY total_valor DESC";
+        }
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
     }
 }

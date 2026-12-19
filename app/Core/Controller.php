@@ -9,12 +9,10 @@ use App\Models\ConfiguracaoSistema;
 
 abstract class Controller
 {
-    protected Request $request;
-    protected View $view;
+    protected readonly View $view;
 
-    public function __construct(Request $request)
+    public function __construct(protected readonly Request $request)
     {
-        $this->request = $request;
         $this->view = new View($request);
     }
 
@@ -55,16 +53,39 @@ abstract class Controller
             return;
         }
 
-        $safeTarget = htmlspecialchars($target, ENT_QUOTES, 'UTF-8');
-        echo "<script>window.location='{$safeTarget}'</script>";
+        $safeTarget = json_encode(
+            $target,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
+        echo "<script>window.location={$safeTarget};</script>";
     }
 
     protected function alertRedirect(string $message, string $path): void
     {
-        $encodedMessage = json_encode($message, JSON_UNESCAPED_UNICODE);
-        $encodedTarget = json_encode($this->request->url($path), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        $encodedMessage = json_encode($message, $flags);
+        $encodedTarget = json_encode($this->request->url($path), $flags);
 
         echo "<script>window.alert({$encodedMessage}); window.location={$encodedTarget};</script>";
+    }
+
+    /**
+     * Converte string numérica (pt-BR ou ISO) em float seguro.
+     */
+    protected function parseDecimal(string $valor): float
+    {
+        $limpo = trim($valor);
+        if ($limpo === '') {
+            return 0.0;
+        }
+
+        $limpo = str_replace(['R$', ' '], '', $limpo);
+        if (str_contains($limpo, ',')) {
+            $limpo = str_replace('.', '', $limpo);
+            $limpo = str_replace(',', '.', $limpo);
+        }
+
+        return is_numeric($limpo) ? (float) $limpo : 0.0;
     }
 
     protected function text(string $content, int $status = 200): void

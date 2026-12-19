@@ -40,6 +40,17 @@ $seletorApi = (string) ($configSistema['seletor_api'] ?? 'menuia');
 $abrirComprovante = (string) ($configSistema['abrir_comprovante'] ?? 'Não');
 $comissaoGarcon = (int) ($configSistema['comissao_garcon'] ?? 10);
 $couvert = number_format((float) ($configSistema['couvert'] ?? 0), 2, '.', '');
+$aberturaCaixa = (string) ($configSistema['abertura_caixa'] ?? 'Não');
+$multaAtraso = number_format((float) ($configSistema['multa_atraso'] ?? 0), 2, '.', '');
+$jurosAtraso = number_format((float) ($configSistema['juros_atraso'] ?? 0), 2, '.', '');
+$marcaDagua = (string) ($configSistema['marca_dagua'] ?? 'Sim');
+$assinaturaRecibo = (string) ($configSistema['assinatura_recibo'] ?? 'Não');
+$mostrarAcessos = (string) ($configSistema['mostrar_acessos'] ?? 'Sim');
+$apiMerc = (string) ($configSistema['api_merc'] ?? '');
+$caixaAbertoFlag = !empty($caixaAberto);
+$badgeCaixaSidebar = $caixaAbertoFlag
+	? '<small style="color:#4ade80; font-weight:700;"> (Aberto)</small>'
+	: '<small style="color:#f87171; font-weight:700;"> (Fechado)</small>';
 
 $permClasses = is_array($permissoesClasses ?? null) ? $permissoesClasses : [];
 $permMenus = is_array($permissoesMenus ?? null) ? $permissoesMenus : [];
@@ -242,7 +253,13 @@ if ($totalPedidosIniciados > 1) {
 
 							<li class="treeview <?= $e($pCls('pedidos_mesa')) ?>">
 								<a href="<?= $e($url('sistema/painel?pagina=pedidos_mesa')) ?>">
-									<i class="fa fa-table"></i> <span>Pedidos Mesa</span>
+									<i class="fa fa-table"></i> <span>Pedido Cozinha</span>
+								</a>
+							</li>
+
+							<li class="treeview <?= $e($pCls('caixas')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=caixas')) ?>">
+									<i class="fa fa-briefcase"></i> <span>Caixas <?= $badgeCaixaSidebar ?></span>
 								</a>
 							</li>
 
@@ -270,13 +287,16 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('bairros')) ?>"><a href="<?= $e($url('sistema/painel?pagina=bairros')) ?>"><i class="fa fa-angle-right"></i> Bairros / Locais</a></li>
 									<li class="<?= $e($pCls('cargos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cargos')) ?>"><i class="fa fa-angle-right"></i> Cargos</a></li>
 									<li class="<?= $e($pCls('dias')) ?>"><a href="<?= $e($url('sistema/painel?pagina=dias')) ?>"><i class="fa fa-angle-right"></i> Dias Fechados</a></li>
-									<li class="<?= $e($pCls('grupos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=grupos')) ?>"><i class="fa fa-angle-right"></i> Grupo Acessos</a></li>
-									<li class="<?= $e($pCls('acessos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=acessos')) ?>"><i class="fa fa-angle-right"></i> Acessos</a></li>
+									<?php if ($mostrarAcessos === 'Sim'): ?>
+										<li class="<?= $e($pCls('grupos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=grupos')) ?>"><i class="fa fa-angle-right"></i> Grupo Acessos</a></li>
+										<li class="<?= $e($pCls('acessos')) ?>"><a href="<?= $e($url('sistema/painel?pagina=acessos')) ?>"><i class="fa fa-angle-right"></i> Acessos</a></li>
+									<?php endif; ?>
 									<li class="<?= $e($pCls('banner_rotativo')) ?>"><a href="<?= $e($url('sistema/painel?pagina=banner_rotativo')) ?>"><i class="fa fa-angle-right"></i> Banner Rotativo</a></li>
 									<li class="<?= $e($pCls('mesas')) ?>"><a href="<?= $e($url('sistema/painel?pagina=mesas')) ?>"><i class="fa fa-angle-right"></i> Mesas</a></li>
 									<li class="<?= $e($pCls('cupons')) ?>"><a href="<?= $e($url('sistema/painel?pagina=cupons')) ?>"><i class="fa fa-angle-right"></i> Cupons de Desconto</a></li>
 									<li class="<?= $e($pCls('adicionais')) ?>"><a href="<?= $e($url('sistema/painel?pagina=adicionais')) ?>"><i class="fa fa-angle-right"></i> Adicionais</a></li>
 									<li class="<?= $e($pCls('formas_pgto')) ?>"><a href="<?= $e($url('sistema/painel?pagina=formas_pgto')) ?>"><i class="fa fa-angle-right"></i> Formas de Pagamento</a></li>
+									<li class="<?= $e($pCls('frequencias')) ?>"><a href="<?= $e($url('sistema/painel?pagina=frequencias')) ?>"><i class="fa fa-angle-right"></i> Frequências</a></li>
 								</ul>
 							</li>
 
@@ -307,6 +327,7 @@ if ($totalPedidosIniciados > 1) {
 									<li class="<?= $e($pCls('pagar')) ?>"><a href="<?= $e($url('sistema/painel?pagina=pagar')) ?>"><i class="fa fa-angle-right"></i> Contas à Pagar</a></li>
 									<li class="<?= $e($pCls('receber')) ?>"><a href="<?= $e($url('sistema/painel?pagina=receber')) ?>"><i class="fa fa-angle-right"></i> Contas à Receber</a></li>
 									<li class="<?= $e($pCls('compras')) ?>"><a href="<?= $e($url('sistema/painel?pagina=compras')) ?>"><i class="fa fa-angle-right"></i> Compras</a></li>
+									<li class="<?= $e($pCls('comissoes')) ?>"><a href="<?= $e($url('sistema/painel?pagina=comissoes')) ?>"><i class="fa fa-angle-right"></i> Lista de Comissões</a></li>
 								</ul>
 							</li>
 
@@ -319,8 +340,13 @@ if ($totalPedidosIniciados > 1) {
 								<ul class="treeview-menu">
 									<li class="<?= $e($pCls('rel_produtos')) ?>"><a href="<?= $e($url('sistema/painel/rel/produtos')) ?>" target="_blank"><i class="fa fa-angle-right"></i> Produtos</a></li>
 									<li class="<?= $e($pCls('rel_contas')) ?>"><a href="" data-toggle="modal" data-target="#RelCon"><i class="fa fa-angle-right"></i> Relatório de Contas</a></li>
+									<li class="<?= $e($pCls('rel_financeiro')) ?>"><a href="" data-toggle="modal" data-target="#modalRelFin"><i class="fa fa-angle-right"></i> Rel Financeiro</a></li>
 									<li class="<?= $e($pCls('rel_lucro')) ?>"><a href="" data-toggle="modal" data-target="#RelLucro"><i class="fa fa-angle-right"></i> Demonstrativo de Lucro</a></li>
 									<li class="<?= $e($pCls('rel_vendas')) ?>"><a href="" data-toggle="modal" data-target="#RelVen"><i class="fa fa-angle-right"></i> Vendas / Pedidos</a></li>
+									<li class="<?= $e($pCls('rel_sintetico_despesas')) ?>"><a href="" data-toggle="modal" data-target="#modalRelSinDesp"><i class="fa fa-angle-right"></i> Sintético Despesas</a></li>
+									<li class="<?= $e($pCls('rel_sintetico_receber')) ?>"><a href="" data-toggle="modal" data-target="#modalRelSinRec"><i class="fa fa-angle-right"></i> Sintético Recebimentos</a></li>
+									<li class="<?= $e($pCls('rel_sintetico_receber')) ?>"><a href="<?= $e($url('sistema/painel/rel/sintetico-inadimplentes')) ?>" target="_blank"><i class="fa fa-angle-right"></i> Clientes Inadimplentes</a></li>
+									<li class="<?= $e($pCls('rel_balanco')) ?>"><a href="<?= $e($url('sistema/painel/rel/balanco-anual')) ?>" target="_blank"><i class="fa fa-angle-right"></i> Balanço Anual</a></li>
 								</ul>
 							</li>
 
@@ -334,11 +360,29 @@ if ($totalPedidosIniciados > 1) {
 								<form method="POST" action="<?= $e($url('index')) ?>" target="_blank" style="margin:0;">
 									<input type="hidden" name="id_mesa" value="">
 									<input type="hidden" name="id_abertura_mesa" value="">
-									<input type="hidden" name="pedido_balcao" value="Sim">
+									<input type="hidden" name="pedido_balcao" value="BALCÃO">
 									<button type="submit" style="background:transparent; color:#b8c7ce; border:none; outline:none; font-size:14px; padding:12px 5px 12px 15px; width:100%; text-align:left;">
 										<i class="fa fa-calculator"></i> <span style="margin-left:5px;">Pedido Balcão</span>
 									</button>
 								</form>
+							</li>
+
+							<li class="treeview <?= $e($pCls('tarefas')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=tarefas')) ?>">
+									<i class="fa fa-calendar"></i> <span>Tarefas / Agenda</span>
+								</a>
+							</li>
+
+							<li class="treeview <?= $e($pCls('anotacoes')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=anotacoes')) ?>">
+									<i class="fa fa-sticky-note"></i> <span>Anotações</span>
+								</a>
+							</li>
+
+							<li class="treeview <?= $e($pCls('minhas_comissoes')) ?>">
+								<a href="<?= $e($url('sistema/painel?pagina=minhas_comissoes')) ?>">
+									<i class="fa fa-usd"></i> <span>Minhas Comissões</span>
+								</a>
 							</li>
 
 						</ul>
@@ -789,6 +833,7 @@ if ($totalPedidosIniciados > 1) {
 								<select class="form-control" name="seletor_api">
 									<option value="menuia" <?= $seletorApi === 'menuia' ? 'selected' : '' ?>>Menuia</option>
 									<option value="wm" <?= $seletorApi === 'wm' ? 'selected' : '' ?>>WordMensagens</option>
+									<option value="newtek" <?= $seletorApi === 'newtek' ? 'selected' : '' ?>>Newtek</option>
 								</select>
 						</div>
 
@@ -808,6 +853,52 @@ if ($totalPedidosIniciados > 1) {
 						<div class="col-md-3">
 								<label>Taxa Couvert R$</label>
 								<input type="text" name="couvert" id="couvert" class="form-control" value="<?= $e($couvert) ?>" placeholder="0.00">
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-3">
+								<label>Abertura Obrigatória Caixa</label>
+								<select class="form-control" name="abertura_caixa">
+									<option value="Não" <?= $aberturaCaixa === 'Não' ? 'selected' : '' ?>>Não</option>
+									<option value="Sim" <?= $aberturaCaixa === 'Sim' ? 'selected' : '' ?>>Sim</option>
+								</select>
+						</div>
+						<div class="col-md-3">
+								<label>Multa Atraso Conta R$</label>
+								<input type="text" name="multa_atraso" class="form-control" value="<?= $e($multaAtraso) ?>" placeholder="0.00">
+						</div>
+						<div class="col-md-3">
+								<label>Juros Atraso Dia %</label>
+								<input type="text" name="juros_atraso" class="form-control" value="<?= $e($jurosAtraso) ?>" placeholder="0.00">
+						</div>
+						<div class="col-md-3">
+								<label>Marca D'água Relatório</label>
+								<select class="form-control" name="marca_dagua">
+									<option value="Sim" <?= $marcaDagua === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $marcaDagua === 'Não' ? 'selected' : '' ?>>Não</option>
+								</select>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-3">
+								<label>Assinatura Recibo</label>
+								<select class="form-control" name="assinatura_recibo">
+									<option value="Não" <?= $assinaturaRecibo === 'Não' ? 'selected' : '' ?>>Não</option>
+									<option value="Sim" <?= $assinaturaRecibo === 'Sim' ? 'selected' : '' ?>>Sim</option>
+								</select>
+						</div>
+						<div class="col-md-3">
+								<label>Mostrar Menu Acessos</label>
+								<select class="form-control" name="mostrar_acessos">
+									<option value="Sim" <?= $mostrarAcessos === 'Sim' ? 'selected' : '' ?>>Sim</option>
+									<option value="Não" <?= $mostrarAcessos === 'Não' ? 'selected' : '' ?>>Não</option>
+								</select>
+						</div>
+						<div class="col-md-6">
+								<label>Token API Mercado Pago</label>
+								<input type="text" name="api_merc" class="form-control" value="<?= $e($apiMerc) ?>" placeholder="Access Token Mercado Pago (opcional)" <?= empty($ehAdmin) ? 'readonly' : '' ?>>
 						</div>
 					</div>
 
@@ -1072,6 +1163,206 @@ if ($totalPedidosIniciados > 1) {
 
 				</div>
 
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary">Gerar Relatório</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+
+<!-- Modal Relatório Financeiro (Módulo 18) -->
+<div class="modal fade" id="modalRelFin" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">Relatório Financeiro</h4>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px"><span aria-hidden="true">&times;</span></button>
+			</div>
+			<form method="post" action="<?= $e($url('sistema/painel/rel/financeiro')) ?>" target="_blank">
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Inicial</label>
+								<input type="date" class="form-control" name="dataInicial" value="<?= $e($dataMes) ?>" required>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Final</label>
+								<input type="date" class="form-control" name="dataFinal" value="<?= $e($dataAtual) ?>" required>
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Tipo</label>
+								<select class="form-control" name="filtro_tipo">
+									<option value="receber">Entradas / Ganhos</option>
+									<option value="pagar">Saídas / Despesas</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Tipo de Data</label>
+								<select class="form-control" name="filtro_data">
+									<option value="data_venc">Vencimento</option>
+									<option value="data_lanc">Lançamento</option>
+									<option value="data_pgto">Pagamento</option>
+								</select>
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Lançamento / Referência</label>
+								<select class="form-control" name="filtro_lancamento">
+									<option value="">Todos</option>
+									<option value="Conta">Conta</option>
+									<option value="Delivery">Delivery / Retirada</option>
+									<option value="Venda">Venda Mesa</option>
+									<option value="Balcão">Balcão</option>
+									<option value="Comissão">Comissão</option>
+									<option value="Compra">Compra</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Status Pagamento</label>
+								<select class="form-control" name="filtro_pendentes">
+									<option value="">Todos</option>
+									<option value="Sim">Pagos / Recebidos</option>
+									<option value="Não">Pendentes</option>
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary">Gerar Relatório</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Relatório Sintético Despesas (Módulo 18) -->
+<div class="modal fade" id="modalRelSinDesp" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">Relatório Sintético de Despesas</h4>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px"><span aria-hidden="true">&times;</span></button>
+			</div>
+			<form method="post" action="<?= $e($url('sistema/painel/rel/sintetico-despesas')) ?>" target="_blank">
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Inicial</label>
+								<input type="date" class="form-control" name="dataInicial" value="<?= $e($dataMes) ?>" required>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Final</label>
+								<input type="date" class="form-control" name="dataFinal" value="<?= $e($dataAtual) ?>" required>
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-4">
+							<div class="form-group">
+								<label>Agrupar Por</label>
+								<select class="form-control" name="filtro_lancamento">
+									<option value="fornecedor">Fornecedor</option>
+									<option value="funcionario">Funcionário</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label>Data</label>
+								<select class="form-control" name="filtro_data">
+									<option value="data_venc">Vencimento</option>
+									<option value="data_lanc">Lançamento</option>
+									<option value="data_pgto">Pagamento</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="form-group">
+								<label>Status</label>
+								<select class="form-control" name="filtro_pendentes">
+									<option value="">Todos</option>
+									<option value="Sim">Pagas</option>
+									<option value="Não">Pendentes</option>
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary">Gerar Relatório</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<!-- Modal Relatório Sintético Recebimentos (Módulo 18) -->
+<div class="modal fade" id="modalRelSinRec" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h4 class="modal-title">Relatório Sintético de Recebimentos</h4>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close" style="margin-top: -20px"><span aria-hidden="true">&times;</span></button>
+			</div>
+			<form method="post" action="<?= $e($url('sistema/painel/rel/sintetico-recebimentos')) ?>" target="_blank">
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Inicial</label>
+								<input type="date" class="form-control" name="dataInicial" value="<?= $e($dataMes) ?>" required>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data Final</label>
+								<input type="date" class="form-control" name="dataFinal" value="<?= $e($dataAtual) ?>" required>
+							</div>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Data</label>
+								<select class="form-control" name="filtro_data">
+									<option value="data_venc">Vencimento</option>
+									<option value="data_lanc">Lançamento</option>
+									<option value="data_pgto">Pagamento</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-6">
+							<div class="form-group">
+								<label>Status</label>
+								<select class="form-control" name="filtro_pendentes">
+									<option value="">Todos</option>
+									<option value="Sim">Recebidas</option>
+									<option value="Não">Pendentes</option>
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
 				<div class="modal-footer">
 					<button type="submit" class="btn btn-primary">Gerar Relatório</button>
 				</div>

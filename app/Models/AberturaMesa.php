@@ -172,22 +172,26 @@ final class AberturaMesa
                 $pdo->prepare("UPDATE mesas SET status = 'Fechada' WHERE id = :id")->execute([':id' => $mesaId]);
             }
 
+            $caixaId = $usuarioId > 0 ? (new Caixa())->buscarIdAbertoPorOperador($usuarioId) : 0;
+
             // Lança comissão do garçom em Contas a Pagar (quando houver comissão)
             if ($comissao > 0) {
                 $stmtPagar = $pdo->prepare(
                     "INSERT INTO pagar (
-                        descricao, tipo, valor, data_lanc, data_venc, usuario_lanc,
-                        foto, pessoa, pago, funcionario, referencia, id_ref
+                        descricao, tipo, valor, subtotal, data_lanc, data_venc, usuario_lanc,
+                        foto, pessoa, pago, funcionario, referencia, id_ref, comissao, caixa
                      ) VALUES (
-                        'Comissão', 'Comissão', :valor, CURRENT_DATE, CURRENT_DATE, :usuario_lanc,
-                        'sem-foto.jpg', 0, 'Não', :funcionario, 'Comissão', :id_ref
+                        'Comissão Garçon', 'Comissão', :valor, :subtotal, CURRENT_DATE, CURRENT_DATE, :usuario_lanc,
+                        'sem-foto.jpg', 0, 'Não', :funcionario, 'Comissão', :id_ref, 'Garçon', :caixa
                      )"
                 );
                 $stmtPagar->execute([
                     ':valor' => round($comissao, 2),
+                    ':subtotal' => round($comissao, 2),
                     ':usuario_lanc' => $usuarioId,
                     ':funcionario' => max(0, $garconId),
                     ':id_ref' => $idAbertura,
+                    ':caixa' => $caixaId,
                 ]);
             }
 
@@ -195,19 +199,21 @@ final class AberturaMesa
             if ($subtotal > 0) {
                 $stmtReceber = $pdo->prepare(
                     "INSERT INTO receber (
-                        descricao, tipo, valor, data_lanc, data_venc, data_pgto,
-                        usuario_lanc, usuario_baixa, foto, pessoa, pago, forma_pgto, referencia, id_ref
+                        descricao, tipo, valor, subtotal, data_lanc, data_venc, data_pgto, hora,
+                        usuario_lanc, usuario_baixa, foto, pessoa, pago, forma_pgto, referencia, id_ref, caixa
                      ) VALUES (
-                        'Venda Mesa', 'Abertura', :valor, CURRENT_DATE, CURRENT_DATE, CURRENT_DATE,
-                        :usuario_lanc, :usuario_baixa, 'sem-foto.jpg', 0, 'Sim', :forma_pgto, 'Abertura', :id_ref
+                        'Venda Mesa', 'Venda', :valor, :subtotal, CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, CURRENT_TIME,
+                        :usuario_lanc, :usuario_baixa, 'sem-foto.jpg', 0, 'Sim', :forma_pgto, 'Venda', :id_ref, :caixa
                      )"
                 );
                 $stmtReceber->execute([
                     ':valor' => round($subtotal, 2),
+                    ':subtotal' => round($subtotal, 2),
                     ':usuario_lanc' => $usuarioId,
                     ':usuario_baixa' => $usuarioId,
                     ':forma_pgto' => mb_substr(trim($formaPgto), 0, 35),
                     ':id_ref' => $idAbertura,
+                    ':caixa' => $caixaId,
                 ]);
             }
 
@@ -232,10 +238,12 @@ final class AberturaMesa
             "SELECT
                 am.*,
                 COALESCE(m.nome, '') AS nome_mesa,
-                COALESCE(u.nome, '') AS nome_garcon
+                COALESCE(u.nome, '') AS nome_garcon,
+                COALESCE(fp.nome, NULLIF(am.forma_pgto, ''), '') AS nome_forma_pgto
              FROM abertura_mesa am
              LEFT JOIN mesas m ON m.id = am.mesa
              LEFT JOIN usuarios u ON u.id = am.garcon
+             LEFT JOIN formas_pgto fp ON CAST(fp.id AS TEXT) = am.forma_pgto
              WHERE am.status = 'Fechada'
                AND am.data >= :data_inicial
                AND am.data <= :data_final

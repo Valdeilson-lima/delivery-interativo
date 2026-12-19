@@ -20,7 +20,8 @@ final class Database
 
         $cfg = Config::database();
 
-        date_default_timezone_set((string) ($cfg['timezone'] ?? 'America/Sao_Paulo'));
+        $timezone = (string) ($cfg['timezone'] ?? 'America/Sao_Paulo');
+        date_default_timezone_set($timezone);
 
         $driver = (string) ($cfg['driver'] ?? 'pgsql');
         $host = (string) ($cfg['host'] ?? '127.0.0.1');
@@ -37,8 +38,15 @@ final class Database
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
+
+            if ($driver === 'pgsql') {
+                self::$connection->exec('SET search_path TO public');
+                $stmtTz = self::$connection->prepare("SELECT set_config('TimeZone', :tz, false)");
+                $stmtTz->execute([':tz' => $timezone]);
+            }
         } catch (PDOException $e) {
-            throw new RuntimeException('Não conectado ao Banco de Dados PostgreSQL: ' . $e->getMessage(), 0, $e);
+            error_log('Erro de conexão PostgreSQL: ' . $e->getMessage());
+            throw new RuntimeException('Não foi possível conectar ao banco de dados PostgreSQL.', 0, $e);
         }
 
         return self::$connection;

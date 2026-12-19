@@ -13,8 +13,12 @@
 			<div class="navbar-brand">
 				<a href="<?= $e($url('')) ?>"><big><i class="bi bi-arrow-left"></i></big></a>
 				<span style="margin-left: 15px">RESUMO DO PEDIDO</span>
-				<?php if (!empty($nomeMesaSessao)): ?>
+				<?php if (!empty($idEdicaoSessao)): ?>
+					<span class="badge bg-info text-dark ms-1" style="font-size:11px;">Editando Pedido #<?= (int) $idEdicaoSessao ?></span>
+				<?php elseif (!empty($nomeMesaSessao)): ?>
 					<span class="badge bg-danger ms-1" style="font-size:11px;"><?= $e((string) $nomeMesaSessao) ?></span>
+				<?php elseif (!empty($pedidoBalcaoSessao)): ?>
+					<span class="badge bg-primary ms-1" style="font-size:11px;">BALCÃO</span>
 				<?php endif; ?>
 			</div>
 
@@ -44,7 +48,9 @@
 
 
 	<div class="d-grid gap-2 mt-4 abaixo">
-		<?php if (empty($nomeMesaSessao)): ?>
+		<?php if (!empty($idEdicaoSessao)): ?>
+			<button type="button" onclick="window.close()" class="btn btn-success botao-carrinho">Finalizar Edição</button>
+		<?php elseif (empty($nomeMesaSessao)): ?>
 			<a href="<?= $e($url('finalizar')) ?>" class="btn btn-primary botao-carrinho">Finalizar Pedido</a>
 		<?php else: ?>
 			<a href="<?= $e($url('')) ?>" class="btn btn-success botao-carrinho">Continuar Lançando na <?= $e((string) $nomeMesaSessao) ?></a>
@@ -101,13 +107,52 @@
 </div>
 
 
+<!-- Modal Grades (Opções) -->
+<div class="modal fade" id="modalGrades" tabindex="-1" aria-labelledby="modalGradesLabel" aria-hidden="true">
+	<div class="modal-dialog">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalGradesLabel"><span id="nome_item_grade"></span></h5>
+				<button type="button" id="btn-fechar-grade" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div id="listar-grade-carrinho"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+
 <script type="text/javascript">
 	var urlListarCarrinho = <?= $json($url('loja/carrinho/listar')) ?>;
 	var urlEditarObsCarrinho = <?= $json($url('loja/carrinho/observacao')) ?>;
+	var urlListarGradesCarrinho = <?= $json($url('loja/carrinho/grades')) ?>;
+	var lojaFechadaMensagem = <?= $json((string) ($lojaFechadaMensagem ?? '')) ?>;
+	var urlHomeLoja = <?= $json($url('')) ?>;
 
 	$(document).ready(function() {
+		if (lojaFechadaMensagem !== '') {
+			alert(lojaFechadaMensagem);
+			window.location = urlHomeLoja;
+			return;
+		}
 		listarCarrinho();
 	});
+
+	function grades(nome, id, produto) {
+		$('#nome_item_grade').text(nome);
+		$.ajax({
+			url: urlListarGradesCarrinho,
+			method: 'POST',
+			data: { id: id, produto: produto },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar-grade-carrinho').html(result);
+				var modal = new bootstrap.Modal(document.getElementById('modalGrades'));
+				modal.show();
+			}
+		});
+	}
 
 	function listarCarrinho() {
 		$.ajax({

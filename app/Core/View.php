@@ -8,11 +8,8 @@ use RuntimeException;
 
 final class View
 {
-    private Request $request;
-
-    public function __construct(Request $request)
+    public function __construct(private readonly Request $request)
     {
-        $this->request = $request;
     }
 
     /**

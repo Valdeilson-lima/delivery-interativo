@@ -20,6 +20,33 @@ final class WhatsAppService
             return;
         }
 
+        if ($seletorApi === 'newtek') {
+            $url = 'https://webapi.newteksoft.com.br/enviar-texto';
+            $payload = json_encode([
+                'instancia' => $instancia,
+                'token' => $token,
+                'mensagem' => str_replace('%0A', "\n", $mensagem),
+                'para' => [$telefoneWhats],
+                'delay' => '1',
+            ], JSON_UNESCAPED_UNICODE);
+
+            if ($payload === false) {
+                return;
+            }
+
+            $options = [
+                'http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\n",
+                    'content' => $payload,
+                    'timeout' => 5,
+                ],
+            ];
+            $stream = stream_context_create($options);
+            @file_get_contents($url, false, $stream);
+            return;
+        }
+
         if ($seletorApi === 'menuia') {
             $mensagemMenuia = str_replace('%0A', "\n", $mensagem);
             $url = 'https://chatbot.menuia.com/api/create-message';

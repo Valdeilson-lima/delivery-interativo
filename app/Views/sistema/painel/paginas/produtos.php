@@ -1,5 +1,17 @@
 <?php $pag = 'produtos'; ?>
-<a class="btn btn-primary" onclick="inserir()"><i class="fa fa-plus" aria-hidden="true"></i> Novo Produto</a>
+<div class="row" style="margin-bottom: 12px; align-items: center;">
+	<div class="col-md-4">
+		<a class="btn btn-primary" onclick="inserir()"><i class="fa fa-plus" aria-hidden="true"></i> Novo Produto</a>
+	</div>
+	<div class="col-md-4">
+		<select class="form-control" id="busca_categoria" onchange="buscarPorCategoria()">
+			<option value="0">Filtrar por Categoria (Todas)</option>
+			<?php foreach ($categorias ?? [] as $catFiltro): ?>
+				<option value="<?= (int) $catFiltro['id'] ?>"><?= $e((string) $catFiltro['nome']) ?></option>
+			<?php endforeach; ?>
+		</select>
+	</div>
+</div>
 
 <div class="bs-example widget-shadow" style="padding:15px" id="listar">
 
@@ -102,6 +114,12 @@
 						</div>
 						<div class="col-md-2">
 							<div class="form-group">
+								<label for="val_promocional">Valor Promoção</label>
+								<input type="text" class="form-control" id="val_promocional" name="val_promocional" placeholder="0,00">
+							</div>
+						</div>
+						<div class="col-md-2">
+							<div class="form-group">
 								<label for="combo">Combo?</label>
 								<select class="form-control" id="combo" name="combo" style="width:100%;">
 									<option value="Não">Não</option>
@@ -109,7 +127,7 @@
 								</select>
 							</div>
 						</div>
-						<div class="col-md-3">
+						<div class="col-md-2">
 							<div class="form-group">
 								<label for="delivery">Delivery?</label>
 								<select class="form-control" id="delivery" name="delivery" style="width:100%;">
@@ -118,9 +136,9 @@
 								</select>
 							</div>
 						</div>
-						<div class="col-md-3">
+						<div class="col-md-2">
 							<div class="form-group">
-								<label for="preparado">Preparado Cozinha?</label>
+								<label for="preparado">Cozinha?</label>
 								<select class="form-control" id="preparado" name="preparado" style="width:100%;">
 									<option value="Sim">Sim</option>
 									<option value="Não">Não</option>
@@ -200,6 +218,32 @@
 					<div class="col-md-6">
 						<span><b>Tem Estoque: </b></span>
 						<span id="tem_estoque_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-4">
+						<span><b>Promoção: </b></span>
+						<span id="promocao_dados"></span>
+					</div>
+					<div class="col-md-4">
+						<span><b>Val. Promo: </b></span>
+						<span id="val_promocional_dados"></span>
+					</div>
+					<div class="col-md-4">
+						<span><b>Combo: </b></span>
+						<span id="combo_dados"></span>
+					</div>
+				</div>
+
+				<div class="row" style="border-bottom: 1px solid #cac7c7;">
+					<div class="col-md-6">
+						<span><b>Preparar Cozinha: </b></span>
+						<span id="preparado_dados"></span>
+					</div>
+					<div class="col-md-6">
+						<span><b>Delivery: </b></span>
+						<span id="delivery_dados"></span>
 					</div>
 				</div>
 
@@ -326,10 +370,11 @@
 							</div>
 						</div>
 						<div class="col-md-3" style="margin-top: 20px">
-							<button type="submit" class="btn btn-primary">Salvar</button>
+							<button type="submit" id="btn_var" class="btn btn-primary">Salvar</button>
 						</div>
 					</div>
 					<input type="hidden" id="id_var" name="id">
+					<input type="hidden" id="id_it_var" name="id_item">
 				</form>
 
 				<br>
@@ -663,6 +708,31 @@
 		$('#valor_var').val('');
 		$('#sigla').val('');
 		$('#descricao_var').val('');
+		$('#id_it_var').val('');
+		$('#btn_var').text('Salvar');
+	}
+
+	function editarVa(id, idVarCat, valor, nome) {
+		$('#id_it_var').val(id);
+		$('#valor_var').val(valor);
+		if (idVarCat && $('#variacao').length) {
+			$('#variacao').val(idVarCat).change();
+		}
+		$('#btn_var').text('Editar');
+	}
+
+	function buscarPorCategoria() {
+		var p1 = $('#busca_categoria').val() || '0';
+		$.ajax({
+			url: painelEndpoint('listar'),
+			method: 'POST',
+			data: { p1: p1 },
+			dataType: 'html',
+			success: function(result) {
+				$('#listar').html(result);
+				$('#mensagem-excluir').text('');
+			}
+		});
 	}
 
 	function listarVariacoes(id) {

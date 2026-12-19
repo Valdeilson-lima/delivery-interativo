@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use Throwable;
 
 final class Venda
 {
@@ -45,7 +46,7 @@ final class Venda
     /**
      * Contadores e ID do último pedido ativo de hoje para a tela de Pedidos.
      *
-     * @return array{total_pedidos: int, total_ini: int, total_prep: int, total_ent: int, id_ult_pedido: int}
+     * @return array{total_pedidos: int, total_ini: int, total_ace: int, total_prep: int, total_ent: int, id_ult_pedido: int}
      */
     public function resumoPedidosHoje(): array
     {
@@ -54,6 +55,7 @@ final class Venda
         $row = $pdo->query(
             "SELECT
                 COUNT(*) FILTER (WHERE status = 'Iniciado') AS total_ini,
+                COUNT(*) FILTER (WHERE status = 'Aceito') AS total_ace,
                 COUNT(*) FILTER (WHERE status = 'Preparando') AS total_prep,
                 COUNT(*) FILTER (WHERE status = 'Entrega') AS total_ent,
                 COUNT(*) AS total_pedidos,
@@ -65,6 +67,7 @@ final class Venda
         return [
             'total_pedidos' => (int) ($row['total_pedidos'] ?? 0),
             'total_ini' => (int) ($row['total_ini'] ?? 0),
+            'total_ace' => (int) ($row['total_ace'] ?? 0),
             'total_prep' => (int) ($row['total_prep'] ?? 0),
             'total_ent' => (int) ($row['total_ent'] ?? 0),
             'id_ult_pedido' => (int) ($row['id_ult_pedido'] ?? 0),
@@ -161,45 +164,143 @@ final class Venda
     public function baixar(int $id, int $usuarioId, ?string $tipoPgto = null): void
     {
         $pdo = Database::connection();
+        $caixaId = $usuarioId > 0 ? (new Caixa())->buscarIdAbertoPorOperador($usuarioId) : 0;
         if ($tipoPgto !== null && trim($tipoPgto) !== '') {
             $stmt = $pdo->prepare(
-                "UPDATE vendas SET pago = 'Sim', usuario_baixa = :usuario_baixa, tipo_pgto = :tipo_pgto WHERE id = :id"
+                "UPDATE vendas
+                 SET pago = 'Sim',
+                     usuario_baixa = :usuario_baixa,
+                     tipo_pgto = :tipo_pgto,
+                     caixa = CASE WHEN :caixa > 0 THEN :caixa ELSE caixa END
+                 WHERE id = :id"
             );
             $stmt->execute([
                 ':usuario_baixa' => $usuarioId,
                 ':tipo_pgto' => trim($tipoPgto),
+                ':caixa' => $caixaId,
                 ':id' => $id,
             ]);
             return;
         }
 
         $stmt = $pdo->prepare(
-            "UPDATE vendas SET pago = 'Sim', usuario_baixa = :usuario_baixa WHERE id = :id"
+            "UPDATE vendas
+             SET pago = 'Sim',
+                 usuario_baixa = :usuario_baixa,
+                 caixa = CASE WHEN :caixa > 0 THEN :caixa ELSE caixa END
+             WHERE id = :id"
         );
         $stmt->execute([
             ':usuario_baixa' => $usuarioId,
+            ':caixa' => $caixaId,
             ':id' => $id,
         ]);
     }
 
-    public function mudarStatus(int $id, string $acao): void
+    public function mudarStatus(int $id, string $acao, int $usuarioId = 0): void
     {
-        $statusPermitidos = ['Iniciado', 'Preparando', 'Entrega', 'Finalizado', 'Cancelado'];
+        $statusPermitidos = ['Iniciado', 'Aceito', 'Preparando', 'Entrega', 'Finalizado', 'Cancelado'];
         if (!in_array($acao, $statusPermitidos, true)) {
             return;
         }
 
         $pdo = Database::connection();
         if ($acao === 'Finalizado') {
-            $stmt = $pdo->prepare("UPDATE vendas SET status = :status, pago = 'Sim' WHERE id = :id");
-        } else {
-            $stmt = $pdo->prepare('UPDATE vendas SET status = :status WHERE id = :id');
+            $caixaId = $usuarioId > 0 ? (new Caixa())->buscarIdAbertoPorOperador($usuarioId) : 0;
+            $stmt = $pdo->prepare(
+                "UPDATE vendas
+                 SET status = :status,
+                     pago = 'Sim',
+                     usuario_baixa = CASE WHEN :usuario_baixa > 0 THEN :usuario_baixa ELSE usuario_baixa END,
+                     caixa = CASE WHEN :caixa > 0 THEN :caixa ELSE caixa END
+                 WHERE id = :id"
+            );
+            $stmt->execute([
+                ':status' => $acao,
+                ':usuario_baixa' => $usuarioId,
+                ':caixa' => $caixaId,
+                ':id' => $id,
+            ]);
+            return;
         }
 
+        $stmt = $pdo->prepare('UPDATE vendas SET status = :status WHERE id = :id');
         $stmt->execute([
             ':status' => $acao,
             ':id' => $id,
         ]);
+    }
+
+    public function aplicarDesconto(int $id, float $desconto): bool
+    {
+        if ($id <= 0 || $desconto < 0) {
+            return false;
+        }
+
+        $pdo = Database::connection();
+        $iniciouTransacao = !$pdo->inTransaction();
+        if ($iniciouTransacao) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmtSel = $pdo->prepare('SELECT valor, cupom, pago FROM vendas WHERE id = :id FOR UPDATE');
+            $stmtSel->execute([':id' => $id]);
+            $row = $stmtSel->fetch();
+            if (!is_array($row) || (string) ($row['pago'] ?? 'Não') === 'Sim') {
+                if ($iniciouTransacao) {
+                    $pdo->rollBack();
+                }
+                return false;
+            }
+
+            $valorBruto = round((float) ($row['valor'] ?? 0) + (float) ($row['cupom'] ?? 0), 2);
+            $descontoAplicado = min($valorBruto, round($desconto, 2));
+            $novoValor = max(0.0, round($valorBruto - $descontoAplicado, 2));
+
+            $stmt = $pdo->prepare('UPDATE vendas SET cupom = :cupom, valor = :valor WHERE id = :id');
+            $stmt->execute([
+                ':cupom' => $descontoAplicado,
+                ':valor' => $novoValor,
+                ':id' => $id,
+            ]);
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function ajustarValor(int $id, float $delta): void
+    {
+        if ($id <= 0 || abs($delta) < 0.0001) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('UPDATE vendas SET valor = GREATEST(0, ROUND(valor + :delta, 2)) WHERE id = :id');
+        $stmt->execute([
+            ':delta' => round($delta, 2),
+            ':id' => $id,
+        ]);
+    }
+
+    public function marcarPagoPix(int $id): void
+    {
+        if ($id <= 0) {
+            return;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare("UPDATE vendas SET pago = 'Sim', tipo_pgto = 'Pix' WHERE id = :id");
+        $stmt->execute([':id' => $id]);
     }
 
     public function cancelar(int $id): void
@@ -212,21 +313,41 @@ final class Venda
     public function excluir(int $id): void
     {
         $pdo = Database::connection();
-
-        // Devolve estoque dos itens do pedido ao cancelar/excluir (Módulo 10)
-        $stmtItens = $pdo->prepare('SELECT produto, quantidade FROM carrinho WHERE pedido = :pedido AND produto > 0');
-        $stmtItens->execute([':pedido' => $id]);
-        foreach ($stmtItens->fetchAll() as $item) {
-            $prodId = (int) ($item['produto'] ?? 0);
-            $qtd = max(1, (int) ($item['quantidade'] ?? 1));
-            if ($prodId > 0) {
-                $upd = $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'");
-                $upd->execute([':qtd' => $qtd, ':id' => $prodId]);
-            }
+        $iniciouTransacao = !$pdo->inTransaction();
+        if ($iniciouTransacao) {
+            $pdo->beginTransaction();
         }
 
-        $stmt = $pdo->prepare('DELETE FROM vendas WHERE id = :id');
-        $stmt->execute([':id' => $id]);
+        try {
+            // Devolve estoque dos itens do pedido ao cancelar/excluir (Módulo 10)
+            $stmtItens = $pdo->prepare('SELECT produto, quantidade FROM carrinho WHERE pedido = :pedido AND produto > 0');
+            $stmtItens->execute([':pedido' => $id]);
+            foreach ($stmtItens->fetchAll() as $item) {
+                $prodId = (int) ($item['produto'] ?? 0);
+                $qtd = max(1, (int) ($item['quantidade'] ?? 1));
+                if ($prodId > 0) {
+                    $upd = $pdo->prepare("UPDATE produtos SET estoque = estoque + :qtd WHERE id = :id AND tem_estoque = 'Sim'");
+                    $upd->execute([':qtd' => $qtd, ':id' => $prodId]);
+                }
+            }
+
+            $stmtDelRec = $pdo->prepare(
+                "DELETE FROM receber WHERE id_ref = :id AND referencia IN ('Delivery', 'Retirar', 'Balcão', 'Consumir Local', 'Venda')"
+            );
+            $stmtDelRec->execute([':id' => $id]);
+
+            $stmt = $pdo->prepare('DELETE FROM vendas WHERE id = :id');
+            $stmt->execute([':id' => $id]);
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function definirEntregador(int $pedidoId, int $entregadorId): void
@@ -461,6 +582,8 @@ final class Venda
             : $this->proximoNumeroPedidoHoje();
         $pago = (($dados['pago'] ?? 'Não') === 'Sim') ? 'Sim' : 'Não';
         $refApi = mb_substr(trim((string) ($dados['ref_api'] ?? '')), 0, 50);
+        $tipoPedido = mb_substr(trim((string) ($dados['tipo_pedido'] ?? '')), 0, 35);
+        $caixaId = max(0, (int) ($dados['caixa'] ?? 0));
 
         $stmt = $pdo->prepare(
             "INSERT INTO vendas (
@@ -483,7 +606,9 @@ final class Venda
                 entregador,
                 pago_entregador,
                 pedido,
-                ref_api
+                ref_api,
+                tipo_pedido,
+                caixa
              ) VALUES (
                 :cliente,
                 :valor,
@@ -504,7 +629,9 @@ final class Venda
                 0,
                 'Não',
                 :pedido,
-                :ref_api
+                :ref_api,
+                :tipo_pedido,
+                :caixa
              )
              RETURNING id"
         );
@@ -523,6 +650,8 @@ final class Venda
             ':cupom' => round((float) ($dados['cupom'] ?? 0), 2),
             ':pedido' => $numeroPedido,
             ':ref_api' => $refApi !== '' ? $refApi : null,
+            ':tipo_pedido' => $tipoPedido,
+            ':caixa' => $caixaId,
         ]);
 
         return (int) $stmt->fetchColumn();

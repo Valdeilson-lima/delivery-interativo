@@ -216,6 +216,7 @@ final class NovoPedidoController extends BasePainelController
         $aberturaId = (int) $this->request->postString('id', '0');
         $nome = trim($this->request->postString('nome'));
         $valor = $this->parseDecimal($this->request->postString('valor', '0'));
+        $formaPgto = trim($this->request->postString('forma_pgto', ''));
 
         if ($aberturaId <= 0) {
             $this->text('Abertura de mesa inválida!');
@@ -226,7 +227,7 @@ final class NovoPedidoController extends BasePainelController
             return;
         }
 
-        (new ValorAdiantamento())->salvar($aberturaId, $nome, $valor, (int) $usuario['id']);
+        (new ValorAdiantamento())->salvar($aberturaId, $nome, $valor, (int) $usuario['id'], $formaPgto);
         $this->text('Salvo com Sucesso');
     }
 

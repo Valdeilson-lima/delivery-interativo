@@ -133,6 +133,23 @@ final class Usuario
     }
 
     /**
+     * Lista operadores elegíveis para abertura de caixa (Módulo 18).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarOperadoresCaixa(): array
+    {
+        $pdo = Database::connection();
+
+        return $pdo->query(
+            "SELECT id, nome, nivel FROM usuarios
+             WHERE nivel NOT IN ('Cliente', 'Entregador', 'Motoboy')
+               AND COALESCE(NULLIF(acessar_painel, ''), 'Sim') <> 'Não'
+             ORDER BY nome ASC"
+        )->fetchAll();
+    }
+
+    /**
      * Lista gerentes e administradores para autorização de exclusão de itens de mesa (Módulo 17).
      *
      * @return list<array<string, mixed>>

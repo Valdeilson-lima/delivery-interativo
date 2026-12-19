@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use RuntimeException;
 use Throwable;
 
 final class EstoqueMovimentacao
@@ -61,10 +62,24 @@ final class EstoqueMovimentacao
 
     public function registrarEntrada(int $produtoId, int $quantidade, string $motivo, int $usuarioId): void
     {
+        if ($produtoId <= 0 || $quantidade <= 0) {
+            throw new RuntimeException('Informe um produto e uma quantidade válida!');
+        }
+
         $pdo = Database::connection();
         $pdo->beginTransaction();
 
         try {
+            $update = $pdo->prepare('UPDATE produtos SET estoque = estoque + :quantidade WHERE id = :id');
+            $update->execute([
+                ':quantidade' => $quantidade,
+                ':id' => $produtoId,
+            ]);
+
+            if ($update->rowCount() !== 1) {
+                throw new RuntimeException('Produto não encontrado para entrada de estoque!');
+            }
+
             $insert = $pdo->prepare(
                 'INSERT INTO entradas (produto, quantidade, motivo, usuario, data)
                  VALUES (:produto, :quantidade, :motivo, :usuario, CURRENT_DATE)'
@@ -72,14 +87,8 @@ final class EstoqueMovimentacao
             $insert->execute([
                 ':produto' => $produtoId,
                 ':quantidade' => $quantidade,
-                ':motivo' => $motivo,
+                ':motivo' => mb_substr($motivo, 0, 50),
                 ':usuario' => $usuarioId,
-            ]);
-
-            $update = $pdo->prepare('UPDATE produtos SET estoque = estoque + :quantidade WHERE id = :id');
-            $update->execute([
-                ':quantidade' => $quantidade,
-                ':id' => $produtoId,
             ]);
 
             $pdo->commit();
@@ -93,10 +102,35 @@ final class EstoqueMovimentacao
 
     public function registrarSaida(int $produtoId, int $quantidade, string $motivo, int $usuarioId): void
     {
+        if ($produtoId <= 0 || $quantidade <= 0) {
+            throw new RuntimeException('Informe um produto e uma quantidade válida!');
+        }
+
         $pdo = Database::connection();
         $pdo->beginTransaction();
 
         try {
+            $update = $pdo->prepare(
+                'UPDATE produtos
+                 SET estoque = estoque - :quantidade
+                 WHERE id = :id AND estoque >= :quantidade_min'
+            );
+            $update->execute([
+                ':quantidade' => $quantidade,
+                ':quantidade_min' => $quantidade,
+                ':id' => $produtoId,
+            ]);
+
+            if ($update->rowCount() !== 1) {
+                $check = $pdo->prepare('SELECT estoque FROM produtos WHERE id = :id LIMIT 1');
+                $check->execute([':id' => $produtoId]);
+                $estoqueAtual = $check->fetchColumn();
+                if ($estoqueAtual === false) {
+                    throw new RuntimeException('Produto não encontrado para saída de estoque!');
+                }
+                throw new RuntimeException('Estoque insuficiente! Estoque disponível: ' . (int) $estoqueAtual . '.');
+            }
+
             $insert = $pdo->prepare(
                 'INSERT INTO saidas (produto, quantidade, motivo, usuario, data)
                  VALUES (:produto, :quantidade, :motivo, :usuario, CURRENT_DATE)'
@@ -104,14 +138,8 @@ final class EstoqueMovimentacao
             $insert->execute([
                 ':produto' => $produtoId,
                 ':quantidade' => $quantidade,
-                ':motivo' => $motivo,
+                ':motivo' => mb_substr($motivo, 0, 50),
                 ':usuario' => $usuarioId,
-            ]);
-
-            $update = $pdo->prepare('UPDATE produtos SET estoque = estoque - :quantidade WHERE id = :id');
-            $update->execute([
-                ':quantidade' => $quantidade,
-                ':id' => $produtoId,
             ]);
 
             $pdo->commit();

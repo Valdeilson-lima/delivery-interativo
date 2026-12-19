@@ -4,6 +4,7 @@
 			<thead>
 				<tr>
 					<th>Nome</th>
+					<th>Taxa %</th>
 					<th>Ações</th>
 				</tr>
 			</thead>
@@ -12,11 +13,14 @@
 					<?php
 					$id = (int) ($f['id'] ?? 0);
 					$nome = (string) ($f['nome'] ?? '');
+					$taxa = (float) ($f['taxa'] ?? 0);
+					$taxaF = rtrim(rtrim(number_format($taxa, 2, ',', '.'), '0'), ',');
 					?>
 					<tr>
 						<td><?= $e($nome) ?></td>
+						<td><?= $e($taxaF) ?>%</td>
 						<td>
-							<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>); return false;" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+							<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($taxa) ?>); return false;" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
 							<li class="dropdown head-dpdn2" style="display: inline-block;">
 								<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -48,9 +52,10 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, nome) {
+	function editar(id, nome, taxa) {
 		$('#id').val(id);
 		$('#nome').val(nome);
+		$('#taxa').val(taxa || 0);
 		$('#titulo_inserir').text('Editar Registro');
 		$('#modalForm').modal('show');
 	}
@@ -58,5 +63,6 @@
 	function limparCampos() {
 		$('#id').val('');
 		$('#nome').val('');
+		$('#taxa').val('0');
 	}
 </script>

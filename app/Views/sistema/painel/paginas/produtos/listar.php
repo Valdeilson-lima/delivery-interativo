@@ -8,6 +8,7 @@
 	<th class="esc">Valor Compra</th>
 	<th class="esc">Valor Venda</th>
 	<th class="esc">Estoque</th>
+	<th class="esc">Preparado</th>
 	<th class="esc">Delivery</th>
 	<th>Ações</th>
 	</tr>
@@ -25,8 +26,11 @@
 		$ocultarAd = $maisSabores === 'Sim' ? 'ocultar' : '';
 		$valorCompra = (string) ($p['valor_compra'] ?? '0.00');
 		$valorVenda = (string) ($p['valor_venda'] ?? '0.00');
+		$valPromocional = (string) ($p['val_promocional'] ?? '0.00');
 		$valorCompraF = (string) ($p['valor_compra_formatado'] ?? '0,00');
 		$valorVendaF = (string) ($p['valor_venda_formatado'] ?? '0,00');
+		$valPromocionalF = (string) ($p['val_promocional_formatado'] ?? '0,00');
+		$rowBg = (string) ($p['row_bg'] ?? '');
 		$foto = (string) ($p['foto'] ?: 'sem-foto.jpg');
 		$estoque = (int) ($p['estoque'] ?? 0);
 		$nivelEstoque = (int) ($p['nivel_estoque'] ?? 0);
@@ -51,20 +55,29 @@
 			$classeLinha = 'text-muted';
 		}
 		?>
-		<tr class="<?= $e(trim($alertaEstoque . ' ' . $classeLinha)) ?>">
+		<tr class="<?= $e(trim($alertaEstoque . ' ' . $classeLinha)) ?>" style="<?= $e($rowBg) ?>">
 			<td>
 				<img src="<?= $e($asset('painel/images/produtos/' . $foto)) ?>" width="27px" class="mr-2">
 				<?= $e($nomeF) ?>
+				<?php if ($promocao === 'Sim'): ?>
+					<span class="text-primary"><small>(Promoção)</small></span>
+				<?php endif; ?>
 			</td>
 			<td class="esc"><?= $e($nomeCat) ?></td>
 			<td class="esc">R$ <?= $e($valorCompraF) ?></td>
-			<td class="esc">R$ <?= $e($valorVendaF) ?></td>
+			<td class="esc">
+				R$ <?= $e($valorVendaF) ?>
+				<?php if ($promocao === 'Sim' && (float) $valPromocional > 0): ?>
+					<br><small class="text-success"><b>Promo: R$ <?= $e($valPromocionalF) ?></b></small>
+				<?php endif; ?>
+			</td>
 			<td class="esc"><?= $estoque ?></td>
+			<td class="esc"><?= $e($preparado) ?></td>
 			<td class="esc"><?= $e($delivery) ?></td>
 			<td>
-				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($guarnicoes) ?>, <?= $js($promocao) ?>, <?= $js($combo) ?>, <?= $js($preparado) ?>, <?= $js($delivery) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
+				<big><a href="#" onclick="editar(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>, <?= $js($descricao) ?>, <?= $js($valorCompra) ?>, <?= $js($valorVenda) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($guarnicoes) ?>, <?= $js($promocao) ?>, <?= $js($combo) ?>, <?= $js($preparado) ?>, <?= $js($delivery) ?>, <?= $js($valPromocional) ?>)" title="Editar Dados"><i class="fa fa-edit text-primary"></i></a></big>
 
-				<big><a href="#" onclick="mostrar(<?= $js($nome) ?>, <?= $js($nomeCat) ?>, <?= $js($descricao) ?>, <?= $js($valorCompraF) ?>, <?= $js($valorVendaF) ?>, <?= $js($estoque) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>)" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
+				<big><a href="#" onclick="mostrar(<?= $js($nome) ?>, <?= $js($nomeCat) ?>, <?= $js($descricao) ?>, <?= $js($valorCompraF) ?>, <?= $js($valorVendaF) ?>, <?= $js($estoque) ?>, <?= $js($foto) ?>, <?= $js($nivelEstoque) ?>, <?= $js($temEstoque) ?>, <?= $js($promocao) ?>, <?= $js($valPromocionalF) ?>, <?= $js($combo) ?>, <?= $js($preparado) ?>, <?= $js($delivery) ?>)" title="Ver Dados"><i class="fa fa-info-circle text-secondary"></i></a></big>
 
 				<li class="dropdown head-dpdn2" style="display: inline-block;">
 					<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><big><i class="fa fa-trash-o text-danger"></i></big></a>
@@ -79,9 +92,11 @@
 
 				<big><a href="#" onclick="ativar(<?= $js($id) ?>, <?= $js($acao) ?>)" title="<?= $e($tituloLink) ?>"><i class="fa <?= $e($icone) ?> text-success"></i></a></big>
 
-				<big><a href="#" onclick="saida(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($estoque) ?>)" title="Saída de Produto"><i class="fa fa-sign-out text-danger"></i></a></big>
+				<?php if ($temEstoque === 'Sim'): ?>
+					<big><a href="#" onclick="saida(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($estoque) ?>)" title="Saída de Produto"><i class="fa fa-sign-out text-danger"></i></a></big>
 
-				<big><a href="#" onclick="entrada(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($estoque) ?>)" title="Entrada de Produto"><i class="fa fa-sign-in text-verde"></i></a></big>
+					<big><a href="#" onclick="entrada(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($estoque) ?>)" title="Entrada de Produto"><i class="fa fa-sign-in text-verde"></i></a></big>
+				<?php endif; ?>
 
 				<a href="#" onclick="variacoes(<?= $js($id) ?>, <?= $js($nome) ?>, <?= $js($categoria) ?>)" title="Variações do Produto"><i class="fa fa-list text-primary"></i></a>
 
@@ -110,11 +125,12 @@
 		$('#tabela_filter label input').focus();
 	});
 
-	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque, guarnicoes, promocao, combo, preparado, delivery) {
+	function editar(id, nome, categoria, descricao, valor_compra, valor_venda, foto, nivel_estoque, tem_estoque, guarnicoes, promocao, combo, preparado, delivery, val_promocional) {
 		$('#id').val(id);
 		$('#nome').val(nome);
 		$('#valor_venda').val(valor_venda);
 		$('#valor_compra').val(valor_compra);
+		$('#val_promocional').val(val_promocional || '');
 		$('#categoria').val(categoria).change();
 		$('#descricao').val(descricao);
 		$('#nivel_estoque').val(nivel_estoque);
@@ -136,6 +152,7 @@
 		$('#nome').val('');
 		$('#guarnicoes').val('0');
 		$('#promocao').val('Não').change();
+		$('#val_promocional').val('');
 		$('#combo').val('Não').change();
 		$('#preparado').val('Sim').change();
 		$('#delivery').val('Sim').change();
@@ -147,7 +164,7 @@
 		$('#target').attr('src', basePainelAssets + '/images/produtos/sem-foto.jpg');
 	}
 
-	function mostrar(nome, categoria, descricao, valor_compra, valor_venda, estoque, foto, nivel_estoque, tem_estoque) {
+	function mostrar(nome, categoria, descricao, valor_compra, valor_venda, estoque, foto, nivel_estoque, tem_estoque, promocao, val_promocional, combo, preparado, delivery) {
 		$('#nome_dados').text(nome);
 		$('#valor_compra_dados').text(valor_compra);
 		$('#categoria_dados').text(categoria);
@@ -156,6 +173,11 @@
 		$('#estoque_dados').text(estoque);
 		$('#nivel_estoque_dados').text(nivel_estoque);
 		$('#tem_estoque_dados').text(tem_estoque);
+		$('#promocao_dados').text(promocao || 'Não');
+		$('#val_promocional_dados').text('R$ ' + (val_promocional || '0,00'));
+		$('#combo_dados').text(combo || 'Não');
+		$('#preparado_dados').text(preparado || 'Sim');
+		$('#delivery_dados').text(delivery || 'Sim');
 
 		$('#target_mostrar').attr('src', basePainelAssets + '/images/produtos/' + foto);
 		$('#modalDados').modal('show');
